@@ -6,7 +6,7 @@ AI assistants for a Thelia 3 store, powered by LLM agents with tool calling:
 - **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that a human approves before anything is written.
 - **MCP server**: the merchant tools exposed to Claude Desktop, Claude Code or any Model Context Protocol client, with the same gates and approval flow.
 
-Providers: **Mistral (`ministral-3b-latest`, default)**, Anthropic, and any OpenAI-compatible API (OpenAI, OpenRouter…). The chat assistants use one active provider at a time, picked in the **Providers** configuration tab; configurable agents (below) can each be set to any provider that has a configured API key, independently of the shop's active one. Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
+Models and keys: the module has no LLM client of its own. It reaches the models through the AI layer of Thelia (connections, ranges, budgets and the call journal are set in the AI settings of Thelia), under three usages: `commerceagents.shopping_assistant` (visitors), `commerceagents.merchant_assistant` (back office) and `commerceagents.agent_run` (scheduled and triggered agents). Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
 
 Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/commerce-agents) blueprint, ported natively to PHP so it runs wherever Thelia runs.
 
@@ -14,7 +14,7 @@ Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/comme
 
 - Thelia 3.0 with the `default-twig` back-office theme (the merchant pages extend its layout and use its repositories)
 - PHP 8.3 or later
-- An API key for at least one provider
+- A connection to an AI provider in the AI settings of Thelia, with a model assigned to the "fast" and "standard" ranges
 - The core **Comment** module, **activated before CommerceAgents** (see [Installation](#installation) below) — it is not part of the module set `bin/install` activates by default on a fresh Thelia install, so this is a manual step
 
 ## Installation
@@ -33,9 +33,9 @@ php Thelia module:activate CommerceAgents
 php Thelia cache:clear
 ```
 
-Activation creates the module's tables (see **Database** below) and seeds the model catalog. Upgrades run the SQL files in `Config/update/` and re-seed the catalog without touching rows edited by hand.
+Activation creates the module's tables (see **Database** below). Upgrades run the SQL files in `Config/update/`.
 
-Then open **Modules › CommerceAgents › Configure** in the back office and set a provider key. The front widget and both assistants stay silent until a key is configured.
+Then set up an AI connection in the AI settings of Thelia (key, model for the "fast" and "standard" ranges) and give the shopping assistant a monthly budget: a public usage without a budget stays inactive. The front widget and both assistants stay silent until their usage is active; **Modules › CommerceAgents › Configure** shows which ones are.
 
 > **⚠️ `module:refresh` is not just an install step — run it on every release too (MYO-461/MYO-463).** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A `git pull`/deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely — nothing else re-reads `Config/module.xml` on its own. This bit a real deployment: the BO showed `0.3.8` while the code was already at `0.4.2`, three releases (0.4.0/0.4.1/0.4.2) after the last `module:refresh`. Treat `module:refresh` as a mandatory step of **every** deploy that updates this module's code, not a one-time install action:
 >
@@ -49,7 +49,7 @@ Then open **Modules › CommerceAgents › Configure** in the back office and se
 
 ## Production deployment prerequisites
 
-The module's own guardrails (daily message limit per conversation, monthly budget, server-side scope checks) assume the surrounding environment is sane. Three prerequisites below are **not implemented in the module's code on purpose** — they are operational, not application concerns — and were called out by the [security audit](docs/security-audit-commerceagents.md) (findings M1, B1, B6). Apply all three before pointing a real domain at a store running CommerceAgents.
+The module's own guardrails (the rate limit and the budgets of the AI layer of Thelia, server-side scope checks) assume the surrounding environment is sane. Three prerequisites below are **not implemented in the module's code on purpose** — they are operational, not application concerns — and were called out by the [security audit](docs/security-audit-commerceagents.md) (findings M1, B1, B6). Apply all three before pointing a real domain at a store running CommerceAgents.
 
 ### M1 — Rate-limit `/agent/chat*` by IP
 
@@ -114,9 +114,9 @@ Set it as `APP_SECRET` in `.env.local` (never commit this file) and confirm `ker
 **Rotation procedure — and what it breaks.** `kernel.secret` rotation is a one-way operation for anything already encrypted with the old value:
 
 1. Generate a new value with the command above.
-2. **Before overwriting `APP_SECRET`**, run `bin/console commerce-agents:rotate-secrets --old-secret=<current value> --new-secret=<new value>` (add `--dry-run` first to preview). This re-encrypts every stored provider API key and every connector's Channels settings in place, in the database, using the old secret to decrypt and the new one to re-encrypt — both secrets are passed explicitly on the command line because the running container is only ever compiled against one of them. A row that fails to decrypt with `--old-secret` (already rotated, corrupted, or a pre-encryption legacy plaintext row) is reported and left untouched rather than silently dropped.
+2. **Before overwriting `APP_SECRET`**, run `bin/console commerce-agents:rotate-secrets --old-secret=<current value> --new-secret=<new value>` (add `--dry-run` first to preview). This re-encrypts every connector's Channels settings in place, in the database, using the old secret to decrypt and the new one to re-encrypt — both secrets are passed explicitly on the command line because the running container is only ever compiled against one of them. A row that fails to decrypt with `--old-secret` (already rotated, corrupted, or a pre-encryption legacy plaintext row) is reported and left untouched rather than silently dropped.
 3. Only then update `APP_SECRET` in `.env.local` to the new value and clear the cache (`bin/console cache:clear`; also clear `var/propel/<env>` if Propel's cached DSN needs to pick up an unrelated database change at the same time). Doing this before step 2 would compile the kernel against the new secret while the rows are still encrypted with the old one, and the rotation command would then have neither secret available from `%kernel.secret%` to decrypt with.
-4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels** or run a provider's connection test in **Configuration › Providers**. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this remains the fallback for anything the command can't decrypt — it is no longer the primary path).
+4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels**. The provider keys are not the module's business any more: the AI layer of Thelia stores them. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this remains the fallback for anything the command can't decrypt — it is no longer the primary path).
 5. Rotate on suspected compromise of the secret or the database at minimum; the module does not enforce or track a fixed rotation schedule.
 
 **Verified by execution, 2026-09-15 (MYO-407):** the procedure above was run end-to-end in an isolated worktree + dedicated database (never against the shared dev database, following the safe-install.sh guardrail) — `commerce-agents:rotate-secrets` did not exist beforehand (the previous revision of this section documented manual re-entry as "the supported path" because no bulk command existed; it was built for this drill and is now the documented default). A synthetic provider API key and a synthetic mail-connector setting were seeded, `kernel.secret` was rotated, and both rows were confirmed to decrypt correctly to their original values under the new secret — and confirmed to *no longer* decrypt under the old one, proving the rotation is real and one-way as described above.
@@ -125,19 +125,23 @@ Set it as `APP_SECRET` in `.env.local` (never commit this file) and confirm `ker
 
 ## Configuration
 
-Everything lives in the module configuration page (`/admin/module/configure?module_code=CommerceAgents`). The top of the page is always visible: a **Mistral hero card** (API key, default model, connection test, key-configured status badge) and a **spend follow-up card** (spend this month, budget bar, AI calls this month). The gear icon opens a **General settings** panel with five tabs:
+The AI connection, the models and the budgets live in the AI settings of Thelia. The module configuration page (`/admin/module/configure?module_code=CommerceAgents`) shows whether each of the three usages is active, a banner when settings of the former AI layer are still to be moved (see [Upgrading](#upgrading-to-050)), and a **General settings** panel (gear icon) with two tabs:
 
 | Tab | Settings |
 |---|---|
-| Providers | One API key, base URL and model per provider; the active provider; a connection test against the configured model |
-| Models | Catalog of models with prices and context window (prices are per-provider currency — EUR for Mistral, USD for Anthropic and OpenAI-compatible; see below). Bundled from `Config/models.php`, refreshable from the provider API, editable by hand. Only enabled models are offered in the provider tab |
-| Assistants | Assistant name, front chat on/off, cart / checkout / orders capabilities, daily message limit per visitor session, ids of the contents used as policies |
-| Budget | Monthly budget for both assistants together, warning threshold, optional hard pause when the budget is reached |
-| Usage | Calls, tokens and cost today, this month and per model over 30 days |
+| Shop assistant | Assistant name, front chat on/off, cart / checkout / orders capabilities, ids of the contents used as policies, proactive prompts per session, low stock threshold |
+| Channels | Settings of each channel connector (mail, Mattermost, Slack), shared by every agent that uses it |
 
-Settings are stored as module config values (`CommerceAgents::getConfigValue()`); API keys never reach the browser after being saved.
+Settings are stored as module config values (`CommerceAgents::getConfigValue()`); channel secrets never reach the browser after being saved.
 
-Mistral publishes its tariffs in EUR; `Service/ModelCatalog` converts them to USD (rate maintained in `Config/models.php`) so the shopping/merchant assistants' budget, spend and usage figures stay in one currency (USD) internally, regardless of which provider is active. The **Models** tab still shows each model's price in the currency its provider bills in (EUR for Mistral, USD for Anthropic and OpenAI-compatible). Configurable agents (below) are the one place a merchant enters a budget directly in EUR — it is converted to USD on save for the same internal accounting.
+## Upgrading to 0.5.0
+
+Version 0.5.0 removes the module's own LLM layer (provider clients, model catalogue, cost tracking, monthly budget). What changes for the merchant:
+
+1. Provider keys, models and budgets are set in the AI settings of Thelia, not in the module any more. Run once, after the update, to move what is already stored: `php bin/console commerceagents:migrate-ai-settings` (add `--dry-run` to preview). It creates one connection per provider key (the key goes through the key vault of Thelia and is never printed), carries the monthly budget over to the shopping assistant and the sum of the per-agent budgets to the scheduled agents, then deletes the old rows. Run again, it does nothing and says so.
+2. After the command, give the "fast" and "standard" ranges a model in the AI settings of Thelia: the command moves keys, it does not choose models.
+3. Dropped, with no replacement: the model chosen per agent (the range of the usage decides), the daily message limit per visitor (the AI layer of Thelia limits the rate), the budget warning threshold and the hard-pause switch, the per-agent monthly cap (the budget is per usage), and the cost and token columns of stored messages (the call journal of Thelia keeps them).
+4. The MCP server and the staging of changes are unchanged in this version.
 
 ## Shopping assistant (front office)
 
@@ -291,10 +295,10 @@ Security model: whoever can run the command acts as the given administrator. The
 ## Architecture
 
 ```
-Agent/          AgentRuntime (LLM loop + tool calls, streaming events), LLM clients, ToolRegistry, ToolContext, Proactive/ resolver interface + 2 resolvers
+Agent/          AgentRuntime (tool loop on the AI gateway of Thelia, streaming events), History/, ToolRegistry, ToolContext, Proactive/ resolver interface + 2 resolvers
 Tool/           Shopping/*, Admin/* and Channel/* tools; each depends on a gateway interface
 Channel/        ChannelConnectorInterface, registry, Connector/ (mail, Mattermost, Slack)
-Service/        Thelia gateways (Propel, DataAccessService, events), config, budget, cost, conversations, streaming,
+Service/        Thelia gateways (Propel, DataAccessService, events), config, conversations, streaming,
                  configurable agents (AgentDefinitionManager, presets, capability/trigger catalogs, run queue),
                  SpecialtyPane/ (per-preset results views + registry), channel connector config service,
                  proactive guard/session and the remaining scenario resolvers (Proactive/, plus two at the Service/ root)
@@ -303,7 +307,7 @@ Mcp/            JSON-RPC framing, MCP server, stdio transport, tool catalog
 Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, proposals console, channels config, MCP page, configuration actions
 Hook/           Back-office hooks (menu, popup chat, configuration page) and the front theme hook
 Command/        commerceagents:mcp:serve, commerce-agents:run-due
-Config/         module.xml, Propel schema, SQL, bundled model catalog
+Config/         module.xml, Propel schema, SQL
 templates/      Twig for the back office (default-twig) and the front widget assets
 Tests/          PHPUnit unit tests with fake gateways
 docs/design/    Committed HTML mockups (e.g. the dashboard suggestions popup)
@@ -315,18 +319,16 @@ Key points:
 - **ToolContext** carries who is talking (admin id or customer id), the conversation, the locale and the currency. Tools never read the session themselves.
 - **Gateways** isolate Thelia access behind interfaces (`Tool/*/Gateway/*Interface.php`), which keeps tools unit-testable with fakes.
 - **Streaming**: `ChatStreamer` freezes a copy of the session before opening the SSE stream, so mid-stream readers (tax engine, security context) never restart the PHP session after headers are sent.
-- **LLM clients** normalize Anthropic, Mistral and OpenAI-style tool calling to one `LlmEvent` stream; `HistorySanitizer` keeps tool call / result pairs consistent across providers.
-- **Costs**: every assistant message stores tokens, model and cost; `BudgetGuard` blocks new turns when the monthly budget is exhausted and blocking is enabled.
+- **AI gateway**: every model call goes through `AiGatewayInterface` of Thelia under one of the three usages, which decides whether it runs (switch, budget, rate limit, guardrails) and journals its tokens and cost; `HistorySanitizer` keeps tool call / result pairs consistent in the stored history.
 
 ### Database
 
 | Table | Content |
 |---|---|
 | `agent_conversation` | type (`shopping` / `merchant`), customer or admin id, session reference, locale, proactive bubble state |
-| `agent_message` | role, content, tool calls, tokens in/out, model, cost |
+| `agent_message` | role, content, tool calls |
 | `agent_staged_change` | conversation or agent definition, admin, target type and id, before/after payloads, status, approver, error |
-| `agent_model` | provider, model id, name, prices, currency, context window, enabled, source |
-| `agent_definition` | title, role prompt, model, monthly budget, auto-apply, enabled — a configurable agent |
+| `agent_definition` | title, role prompt, auto-apply, enabled — a configurable agent |
 | `agent_capability` | agent definition, capability code (read/write) |
 | `agent_trigger` | agent definition, type (`event`/`cron`/`abandoned_cart`/`low_stock`), cron expression, `conditions` JSON |
 | `agent_run` | agent definition, trigger, status (`queued`/`running`/`done`/`failed`/`skipped_budget`), `dedup_key`, timestamps |
@@ -354,8 +356,8 @@ If this directory ever shows up again as a real directory instead of a symlink (
 
 - Tool calls are validated server-side: schema, then context gate. The model never sees data outside the caller's scope.
 - Merchant writes always go through human approval; the console needs the update permission on the module.
-- Provider keys stay server-side; the front widget only talks to `/agent/chat`.
-- Message length is capped, visitors get a daily message limit, and the monthly budget caps spend.
+- Provider keys are stored by the AI layer of Thelia and stay server-side; the front widget only talks to `/agent/chat`.
+- Message length is capped by the usage, the rate limit and the monthly budget are the AI layer's.
 
 ## Development
 
@@ -364,7 +366,7 @@ vendor/bin/phpunit                                   # module test suite
 php Thelia cache:clear                               # after adding a hook, tool or command
 ```
 
-Most tests run without a database: tools are tested against fake gateways, the runtime against a fake LLM client, the MCP server against an in-memory registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
+Most tests run without a database: tools are tested against fake gateways, the runtime against a fake AI gateway, the MCP server against an in-memory registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
 
 Adding a tool:
 

@@ -2,6 +2,13 @@
 
 Notes de version internes du module `CommerceAgents`, rédigées en français pour permettre de comprendre le périmètre livré sans ouvrir Paperclip. Le `README.md` (en anglais, destiné à la publication du module) décrit le fonctionnement détaillé ; ce document trace *ce qui a été livré et quand*.
 
+## 0.5.0 — couche IA du cœur (#510)
+
+- Les appels au modèle passent par la passerelle IA de Thelia sous trois usages (`commerceagents.shopping_assistant`, `merchant_assistant`, `agent_run`) ; la couche LLM du module (clients, catalogue de modèles, coût, budget, coffre de clés, test de connexion, écrans fournisseurs) est supprimée.
+- Montée de version : `php bin/console commerceagents:migrate-ai-settings` déplace chaque clé de fournisseur vers une connexion du cœur (coffre du cœur), reporte le budget mensuel sur l'usage de l'assistant client et la somme des budgets d'agent sur l'usage des runs, puis efface les anciennes lignes de `module_config`. Idempotente, `--dry-run` disponible. Un bandeau de la page de configuration signale les réglages non migrés.
+- Abandonnés sans équivalent : modèle par agent, plafond quotidien de messages, seuil d'alerte et pause du budget, plafond mensuel par agent, colonnes `tokens_in`, `tokens_out`, `model`, `cost` de `agent_message`, table `agent_model`, colonnes `provider` et `model` de `agent_definition` (`Config/update/0.5.0.sql`).
+- `RotateSecretsCommand` ne traite plus que les réglages de canaux.
+
 ## V1 — assistants IA pour la boutique (MYO-226 → MYO-257)
 
 Version de module au moment de la clôture V1 : **0.3.3** (voir `Config/module.xml` et `Config/update/*.sql` pour l'historique des migrations de schéma). Le module est passé à **0.3.8** depuis — voir le chapitre « Post-V1 » ci-dessous.
