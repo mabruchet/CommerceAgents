@@ -570,7 +570,7 @@ return [
     'This message was written with the help of an AI.' => 'Questo messaggio è stato redatto con l\'aiuto di un\'IA.',
     'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.' => 'Qualunque cosa scriva qui, l\'assistente non crea mai un\'urgenza o una scarsità che nessuno strumento abbia confermato, non mette mai pressione a una persona, non sfrutta mai l\'età, una disabilità o la situazione economica e non fa mai una promessa che il negozio non ha preso. Queste regole sono aggiunte dopo il suo testo e non possono essere modificate.',
     'There are %count% left in stock for %title%.' => 'Ne restano %count% in stock per %title%.',
-    'In stock: %count%' => 'In stock: %count%',
+    'In stock: %count%' => 'Disponibili: %count%',
     'Welcome! Enjoy %discount% on your first order with the code %code%.' => 'Benvenuto! Approfitti di %discount% sul suo primo ordine con il codice %code%.',
     'You unlock %discount% with the code %code%!' => 'Sblocca %discount% con il codice %code%.',
     '%discount% from %amount%' => '%discount% da %amount%',
