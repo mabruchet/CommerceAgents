@@ -567,4 +567,6 @@ return [
     'You are talking with an AI assistant. Its answers can contain mistakes.' => 'Está conversando con un asistente de IA. Sus respuestas pueden contener errores.',
     'This message was written with the help of an AI.' => 'Este mensaje ha sido redactado con la ayuda de una IA.',
     'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.' => 'Escriba lo que escriba aquí, el asistente nunca crea una urgencia o una escasez que ninguna herramienta haya confirmado, nunca presiona a una persona, nunca explota la edad, una discapacidad o la situación económica, y nunca hace una promesa que la tienda no haya asumido. Estas reglas se añaden después de su texto y no se pueden modificar.',
+    'There are %count% left in stock for %title%.' => 'Quedan %count% en stock de %title%.',
+    'In stock: %count%' => 'En stock: %count%',
 ];

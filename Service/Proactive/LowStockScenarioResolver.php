@@ -8,13 +8,17 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
  * Scenario 5 (plan MYO-236, lot 4): on a product page whose real stock is
- * below the BO-configurable threshold, warn the visitor with the exact
- * remaining count — read from GetProductDetailsTool's own data source
+ * below the BO-configurable threshold, tell the visitor the exact
+ * remaining count of the whole product (all variants added up: a count read
+ * on one variant and worded for the product would be a false scarcity claim),
+ * read from GetProductDetailsTool's own data source
  * (CatalogGatewayInterface::getProductDetails) at the moment of the signal,
  * never cached or guessed. Skips a product already in the cart.
  * ProactiveGuard's per-session scenario dedupe already gives "do not repeat
@@ -28,6 +32,7 @@ final readonly class LowStockScenarioResolver implements ProactiveScenarioResolv
         private CatalogGatewayInterface $catalogGateway,
         private CartGatewayInterface $cartGateway,
         private int $lowStockThreshold,
+        private Translator $translator,
     ) {
     }
 
@@ -47,19 +52,21 @@ final readonly class LowStockScenarioResolver implements ProactiveScenarioResolv
             return null;
         }
 
-        $stock = $this->lowestRealStock($product, $signal->context);
-        if ($stock === null || $stock >= $this->lowStockThreshold) {
+        $stock = $this->totalRealStock($product);
+        if ($stock <= 0 || $stock >= $this->lowStockThreshold) {
             return null;
         }
 
+        $parameters = ['%count%' => $stock, '%title%' => $product['title']];
+
         return new ProactiveMessage(
-            message: \sprintf('Il ne reste que %d en stock pour %s.', $stock, $product['title']),
+            message: $this->translator->trans('There are %count% left in stock for %title%.', $parameters, CommerceAgents::DOMAIN_NAME, $context->locale),
             productId: $productId,
             productTitle: $product['title'],
             productUrl: $product['url'] ?? null,
             productImageUrl: $product['imageUrl'] ?? null,
             productInStock: true,
-            productStockLabel: \sprintf('Plus que %d en stock', $stock),
+            productStockLabel: $this->translator->trans('In stock: %count%', $parameters, CommerceAgents::DOMAIN_NAME, $context->locale),
         );
     }
 
@@ -75,31 +82,15 @@ final readonly class LowStockScenarioResolver implements ProactiveScenarioResolv
     }
 
     /**
-     * The signal may name a specific variant being viewed (pse_id); otherwise
-     * the lowest positive stock across variants is the most conservative
-     * "about to run out" reading for the product.
+     * Sum of the positive stock of every variant: the only figure that is true of the product as a whole.
      */
-    private function lowestRealStock(array $product, array $signalContext): ?int
+    private function totalRealStock(array $product): int
     {
-        $pseId = isset($signalContext['pse_id']) ? (int) $signalContext['pse_id'] : null;
-        $lowest = null;
-
+        $total = 0;
         foreach ($product['pses'] ?? [] as $pse) {
-            $stock = (int) ($pse['stock'] ?? 0);
-
-            if ($pseId !== null) {
-                if ((int) ($pse['id'] ?? 0) === $pseId) {
-                    return $stock > 0 ? $stock : null;
-                }
-
-                continue;
-            }
-
-            if ($stock > 0 && ($lowest === null || $stock < $lowest)) {
-                $lowest = $stock;
-            }
+            $total += max(0, (int) ($pse['stock'] ?? 0));
         }
 
-        return $lowest;
+        return $total;
     }
 }
