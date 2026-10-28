@@ -9,8 +9,8 @@ use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CustomerOrdersGatewayInterface;
 use CommerceAgents\Tool\Admin\GetCustomerOrdersTool;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCustomerOrdersGateway implements CustomerOrdersGatewayInterface
 {

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
-use CommerceAgents\CommerceAgents;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\AgentPresets;

@@ -224,7 +224,7 @@ final readonly class AgentRunsController
     /**
      * The technical (type, event_name) pair a trigger carries is never a
      * {@see TriggerCatalog} code by itself (MYO-344:
-     * {@see \CommerceAgents\Service\Run\TriggerCatalogMapping} is the single
+     * {@see TriggerCatalogMapping} is the single
      * source of truth for that mapping), so it goes through the reverse
      * lookup before it can be turned into a business label.
      */

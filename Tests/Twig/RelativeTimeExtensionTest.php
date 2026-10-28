@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Twig;
 
 use CommerceAgents\Twig\RelativeTimeExtension;
-use Thelia\Test\IntegrationTestCase;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Translation\Translator;
+use Thelia\Test\IntegrationTestCase;
 
 final class RelativeTimeExtensionTest extends IntegrationTestCase
 {

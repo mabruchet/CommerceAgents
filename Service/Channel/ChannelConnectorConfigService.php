@@ -57,8 +57,8 @@ final readonly class ChannelConnectorConfigService
     }
 
     /**
-     * @param array<string, string> $current    currently stored settings
-     * @param array<string, string> $submitted  raw posted values keyed by schema property name
+     * @param array<string, string> $current   currently stored settings
+     * @param array<string, string> $submitted raw posted values keyed by schema property name
      */
     public static function mergeSettings(array $current, array $submitted, array $schema): array
     {

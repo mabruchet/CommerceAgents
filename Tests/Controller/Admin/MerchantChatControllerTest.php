@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
+use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Controller\Admin\MerchantChatController;
 use CommerceAgents\Model\AgentDefinition;
-use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Thelia\Core\Security\AccessManager;

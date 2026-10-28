@@ -13,7 +13,6 @@ use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Service\TriggerCatalog;
 use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
-use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;

@@ -7,14 +7,14 @@ namespace CommerceAgents\Command;
 use Comment\Model\Comment;
 use Comment\Model\CommentQuery;
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Service\Merchant\OrderCoupons;
-use CommerceAgents\Service\Merchant\VariantChanges;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentPresets;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\ConversationService;
+use CommerceAgents\Service\Merchant\OrderCoupons;
+use CommerceAgents\Service\Merchant\VariantChanges;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
@@ -26,15 +26,16 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Routing\RouterInterface;
+use Thelia\Condition\ConditionCollection;
+use Thelia\Condition\ConditionFactory;
+use Thelia\Condition\Implementation\MatchForTotalAmount;
+use Thelia\Condition\Operators;
 use Thelia\Domain\Ai\AiActor;
 use Thelia\Domain\Ai\AiToolCall;
 use Thelia\Domain\Ai\Tool\AiToolCallStatus;
 use Thelia\Domain\Ai\Tool\AiToolContext;
 use Thelia\Domain\Ai\Tool\AiToolRegistryInterface;
-use Thelia\Condition\ConditionCollection;
-use Thelia\Condition\ConditionFactory;
-use Thelia\Condition\Implementation\MatchForTotalAmount;
-use Thelia\Condition\Operators;
 use Thelia\Domain\Promotion\Coupon\FacadeInterface as CouponFacadeInterface;
 use Thelia\Model\Address;
 use Thelia\Model\AddressQuery;
@@ -64,10 +65,8 @@ use Thelia\Model\ProductSaleElements;
 use Thelia\Model\ProductSaleElementsQuery;
 use Thelia\Model\SaleOffsetCurrency;
 use Thelia\Model\SaleProductQuery;
-use Thelia\Model\SaleQuery;
 use Thelia\Module\BaseModule;
 use Thelia\Tools\URL;
-use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Populates the CommerceAgents demo environment (MYO-468) on top of a fresh
@@ -245,7 +244,7 @@ final class DemoSeedCommand extends Command
                 'productRef' => 'PROD001',
                 'rating' => 5,
                 'title' => 'Un coup de cœur',
-                'content' => "Design réussi, très stable, et le SAV a répondu en quelques heures à une question avant achat. Livraison rapide en plus. Rien à redire.",
+                'content' => 'Design réussi, très stable, et le SAV a répondu en quelques heures à une question avant achat. Livraison rapide en plus. Rien à redire.',
                 'daysAgo' => 8,
             ],
             [
@@ -263,7 +262,7 @@ final class DemoSeedCommand extends Command
             $customer = $review['customer'] ?? CustomerQuery::create()->findOneByEmail($review['customerEmail']);
             $product = $review['product'] ?? ProductQuery::create()->filterByRef($review['productRef'])->findOne();
             if ($customer === null || $product === null) {
-                $output->writeln(\sprintf('<comment>Skipping a review: customer or product not found.</comment>'));
+                $output->writeln('<comment>Skipping a review: customer or product not found.</comment>');
                 continue;
             }
 
@@ -564,7 +563,7 @@ final class DemoSeedCommand extends Command
                 $customer = $processingOrder->getCustomer();
                 $body = \sprintf(
                     "Bonjour %s,\n\nVotre commande %s n'a pas encore été expédiée alors qu'elle a été passée il y a plus de 48 heures. "
-                    ."Nous préparons votre colis en priorité et vous tiendrons informé(e) dès son départ. "
+                    .'Nous préparons votre colis en priorité et vous tiendrons informé(e) dès son départ. '
                     ."Toutes nos excuses pour ce délai.\n\nL'équipe boutique",
                     $customer->getFirstname(),
                     $processingOrder->getRef(),
@@ -646,7 +645,7 @@ final class DemoSeedCommand extends Command
     {
         if ((int) $comment->getRating() <= 2) {
             return "Bonjour, et merci pour votre retour honnête. Nous sommes désolés pour le délai de livraison : ce n'est pas le niveau de service que nous visons. "
-                ."Nous avons transmis votre remarque à notre transporteur et restons à votre disposition si besoin. Excellente journée à vous.";
+                .'Nous avons transmis votre remarque à notre transporteur et restons à votre disposition si besoin. Excellente journée à vous.';
         }
 
         return "Merci beaucoup pour ce retour, cela nous fait très plaisir ! Nous transmettons vos compliments à l'équipe. "

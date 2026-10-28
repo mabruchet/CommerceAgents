@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service;
 
 use CommerceAgents\Agent\AgentRuntime;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiCapability;
 use Thelia\Domain\Ai\AiTransparency;
 use Thelia\Domain\Ai\AiUsageRegistryInterface;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Thelia\Domain\Ai\Service\AiRateLimiter;
 use Thelia\Test\IntegrationTestCase;
 

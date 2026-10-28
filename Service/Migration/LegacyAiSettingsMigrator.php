@@ -175,7 +175,7 @@ final readonly class LegacyAiSettingsMigrator
     }
 
     /**
-     * @param array<string, string>     $rows
+     * @param array<string, string>      $rows
      * @param array<int, numeric-string> $agentBudgets
      */
     private function migrateBudgets(array $rows, array $agentBudgets, bool $dryRun, string $prefix, LegacyAiMigrationReport $report): bool

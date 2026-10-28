@@ -149,7 +149,7 @@ final class AgentPresets
                 'subtitle' => 'Reviews product sheets for missing or inconsistent content and reports findings to the merchant',
                 'icon' => 'bi-card-checklist',
                 'color' => 'info',
-                'rolePrompt' => "Chaque semaine, tu relis un échantillon de fiches produits de la boutique (descriptions, informations manquantes ou incohérentes) et tu envoies au marchand un compte-rendu clair des fiches à améliorer en priorité, avec pour chacune le problème repéré. Tu ne modifies jamais une fiche toi-même : tu te contentes de signaler.",
+                'rolePrompt' => 'Chaque semaine, tu relis un échantillon de fiches produits de la boutique (descriptions, informations manquantes ou incohérentes) et tu envoies au marchand un compte-rendu clair des fiches à améliorer en priorité, avec pour chacune le problème repéré. Tu ne modifies jamais une fiche toi-même : tu te contentes de signaler.',
                 'rolePromptVariants' => [],
                 'tier' => 'balanced',
                 'triggers' => [['type' => TriggerCatalog::SCHEDULE, 'time' => '08:00']],

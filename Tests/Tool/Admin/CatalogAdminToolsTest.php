@@ -11,8 +11,8 @@ use CommerceAgents\Tool\Admin\GetInventoryTool;
 use CommerceAgents\Tool\Admin\GetListingsTool;
 use CommerceAgents\Tool\Admin\GetPricingTool;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCatalogAdminGateway implements CatalogAdminGatewayInterface
 {

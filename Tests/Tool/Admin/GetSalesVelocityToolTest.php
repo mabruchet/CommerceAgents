@@ -9,8 +9,8 @@ use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\SalesVelocityGatewayInterface;
 use CommerceAgents\Tool\Admin\GetSalesVelocityTool;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeSalesVelocityGateway implements SalesVelocityGatewayInterface
 {

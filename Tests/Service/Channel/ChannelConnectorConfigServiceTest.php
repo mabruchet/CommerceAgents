@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service\Channel;
 
 use CommerceAgents\Channel\Connector\MailChannelConnector;
-use CommerceAgents\Tests\Support\EmailFooterFactory;
 use CommerceAgents\Channel\Connector\MattermostChannelConnector;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
-use Thelia\Domain\Webhook\WebhookUrlValidator;
+use CommerceAgents\Tests\Support\EmailFooterFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\MailerInterface;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 class ChannelConnectorConfigServiceTest extends TestCase
 {

@@ -67,8 +67,8 @@ final readonly class AgentEvent
     }
 
     /**
-     * @param string $reason one of AiFailure::REASON_*, lets a caller tell a switched-off assistant from a crash
-     * @param array<string, mixed> $extra for example retry_after
+     * @param string               $reason one of AiFailure::REASON_*, lets a caller tell a switched-off assistant from a crash
+     * @param array<string, mixed> $extra  for example retry_after
      */
     public static function error(string $message, string $reason = AiFailure::REASON_ERROR, array $extra = []): self
     {

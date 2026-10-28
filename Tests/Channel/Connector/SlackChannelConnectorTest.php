@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Channel\Connector;
 
-use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\Connector\SlackChannelConnector;
 use PHPUnit\Framework\TestCase;

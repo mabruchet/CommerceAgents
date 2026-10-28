@@ -6,9 +6,9 @@ namespace CommerceAgents\Tests\Service\SpecialtyPane;
 
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\SpecialtyPane\StockWatchRestockResultsPane;
-use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Tests\Support\ApprovalRows;
 use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;

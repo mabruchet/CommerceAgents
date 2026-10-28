@@ -87,7 +87,7 @@ final readonly class DailySalesSummaryResultsPane implements SpecificSpecialtyRe
         $messagesByRun = [];
         if ($runIds !== []) {
             foreach (AgentOutboundMessageQuery::create()->filterByAgentRunId($runIds, Criteria::IN)->orderBySentAt(Criteria::DESC)->find() as $message) {
-                /** @var AgentOutboundMessage $message */
+                /* @var AgentOutboundMessage $message */
                 $messagesByRun[$message->getAgentRunId()][] = [
                     'channel' => $message->getChannel(),
                     'status' => $message->getStatus(),

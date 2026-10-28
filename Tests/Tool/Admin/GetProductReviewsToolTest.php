@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
 use CommerceAgents\Tool\Admin\GetProductReviewsTool;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 final class FakeModuleAvailability implements ModuleAvailabilityInterface
 {

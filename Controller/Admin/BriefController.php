@@ -63,14 +63,14 @@ final readonly class BriefController
         }
 
         $agentId = $request->query->get('agentId');
-        $agentDefinitionId = \is_numeric($agentId) ? (int) $agentId : null;
+        $agentDefinitionId = is_numeric($agentId) ? (int) $agentId : null;
 
         $now = [];
         $watch = [];
         $pending = $this->approvals->pending($agentDefinitionId, self::PENDING_LIMIT);
         $titles = $this->agentTitles($pending);
         foreach ($pending as $entry) {
-            $rating = \is_numeric($entry->before['rating'] ?? null) ? (int) $entry->before['rating'] : null;
+            $rating = is_numeric($entry->before['rating'] ?? null) ? (int) $entry->before['rating'] : null;
             $card = $this->card($entry, $titles);
             if (BriefUrgencyClassifier::NOW === BriefUrgencyClassifier::classify($entry->toolName, $rating)) {
                 $now[] = $card;

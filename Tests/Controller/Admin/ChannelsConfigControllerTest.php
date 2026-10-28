@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentChannel;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;

@@ -9,9 +9,9 @@ use CommerceAgents\Model\AgentChannelQuery;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentStagedChangeQuery;
-use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Model\AgentTrigger;
 use CommerceAgents\Model\AgentTriggerQuery;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
 use CommerceAgents\Service\Run\TriggerConditions;
@@ -357,7 +357,7 @@ final readonly class SkillCatalog
             return null;
         }
 
-        return array_key_exists(AgentPresets::TONE_WARM, $variants) ? 'tone' : 'detail';
+        return \array_key_exists(AgentPresets::TONE_WARM, $variants) ? 'tone' : 'detail';
     }
 
     /**

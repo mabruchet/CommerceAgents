@@ -13,7 +13,6 @@ use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\ChatStreamer;
-use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\SystemPromptFactory;
@@ -25,6 +24,7 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Twig\Environment;
 
 final readonly class MerchantChatController

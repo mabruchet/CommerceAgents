@@ -78,7 +78,7 @@ final readonly class NotificationCenterController
         $sourceType = $body['sourceType'] ?? null;
         $sourceId = $body['sourceId'] ?? null;
 
-        if (!\in_array($sourceType, self::VALID_SOURCE_TYPES, true) || !\is_numeric($sourceId)) {
+        if (!\in_array($sourceType, self::VALID_SOURCE_TYPES, true) || !is_numeric($sourceId)) {
             return new JsonResponse(['success' => false, 'reason' => 'invalid_payload'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

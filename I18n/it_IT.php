@@ -389,7 +389,7 @@ return [
     'See every run of this agent, with its outcome and output.' => 'Consulta ogni esecuzione di questo agente, con il suo esito e il suo output.',
     'Open run history' => 'Apri lo storico delle esecuzioni',
     'Run history is not available yet for this agent.' => 'Lo storico delle esecuzioni non è ancora disponibile per questo agente.',
-    'This agent only drafts proposals: review and approve them before anything changes on the shop.' => "Questo agente si limita a redigere proposte: esaminale e approvale prima che qualcosa cambi nel negozio.",
+    'This agent only drafts proposals: review and approve them before anything changes on the shop.' => 'Questo agente si limita a redigere proposte: esaminale e approvale prima che qualcosa cambi nel negozio.',
     'Review its proposals' => 'Vedi le sue proposte',
     'Results' => 'Risultati',
     'Detailed results for "%specialty%" are coming soon.' => 'I risultati dettagliati per "%specialty%" arrivano presto.',
@@ -413,7 +413,7 @@ return [
     // MYO-340 — pannelli "Messaggi inviati" (cart_abandoned_relaunch, welcome_new_customer)
     'Sent' => 'Inviato',
     'Pending validation' => 'In attesa di convalida',
-    'Send failed' => "Invio non riuscito",
+    'Send failed' => 'Invio non riuscito',
     'To: %recipient%' => 'A: %recipient%',
 
     // MYO-419 — schema di configurazione dei canali (testo prima codificato in francese, mai passato da trans())

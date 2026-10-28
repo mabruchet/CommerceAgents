@@ -134,7 +134,7 @@ final readonly class NotificationCenterService
 
     private function classifyUrgency(ToolApprovalEntry $change): string
     {
-        $rating = \is_numeric($change->before['rating'] ?? null) ? (int) $change->before['rating'] : null;
+        $rating = is_numeric($change->before['rating'] ?? null) ? (int) $change->before['rating'] : null;
 
         return BriefUrgencyClassifier::classify($change->toolName, $rating);
     }

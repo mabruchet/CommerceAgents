@@ -40,8 +40,8 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
-use Thelia\Domain\Order\Service\OrderStatusCatalog;
 use Thelia\Domain\Ai\AiUsageRegistryInterface;
+use Thelia\Domain\Order\Service\OrderStatusCatalog;
 use Twig\Environment;
 
 /**

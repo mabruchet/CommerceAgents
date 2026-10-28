@@ -8,8 +8,8 @@ use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\OpenAdminPageTool;
 use CommerceAgents\Tool\Shopping\Gateway\SiteUrlValidatorInterface;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeAdminSiteUrlValidator implements SiteUrlValidatorInterface
 {

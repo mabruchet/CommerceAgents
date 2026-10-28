@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Controller\Admin;
 
 use CommerceAgents\Tests\Support\ApprovalRows;
-use Thelia\Model\AiToolApproval;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;

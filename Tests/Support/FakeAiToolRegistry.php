@@ -29,8 +29,8 @@ final class FakeAiToolRegistry implements AiToolRegistryInterface
     public array $calls = [];
 
     /**
-     * @param list<AiToolDefinition>        $definitions
-     * @param array<string, array<mixed>>   $contents    content answered per tool name
+     * @param list<AiToolDefinition>      $definitions
+     * @param array<string, array<mixed>> $contents    content answered per tool name
      */
     public function __construct(private array $definitions = [], private array $contents = [])
     {

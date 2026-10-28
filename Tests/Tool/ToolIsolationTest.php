@@ -6,16 +6,16 @@ namespace CommerceAgents\Tests\Tool;
 
 use CommerceAgents\Agent\Tool\RegistryToolCapabilities;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolRegistry;
 use CommerceAgents\Agent\Tool\ToolInterface;
+use CommerceAgents\Agent\Tool\ToolRegistry;
 use CommerceAgents\Tool\Shopping\AddToCartTool;
 use CommerceAgents\Tool\Shopping\GetCartTool;
 use CommerceAgents\Tool\Shopping\GetMyProfileTool;
 use CommerceAgents\Tool\Shopping\GetOrdersTool;
 use CommerceAgents\Tool\Shopping\PrepareCheckoutTool;
 use CommerceAgents\Tool\Shopping\SuggestApplicableCouponsTool;
-use Thelia\Test\IntegrationTestCase;
 use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Test\IntegrationTestCase;
 
 /**
  * What stays in the registry of the module is the visitor tools; the tools of the registry of the core, the writes

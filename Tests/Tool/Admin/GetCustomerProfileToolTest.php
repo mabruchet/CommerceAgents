@@ -8,8 +8,8 @@ use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CustomerAdminGatewayInterface;
 use CommerceAgents\Tool\Admin\GetCustomerProfileTool;
 use PHPUnit\Framework\TestCase;
-use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCustomerAdminGateway implements CustomerAdminGatewayInterface
 {

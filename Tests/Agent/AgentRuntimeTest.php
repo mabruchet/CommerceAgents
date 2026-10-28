@@ -17,12 +17,12 @@ use CommerceAgents\Tests\Support\FakeAiToolRegistry;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Thelia\Domain\Ai\AiActor;
+use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiFinishReason;
 use Thelia\Domain\Ai\AiMessageRole;
-use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\AiTokenUsage;
 use Thelia\Domain\Ai\AiToolCall;
 use Thelia\Domain\Ai\AiToolDefinition;
-use Thelia\Domain\Ai\AiTokenUsage;
 use Thelia\Domain\Ai\Exception\AiBudgetExceededException;
 use Thelia\Domain\Ai\Exception\AiGuardrailBlockedException;
 use Thelia\Domain\Ai\Exception\AiProviderUnavailableException;
@@ -313,7 +313,7 @@ class AgentRuntimeTest extends TestCase
     public function testAnEventOfAKindToComeIsIgnored(): void
     {
         $this->gateway->streamOf([
-            new class() implements \Thelia\Domain\Ai\Stream\StreamEvent {},
+            new class implements \Thelia\Domain\Ai\Stream\StreamEvent {},
             new TextDelta('ok'),
             new \Thelia\Domain\Ai\Stream\StreamCompleted(FakeAiGateway::response('ok')),
         ]);

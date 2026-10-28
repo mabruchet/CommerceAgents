@@ -46,5 +46,4 @@ class GetSitePagesToolTest extends TestCase
 
         $this->assertNull($gateway->lastCall['query']);
     }
-
 }
