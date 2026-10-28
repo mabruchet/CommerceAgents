@@ -556,4 +556,8 @@ return [
     'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.' => 'El asistente del comerciante está inactivo. Configure una conexión de IA y un modelo en los ajustes de IA de Thelia.',
     'Acts for %login%' => 'Actúa por %login%',
     'This agent acts for nobody: its scheduled and triggered runs are offered no tool of the shop. Save it again, as the administrator it should act for.' => 'Este agente no actúa por nadie: sus ejecuciones programadas o desencadenadas no tienen ninguna herramienta de la tienda. Guárdelo de nuevo, con el administrador por el que debe actuar.',
+    'Changes applied this month' => 'Cambios aplicados este mes',
+    'Review the proposals' => 'Revisar las propuestas',
+    'The proposals are approved or rejected in the approval console of Thelia, never here.' => 'Las propuestas se aprueban o rechazan en la consola de aprobación de Thelia, nunca aquí.',
+    'No proposal waiting. The Merchant Agent records its proposals in the approval console.' => 'Ninguna propuesta pendiente. El agente comercial deja sus propuestas en la consola de aprobación.',
 ];

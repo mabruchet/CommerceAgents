@@ -24,7 +24,7 @@ use Thelia\Model\CategoryQuery;
  * access as the other `commerceagents` write routes; same CSRF token as the
  * page that posts here -- brief.html.twig's `skillTile` macro (MYO-507)
  * submits the toggle form with the page's own `csrfToken`
- * ({@see StagedChangesController::CSRF_TOKEN_ID}), not a separate one.
+ * ({@see BriefController::CSRF_TOKEN_ID}), not a separate one.
  */
 final readonly class SkillsController
 {
@@ -167,7 +167,7 @@ final readonly class SkillsController
             return $denied;
         }
 
-        $token = new CsrfToken(StagedChangesController::CSRF_TOKEN_ID, (string) $request->request->get('_token'));
+        $token = new CsrfToken(BriefController::CSRF_TOKEN_ID, (string) $request->request->get('_token'));
         if (!$this->csrfTokenManager->isTokenValid($token)) {
             if ($request->isXmlHttpRequest()) {
                 return new JsonResponse(['success' => false, 'reason' => 'invalid_csrf'], Response::HTTP_FORBIDDEN);

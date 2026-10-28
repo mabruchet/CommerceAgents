@@ -74,9 +74,6 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->instanceof(Agent\Tool\ToolInterface::class)
             ->tag('commerce_agents.tool');
 
-        $servicesConfigurator->instanceof(StagedChange\ChangeApplierInterface::class)
-            ->tag('commerce_agents.change_applier');
-
         $servicesConfigurator->instanceof(Channel\ChannelConnectorInterface::class)
             ->tag('commerce_agents.channel_connector');
 
@@ -117,10 +114,8 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->alias(Tool\Admin\Gateway\CatalogAdminGatewayInterface::class, Service\Merchant\TheliaCatalogAdminGateway::class);
         $servicesConfigurator->alias(Tool\Admin\Gateway\CampaignGatewayInterface::class, Service\Merchant\TheliaCampaignGateway::class);
         $servicesConfigurator->alias(Tool\Admin\Gateway\SalesVelocityGatewayInterface::class, Service\Merchant\TheliaSalesVelocityGateway::class);
-        $servicesConfigurator->alias(Tool\Admin\Gateway\StagingGatewayInterface::class, Service\Merchant\TheliaStagingGateway::class);
         $servicesConfigurator->alias(Tool\Admin\Gateway\ReviewsGatewayInterface::class, Service\Merchant\TheliaReviewsGateway::class);
         $servicesConfigurator->alias(Service\ModuleAvailabilityInterface::class, Service\ModuleAvailability::class);
-        $servicesConfigurator->alias(StagedChange\StagedChangeRepositoryInterface::class, Service\Merchant\TheliaStagedChangeRepository::class);
         $servicesConfigurator->alias(Tool\Channel\Gateway\ChannelGatewayInterface::class, Service\Channel\TheliaChannelGateway::class);
         $servicesConfigurator->alias(Service\Locale\SiteDefaultLocaleProviderInterface::class, Service\Locale\TheliaSiteDefaultLocaleProvider::class);
         $servicesConfigurator->alias(Service\Security\OutboundUrlValidatorInterface::class, Service\Security\OutboundUrlValidator::class);
