@@ -1851,3 +1851,17 @@ body.caw-body-locked {
         animation: none;
     }
 }
+
+/* AI Act, article 50(1): the notice that says the visitor is talking with an AI, on every state of the widget. */
+#commerce-agents-widget .caw-notice {
+    margin: 0.35rem 0.75rem 0;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--caw-muted);
+    text-align: center;
+}
+
+#commerce-agents-widget .caw-dock-cartpage .caw-notice,
+#commerce-agents-widget .caw-collapsed-card .caw-notice {
+    text-align: left;
+}

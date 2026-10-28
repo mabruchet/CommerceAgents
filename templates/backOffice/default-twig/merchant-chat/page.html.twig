@@ -40,6 +40,7 @@
              data-i18n-error="{{ 'Something went wrong'|trans({}, 'commerceagents') }}"
              data-i18n-hidden="{{ 'Hidden'|trans({}, 'commerceagents') }}"
              data-i18n-stock="{{ 'Stock'|trans({}, 'commerceagents') }}">
+            <div class="card-header small text-muted" data-ai-notice>{{ commerceagents_ai_notice('commerceagents.merchant_assistant') }}</div>
             <div class="card-body mc-messages" id="mc-messages" aria-live="polite">
                 <div class="mc-suggestions" id="mc-suggestions">
                     <p class="fw-semibold mb-2">{{ 'Quick actions'|trans({}, 'commerceagents') }}</p>

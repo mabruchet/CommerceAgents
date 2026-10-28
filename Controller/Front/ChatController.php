@@ -21,6 +21,7 @@ use CommerceAgents\Service\ProactiveGuard;
 use CommerceAgents\Service\ProactiveScenarioRegistry;
 use CommerceAgents\Service\ProactiveSessionRepository;
 use CommerceAgents\Service\SystemPromptFactory;
+use CommerceAgents\Service\Transparency\ChatNotice;
 use CommerceAgents\Tool\Shopping\Gateway\CustomerGatewayInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -80,6 +81,7 @@ final class ChatController extends BaseFrontController
         private readonly AssistantLocaleResolver $localeResolver,
         private readonly CustomerGatewayInterface $customerGateway,
         private readonly NewsletterOptinService $newsletterOptinService,
+        private readonly ChatNotice $chatNotice,
     ) {
     }
 
@@ -236,6 +238,8 @@ final class ChatController extends BaseFrontController
         return new JsonResponse([
             'scenario' => $signalType,
             'text' => $message->message,
+            // A proactive bubble is sent before the visitor writes anything: it carries the AI notice itself.
+            'notice' => $this->chatNotice->forUsage(AgentRuntime::SHOPPING_USAGE, $locale),
             'card' => self::productCard($message) ?? self::couponCard($message) ?? self::newsletterOptinCard($message),
         ]);
     }

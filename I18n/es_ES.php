@@ -564,4 +564,6 @@ return [
     '%count% min ago' => 'hace %count% min',
     '%count% h ago' => 'hace %count% h',
     '%count% d ago' => 'hace %count% d',
+    'You are talking with an AI assistant. Its answers can contain mistakes.' => 'Está conversando con un asistente de IA. Sus respuestas pueden contener errores.',
+    'This message was written with the help of an AI.' => 'Este mensaje ha sido redactado con la ayuda de una IA.',
 ];

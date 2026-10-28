@@ -183,7 +183,8 @@ class AdminHookManager extends BaseHook
 
     public function onMainFooterJs(HookRenderEvent $event): void
     {
-        if (!$this->securityContext->isGranted(['ADMIN'], [], ['commerceagents'], [AccessManager::VIEW])) {
+        // The chat page and both chat routes need the UPDATE right: a profile that only views the module gets no widget.
+        if (!$this->securityContext->isGranted(['ADMIN'], [], ['commerceagents'], [AccessManager::UPDATE])) {
             return;
         }
 

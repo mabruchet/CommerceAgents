@@ -156,6 +156,7 @@ function commerceAgentsChat() {
             newsletterOptinSubscribing: 'Subscribing…',
             newsletterOptinSubscribed: 'Email sent — check your inbox to confirm your subscription.',
             newSuggestionAvailable: 'New suggestion available',
+            aiNotice: 'You are talking with an AI assistant. Its answers can contain mistakes.',
         },
 
         init() {
@@ -842,7 +843,7 @@ function commerceAgentsChat() {
             }).then((response) => (response.ok ? response.json() : null))
                 .then((payload) => {
                     if (payload && payload.text) {
-                        this.receiveProactiveMessage(payload.scenario || signalType, payload.text, payload.card || null);
+                        this.receiveProactiveMessage(payload.scenario || signalType, payload.text, payload.card || null, payload.notice || null);
                     }
                 })
                 .catch(() => {
@@ -850,19 +851,19 @@ function commerceAgentsChat() {
                 });
         },
 
-        receiveProactiveMessage(scenario, text, card) {
+        receiveProactiveMessage(scenario, text, card, notice) {
             if (this.proactiveRefused()) {
                 return;
             }
             const preparedCard = this.prepareCard(card);
             if (this.isOpen) {
-                this.messages.push({ kind: 'proactive', role: 'assistant', scenario: scenario, text: text, card: preparedCard });
+                this.messages.push({ kind: 'proactive', role: 'assistant', scenario: scenario, text: text, notice: notice || null, card: preparedCard });
                 this.persist();
                 this.scrollDown();
             } else {
                 // Only one suggestion is ever visible at a time (plan MYO-236
                 // frequency guard): a later one simply replaces an unread one.
-                this.proactive = { scenario: scenario, text: text, card: preparedCard };
+                this.proactive = { scenario: scenario, text: text, notice: notice || null, card: preparedCard };
             }
         },
 
@@ -969,7 +970,7 @@ function commerceAgentsChat() {
             }
             const proactive = this.proactive;
             this.proactive = null;
-            this.messages.push({ kind: 'proactive', role: 'assistant', scenario: proactive.scenario, text: proactive.text, card: proactive.card || null });
+            this.messages.push({ kind: 'proactive', role: 'assistant', scenario: proactive.scenario, text: proactive.text, notice: proactive.notice || null, card: proactive.card || null });
             this.persist();
             this.expand();
         },

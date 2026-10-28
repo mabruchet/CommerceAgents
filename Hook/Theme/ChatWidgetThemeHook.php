@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Hook\Theme;
 
+use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Shopping\AccountSummaryProvider;
 use CommerceAgents\Service\Shopping\TheliaCartGateway;
+use CommerceAgents\Service\Transparency\ChatNotice;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Api\Resource\Product;
@@ -48,6 +50,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
         private Translator $translator,
         private Environment $twig,
         private AssistantLocaleResolver $localeResolver,
+        private ChatNotice $chatNotice,
     ) {
     }
 
@@ -77,6 +80,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
         $translate = fn (string $id, array $parameters = []): string => $this->translator->trans($id, $parameters, 'commerceagents', $locale);
 
         $assistantName = $this->configService->getAssistantName();
+        $aiNotice = $this->chatNotice->forUsage(AgentRuntime::SHOPPING_USAGE, $locale);
 
         $customerId = $theliaSession?->getCustomerUser()?->getId();
         $account = $customerId !== null
@@ -95,7 +99,10 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
 
         return $this->twig->render('@CommerceAgentsModule/theme-hook/chat_widget.html.twig', [
             'assistantName' => $assistantName,
+            // AI Act, article 50(1): shown on every state of the widget, whatever the merchant chose in the core.
+            'aiNotice' => $aiNotice,
             'i18n' => [
+                'aiNotice' => $aiNotice,
                 'itemsLabel' => $translate('item(s)'),
                 'connectionLost' => $translate('Connection lost'),
                 'serviceUnavailable' => $translate('Service unavailable'),

@@ -29,6 +29,7 @@
             </header>
 
             <p class="caw-proactive-text" x-show="proactive" x-text="proactive?.text"></p>
+            <p class="caw-notice" data-ai-notice x-text="proactive?.notice || i18n.aiNotice">{{ aiNotice }}</p>
 
             {# Carte coupon (scénarios 6/7, spec MYO-245 composant 3) : un code
                à copier directement et/ou une progression vers un palier de
@@ -137,6 +138,7 @@
                 <button type="submit" class="caw-dock-send" aria-label="{{ i18n.send }}">➤</button>
             </div>
         </form>
+        <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
     </div>
 
     {# ---------- Dock (bulle repliée, MYO-479/480/493) : uniquement sur /panier,
@@ -159,6 +161,7 @@
             <span class="caw-dock-bubble-label" aria-hidden="true">{{ i18n.openAssistant }}</span>
         </button>
         <span class="caw-sr-only" aria-live="polite" x-show="proactive" x-text="i18n.newSuggestionAvailable"></span>
+        <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
     </div>
 
     {# ---------- Collapsed: the running conversation, page still readable ---------- #}
@@ -173,6 +176,8 @@
                 <button type="button" class="caw-icon-button" x-on:click="minimise()"
                         x-bind:title="i18n.minimiseAssistant" x-bind:aria-label="i18n.minimiseAssistant">✕</button>
             </header>
+
+            <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
 
             <p class="caw-typing caw-collapsed-typing" x-show="pending" aria-live="polite">
                 <span></span><span></span><span></span>
@@ -226,6 +231,8 @@
                         <button type="button" class="caw-icon-button" x-on:click="close()"
                                 title="{{ i18n.closeAssistant }}" aria-label="{{ i18n.closeAssistant }}">✕</button>
                     </header>
+
+                    <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
 
                     <div class="caw-spacer"></div>
 
@@ -426,6 +433,7 @@
                                             </span>
                                         </header>
                                         <p class="caw-proactive-text" x-text="message.text"></p>
+                                        <p class="caw-notice" data-ai-notice x-text="message.notice || i18n.aiNotice">{{ aiNotice }}</p>
 
                                         <template x-if="message.card?.type === 'coupon'">
                                             <div class="caw-coupon">

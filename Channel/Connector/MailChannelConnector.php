@@ -9,6 +9,7 @@ use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\ConnectorTestResult;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Transparency\EmailFooter;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
@@ -21,6 +22,7 @@ final readonly class MailChannelConnector implements ChannelConnectorInterface
     public function __construct(
         private MailerInterface $mailer,
         private Translator $translator,
+        private EmailFooter $footer,
     ) {
     }
 
@@ -72,8 +74,13 @@ final readonly class MailChannelConnector implements ChannelConnectorInterface
 
         $email = (new Email())
             ->to(new Address($to))
-            ->subject($message->subject ?? 'Notification CommerceAgents')
-            ->text($message->body);
+            ->subject($message->subject ?? 'Notification CommerceAgents');
+
+        // Every e-mail of an agent says an AI wrote it: added here, after the content, so that nothing the agent
+        // writes can remove it and no setting turns it off.
+        $locale = \is_string($message->metadata['locale'] ?? null) ? $message->metadata['locale'] : null;
+        $email->text($this->footer->appendToText($message->body, $locale));
+        $email->html($this->footer->html($message->body, $locale));
 
         if (($from = $this->storeFromAddress()) !== null) {
             $email->from($from);
