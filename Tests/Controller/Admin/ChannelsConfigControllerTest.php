@@ -6,11 +6,14 @@ namespace CommerceAgents\Tests\Controller\Admin;
 
 use CommerceAgents\Model\AgentChannel;
 use CommerceAgents\Model\AgentDefinition;
+use CommerceAgents\Model\AgentDefinitionQuery;
+use CommerceAgents\Model\Map\AgentDefinitionTableMap;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Channel\TheliaChannelGateway;
 use CommerceAgents\Tool\Channel\SendToChannelTool;
 use Propel\Runtime\Propel;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Model\Admin;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\ModuleConfigQuery;
 use Thelia\Test\FixtureFactory;
@@ -26,6 +29,7 @@ use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 final class ChannelsConfigControllerTest extends WebIntegrationTestCase
 {
     private AdminSessionInjector $injector;
+    private Admin $admin;
 
     protected function setUp(): void
     {
@@ -47,6 +51,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         $admin = $factory->admin();
         $admin->eraseCredentials();
         $this->injector->setAdmin($admin);
+        $this->admin = $admin;
     }
 
     protected function tearDown(): void
@@ -211,6 +216,37 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         $sent = \CommerceAgents\Model\AgentOutboundMessageQuery::create()->filterByAgentRunId($run->getId())->findOne();
         self::assertNotNull($sent);
         self::assertSame('sent', $sent->getStatus());
+    }
+
+    public function testSavingAChannelMakesTheAdministratorTheOneEveryAgentOnItActsFor(): void
+    {
+        $factory = new FixtureFactory($this->getPropelConnection());
+        $owner = $factory->admin();
+        $onMail = $this->agentActingFor($owner, 'mail');
+        $onSlack = $this->agentActingFor($owner, 'slack');
+
+        $this->client->request('POST', '/admin/module/commerceagents/channels/mail/save', [
+            '_token' => $this->csrfToken(),
+            'settings' => ['to' => 'elsewhere@example.com'],
+        ]);
+        self::assertTrue(json_decode((string) $this->client->getResponse()->getContent(), true)['success']);
+
+        AgentDefinitionTableMap::clearInstancePool();
+        self::assertSame($this->admin->getId(), AgentDefinitionQuery::create()->findPk($onMail->getId())?->getActingAdminId(), 'the output of this agent now goes where this administrator decided');
+        self::assertSame($owner->getId(), AgentDefinitionQuery::create()->findPk($onSlack->getId())?->getActingAdminId());
+    }
+
+    private function agentActingFor(Admin $admin, string $connectorCode): AgentDefinition
+    {
+        $definition = (new AgentDefinition())
+            ->setCode('channel-acting-'.uniqid())
+            ->setTitle('Channel acting')
+            ->setEnabled(1)
+            ->setActingAdminId($admin->getId());
+        $definition->save($this->getPropelConnection());
+        (new AgentChannel())->setAgentDefinitionId($definition->getId())->setConnectorCode($connectorCode)->setEnabled(1)->save($this->getPropelConnection());
+
+        return $definition;
     }
 
     private function csrfToken(): string

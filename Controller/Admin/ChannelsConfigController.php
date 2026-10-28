@@ -7,6 +7,7 @@ namespace CommerceAgents\Controller\Admin;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Channel\ChannelConnectorRegistry;
 use CommerceAgents\Hook\Admin\AdminHookManager;
+use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Channel\ChannelSettingsValidator;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -32,6 +33,7 @@ final readonly class ChannelsConfigController
         private ChannelConnectorRegistry $registry,
         private ChannelConnectorConfigService $channelConfig,
         private ChannelSettingsValidator $validator,
+        private ActingAdminRecorder $actingAdmin,
     ) {
     }
 
@@ -81,6 +83,8 @@ final readonly class ChannelsConfigController
         }
 
         $this->channelConfig->persist($code, $effective);
+        // The settings decide where the output of every agent on this channel goes.
+        $this->actingAdmin->recordOnAgentsSendingTo($code);
 
         return new JsonResponse(['success' => true, 'message' => 'Réglages enregistrés.', 'configured' => true]);
     }

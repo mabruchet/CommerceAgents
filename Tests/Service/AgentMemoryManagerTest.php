@@ -22,7 +22,7 @@ class AgentMemoryManagerTest extends IntegrationTestCase
     {
         parent::setUp();
 
-        $this->manager = new AgentMemoryManager();
+        $this->manager = $this->getService(AgentMemoryManager::class);
     }
 
     public function testCreateThenListForAgentReturnsTheEntryNewestFirst(): void

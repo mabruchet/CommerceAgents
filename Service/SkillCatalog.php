@@ -111,7 +111,7 @@ final readonly class SkillCatalog
         $existing = $this->findExisting($code);
         if ($existing !== null) {
             if (!$existing->getEnabled()) {
-                $existing->setEnabled(1)->save();
+                $this->definitionManager->setEnabled($existing, true);
             }
 
             return;
@@ -145,7 +145,7 @@ final readonly class SkillCatalog
     {
         $existing = $this->findExisting($code);
         if ($existing !== null && $existing->getEnabled()) {
-            $existing->setEnabled(0)->save();
+            $this->definitionManager->setEnabled($existing, false);
         }
     }
 

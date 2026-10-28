@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service;
 
 use CommerceAgents\Model\AgentTriggerQuery;
+use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
@@ -42,7 +43,7 @@ class AgentDefinitionManagerTest extends IntegrationTestCase
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
             ),
             new NullLogger(),
-            $this->getService(SecurityContext::class),
+            new ActingAdminRecorder($this->getService(SecurityContext::class)),
         );
     }
 

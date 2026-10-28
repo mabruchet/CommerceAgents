@@ -16,6 +16,11 @@ use Propel\Runtime\ActiveQuery\Criteria;
  */
 final readonly class AgentMemoryManager
 {
+    public function __construct(
+        private ActingAdminRecorder $actingAdmin,
+    ) {
+    }
+
     public const SOURCE_MANUAL = 'manual';
     public const SOURCE_AGENT = 'agent';
 
@@ -84,6 +89,8 @@ final readonly class AgentMemoryManager
             ->setSource(\in_array($source, [self::SOURCE_MANUAL, self::SOURCE_AGENT], true) ? $source : self::SOURCE_MANUAL)
             ->setEnabled(1);
         $entry->save();
+        // What the agent remembers changes what it does: the administrator who writes it becomes the one it acts for.
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -93,6 +100,7 @@ final readonly class AgentMemoryManager
         $entry = $this->requireEntry($agentDefinitionId, $id);
         $entry->setContent(self::capContent($content));
         $entry->save();
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -102,6 +110,7 @@ final readonly class AgentMemoryManager
         $entry = $this->requireEntry($agentDefinitionId, $id);
         $entry->setEnabled($entry->getEnabled() ? 0 : 1);
         $entry->save();
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -109,6 +118,7 @@ final readonly class AgentMemoryManager
     public function delete(int $agentDefinitionId, int $id): void
     {
         $this->requireEntry($agentDefinitionId, $id)->delete();
+        $this->actingAdmin->recordOn($agentDefinitionId);
     }
 
     private function requireEntry(int $agentDefinitionId, int $id): AgentMemory

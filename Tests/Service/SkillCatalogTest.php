@@ -8,6 +8,7 @@ use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentStagedChange;
+use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentPresets;
@@ -52,7 +53,7 @@ class SkillCatalogTest extends IntegrationTestCase
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
             ),
             new NullLogger(),
-            $this->getService(SecurityContext::class),
+            new ActingAdminRecorder($this->getService(SecurityContext::class)),
         );
 
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);

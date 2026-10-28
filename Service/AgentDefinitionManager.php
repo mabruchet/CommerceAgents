@@ -18,8 +18,6 @@ use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\CronSchedule;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Psr\Log\LoggerInterface;
-use Thelia\Core\Security\SecurityContext;
-use Thelia\Model\Admin;
 use Thelia\Model\AdminQuery;
 
 /**
@@ -43,7 +41,7 @@ final readonly class AgentDefinitionManager
         private TriggerCatalog $triggerCatalog,
         private AgentRunQueue $runQueue,
         private LoggerInterface $logger,
-        private SecurityContext $securityContext,
+        private ActingAdminRecorder $actingAdmin,
     ) {
     }
 
@@ -182,10 +180,7 @@ final readonly class AgentDefinitionManager
             ->setEnabled($data['enabled'] ? 1 : 0);
         // The agent acts for the administrator who saves it: its scheduled and triggered runs are offered his
         // tools, read at each call. Nobody logged in (a command, the demo seed) leaves the column as it is.
-        $admin = $this->securityContext->getAdminUser();
-        if ($admin instanceof Admin) {
-            $definition->setActingAdminId($admin->getId());
-        }
+        $this->actingAdmin->record($definition);
         $definition->save();
 
         $this->replaceCapabilities($definition, $data['capabilities']);
@@ -209,7 +204,17 @@ final readonly class AgentDefinitionManager
     public function toggle(int $id): AgentDefinition
     {
         $definition = $this->requireDefinition($id);
-        $definition->setEnabled($definition->getEnabled() ? 0 : 1)->save();
+
+        return $this->setEnabled($definition, !$definition->getEnabled());
+    }
+
+    /**
+     * Switching an agent on or off changes what it does: the administrator who does it becomes the one it acts for.
+     */
+    public function setEnabled(AgentDefinition $definition, bool $enabled): AgentDefinition
+    {
+        $this->actingAdmin->record($definition);
+        $definition->setEnabled($enabled ? 1 : 0)->save();
 
         return $definition;
     }

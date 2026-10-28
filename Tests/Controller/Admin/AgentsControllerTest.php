@@ -6,12 +6,16 @@ namespace CommerceAgents\Tests\Controller\Admin;
 
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
+use CommerceAgents\Model\AgentOutboundMessageQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\AgentPresets;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Model\ModuleQuery;
+use Thelia\Model\ProfileModule;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
@@ -346,6 +350,33 @@ final class AgentsControllerTest extends WebIntegrationTestCase
 
         $html = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString(\sprintf('/admin/module/CommerceAgents/agents/%d"', $agent->getId()), $html);
+    }
+
+    public function testResendingAReportNeedsTheRightToUpdateTheModule(): void
+    {
+        $agent = $this->createAgentDefinition();
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE)->setSummary('Report');
+        $run->save($this->getPropelConnection());
+        $token = $this->csrfToken($agent->getId());
+
+        $factory = new FixtureFactory($this->getPropelConnection());
+        $profile = $factory->profile();
+        $factory->profileResource($profile, 'admin.home', [AccessManager::VIEW]);
+        $access = new AccessManager(0);
+        $access->build([AccessManager::VIEW]);
+        (new ProfileModule())
+            ->setProfileId($profile->getId())
+            ->setModuleId(ModuleQuery::create()->findOneByCode('CommerceAgents')->getId())
+            ->setAccess($access->getAccessValue())
+            ->save($this->getPropelConnection());
+        $viewer = $factory->admin(['profile' => $profile]);
+        $viewer->eraseCredentials();
+        $this->injector->setAdmin($viewer);
+
+        $this->client->request('POST', \sprintf('/admin/module/CommerceAgents/agents/%d/results/%d/resend', $agent->getId(), $run->getId()), ['_token' => $token]);
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+        self::assertSame(0, AgentOutboundMessageQuery::create()->filterByAgentRunId($run->getId())->count());
     }
 
     private function requireAssistant(string $code): AgentDefinition
