@@ -85,7 +85,7 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         }
 
         $text = $message->subject !== null
-            ? \sprintf('**%s**\n\n%s', $message->subject, $message->body)
+            ? \sprintf("**%s**\n\n%s", $message->subject, $message->body)
             : $message->body;
         // The person who reads the channel is told an AI wrote the message, whatever the message says.
         $text = $this->aiNotice->appendToText($text);

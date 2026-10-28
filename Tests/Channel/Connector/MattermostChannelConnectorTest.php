@@ -152,7 +152,7 @@ class MattermostChannelConnectorTest extends TestCase
         $connector->send(new ChannelMessage('Low stock', 'Restock the mugs.'), ['url' => 'https://hooks.mattermost.example/local-fake']);
 
         $text = json_decode((string) $body, true)['text'];
-        $this->assertStringContainsString('Restock the mugs.', $text);
+        $this->assertStringStartsWith("**Low stock**\n\nRestock the mugs.", $text, 'a blank line, not the characters backslash and n, parts the subject from the body');
         $this->assertStringEndsWith(EmailFooter::LINE, $text);
     }
 }
