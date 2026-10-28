@@ -19,7 +19,7 @@ class ChannelSettingsValidatorTest extends TestCase
 {
     private function mattermostSchema(): array
     {
-        return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
     private function mailSchema(): array

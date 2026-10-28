@@ -9,6 +9,7 @@ use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\ConnectorTestResult;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Transparency\EmailFooter;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -32,6 +33,7 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         private HttpClientInterface $httpClient,
         private WebhookUrlValidator $urlValidator,
         private Translator $translator,
+        private EmailFooter $aiNotice,
     ) {
     }
 
@@ -85,6 +87,8 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         $text = $message->subject !== null
             ? \sprintf('**%s**\n\n%s', $message->subject, $message->body)
             : $message->body;
+        // The person who reads the channel is told an AI wrote the message, whatever the message says.
+        $text = $this->aiNotice->appendToText($text);
 
         try {
             $response = $this->httpClient->request('POST', $url, [
