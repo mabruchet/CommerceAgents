@@ -9,6 +9,7 @@ use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CustomerGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\NewsletterGatewayInterface;
@@ -51,6 +52,7 @@ final readonly class NewsletterOptinScenarioResolver implements ProactiveScenari
         private NewsletterGatewayInterface $newsletterGateway,
         private Translator $translator,
         private ScenarioToggleGatewayInterface $scenarioToggle,
+        private CouponConditionLabel $conditionLabels,
     ) {
     }
 
@@ -82,7 +84,7 @@ final readonly class NewsletterOptinScenarioResolver implements ProactiveScenari
 
         return new ProactiveMessage(
             $message,
-            conditionLabel: $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null,
+            conditionLabel: $this->conditionLabels->for($coupon, $context->locale),
             newsletterOptin: true,
         );
     }

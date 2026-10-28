@@ -8,6 +8,7 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\CartCouponScenarioResolver;
 use CommerceAgents\Service\NewsletterOptinScenarioResolver;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
 use CommerceAgents\Tests\Tool\Shopping\FakeCustomerGateway;
 use CommerceAgents\Tool\Shopping\Gateway\NewsletterGatewayInterface;
@@ -66,6 +67,7 @@ class NewsletterOptinScenarioResolverTest extends TestCase
             new FakeNewsletterGateway($alreadySubscribed),
             $this->translator(),
             new FakeScenarioToggleGateway($scenarioEnabled),
+            new CouponConditionLabel($this->translator()),
         );
     }
 

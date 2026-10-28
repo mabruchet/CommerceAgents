@@ -9,6 +9,7 @@ use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use Thelia\Core\Translation\Translator;
@@ -31,6 +32,7 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
         private CouponGatewayInterface $couponGateway,
         private CartGatewayInterface $cartGateway,
         private Translator $translator,
+        private CouponConditionLabel $conditionLabels,
     ) {
     }
 
@@ -48,7 +50,7 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
         }
 
         $coupon = $applicable[0];
-        $conditionLabel = $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null;
+        $conditionLabel = $this->conditionLabels->for($coupon, $context->locale);
         $message = $this->say('You unlock %discount% with the code %code%!', ['%discount%' => $coupon['discountLabel'], '%code%' => $coupon['code']], $context);
 
         $tiered = $this->tierExtension($context);

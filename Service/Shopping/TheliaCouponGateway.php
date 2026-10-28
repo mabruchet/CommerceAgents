@@ -154,6 +154,7 @@ final readonly class TheliaCouponGateway implements CouponGatewayInterface
             'title' => (string) $model->getTitle(),
             'shortDescription' => (string) $model->getShortDescription(),
             'discountLabel' => $this->discountLabel($model, $ctx),
+            'expirationDate' => $model->getExpirationDate('Y-m-d'),
         ];
     }
 

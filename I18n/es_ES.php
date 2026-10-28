@@ -582,4 +582,5 @@ return [
     'Feel free to ask me your questions.' => 'No dude en hacerme sus preguntas.',
     'Your cart is still waiting for you (%count% item(s)).' => 'Su carrito le sigue esperando (%count% artículo(s)).',
     'You can complete your order whenever you\'re ready.' => 'Puede finalizar su pedido cuando quiera.',
+    'Valid until %date%.' => 'Válido hasta el %date%.',
 ];

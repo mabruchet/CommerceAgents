@@ -7,6 +7,7 @@ namespace CommerceAgents\Tests\Service;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\CartCouponScenarioResolver;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tests\Tool\Shopping\FakeCartGateway;
 use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
 use CommerceAgents\Tests\Support\ModuleCatalogues;
@@ -18,14 +19,14 @@ class CartCouponScenarioResolverTest extends TestCase
 
     public function testIgnoresOtherSignals(): void
     {
-        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator());
+        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('low_stock'), new ToolContext()));
     }
 
     public function testNoMessageWhenNoCouponIsEligible(): void
     {
-        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator());
+        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext()));
     }
@@ -35,7 +36,7 @@ class CartCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(
             applicable: [['code' => 'PROMO10', 'title' => '', 'shortDescription' => 'Dès 50€', 'discountLabel' => '-10%']],
         );
-        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator());
+        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 
@@ -56,7 +57,7 @@ class CartCouponScenarioResolverTest extends TestCase
             ],
         );
         $cart = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 62.0, 'currency' => 'EUR', 'itemCount' => 1]);
-        $resolver = new CartCouponScenarioResolver($gateway, $cart, $this->moduleTranslator());
+        $resolver = new CartCouponScenarioResolver($gateway, $cart, $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 
@@ -78,11 +79,24 @@ class CartCouponScenarioResolverTest extends TestCase
                 ['code' => 'PALIER10', 'title' => '', 'shortDescription' => '', 'discountLabel' => '-10%', 'threshold' => 100.0, 'matching' => true],
             ],
         );
-        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator());
+        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 
         $this->assertNotNull($message);
         $this->assertNull($message->tiers);
+    }
+
+    public function testShowsTheEndDateOfTheCouponWhenItHasOne(): void
+    {
+        $gateway = new FakeCouponGateway(
+            applicable: [['code' => 'PROMO10', 'title' => '', 'shortDescription' => 'Dès 50€', 'discountLabel' => '-10%', 'expirationDate' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d')]],
+        );
+        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
+
+        $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext(locale: 'fr_FR'));
+
+        $this->assertStringStartsWith('Dès 50€ Valable jusqu\'au ', (string) $message?->conditionLabel);
+        $this->assertStringContainsString((new \DateTimeImmutable('+10 days'))->format('Y'), (string) $message?->conditionLabel);
     }
 }

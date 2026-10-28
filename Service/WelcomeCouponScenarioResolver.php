@@ -9,6 +9,7 @@ use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\OrderGatewayInterface;
 use Thelia\Core\Translation\Translator;
@@ -45,6 +46,7 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
         private CouponGatewayInterface $couponGateway,
         private OrderGatewayInterface $orderGateway,
         private Translator $translator,
+        private CouponConditionLabel $conditionLabels,
     ) {
     }
 
@@ -72,7 +74,7 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
                     $context->locale,
                 ),
                 couponCode: $coupon['code'],
-                conditionLabel: $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null,
+                conditionLabel: $this->conditionLabels->for($coupon, $context->locale),
             );
         }
 
