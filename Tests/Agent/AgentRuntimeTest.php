@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Agent;
 
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolException;

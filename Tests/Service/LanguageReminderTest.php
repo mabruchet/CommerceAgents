@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Service;
 
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 use CommerceAgents\Service\LanguageName;
 use CommerceAgents\Service\LanguageReminder;
 use PHPUnit\Framework\TestCase;

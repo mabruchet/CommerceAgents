@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CommerceAgents\Agent\Llm;
+namespace CommerceAgents\Agent\History;
 
 final readonly class LlmToolCall
 {

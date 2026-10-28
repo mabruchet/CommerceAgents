@@ -7,7 +7,7 @@ namespace CommerceAgents\Service\Run;
 use CommerceAgents\Agent\AgentEvent;
 use CommerceAgents\Agent\Ai\AiFailure;
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;

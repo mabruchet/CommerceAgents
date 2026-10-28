@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Service;
 
-use CommerceAgents\Agent\Llm\HistorySanitizer;
-use CommerceAgents\Agent\Llm\LlmMessage;
-use CommerceAgents\Agent\Llm\LlmToolCall;
+use CommerceAgents\Agent\History\HistorySanitizer;
+use CommerceAgents\Agent\History\LlmMessage;
+use CommerceAgents\Agent\History\LlmToolCall;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentConversationQuery;
 use CommerceAgents\Model\AgentMessage;

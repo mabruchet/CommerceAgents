@@ -6,7 +6,7 @@ namespace CommerceAgents\Agent;
 
 use CommerceAgents\Agent\Ai\AiFailure;
 use CommerceAgents\Agent\Ai\AiMessageConverter;
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolException;
 use CommerceAgents\Agent\Tool\ToolRegistry;

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace CommerceAgents\Tests\Agent\Llm;
+namespace CommerceAgents\Tests\Agent\History;
 
-use CommerceAgents\Agent\Llm\LlmMessage;
-use CommerceAgents\Agent\Llm\LlmToolCall;
+use CommerceAgents\Agent\History\LlmMessage;
+use CommerceAgents\Agent\History\LlmToolCall;
 use PHPUnit\Framework\TestCase;
 
 class LlmMessageTest extends TestCase

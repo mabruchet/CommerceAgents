@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace CommerceAgents\Agent\Llm;
+namespace CommerceAgents\Agent\History;
 
 /**
  * Removes broken tool exchanges from a persisted conversation history so it can

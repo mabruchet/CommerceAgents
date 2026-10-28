@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Agent\Ai;
 
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 use Thelia\Domain\Ai\AiMessage;
 use Thelia\Domain\Ai\AiToolCall;
 

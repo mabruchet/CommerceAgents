@@ -43,7 +43,7 @@ final readonly class ChatStreamer
      * the call and its cost. Whatever it refuses reaches the browser as one
      * generic `error` event, never as the message of an exception.
      *
-     * @param \CommerceAgents\Agent\Llm\LlmMessage[] $history
+     * @param \CommerceAgents\Agent\History\LlmMessage[] $history
      */
     public function stream(
         array $history,
