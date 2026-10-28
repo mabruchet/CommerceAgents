@@ -585,4 +585,5 @@ return [
     'Your cart is still waiting for you (%count% item(s)).' => 'Votre panier vous attend toujours (%count% article(s)).',
     'You can complete your order whenever you\'re ready.' => 'Vous pouvez finaliser votre commande quand vous voulez.',
     'Valid until %date%.' => 'Valable jusqu\'au %date%.',
+    'Do not store personal or sensitive data about a person either (identity, health, age, income, beliefs): the text is sent to the model as is.' => 'Ne stockez pas non plus de donnée personnelle ou sensible sur une personne (identité, santé, âge, revenus, convictions) : le texte est transmis tel quel au modèle.',
 ];

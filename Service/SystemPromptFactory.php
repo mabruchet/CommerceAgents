@@ -297,6 +297,8 @@ final readonly class SystemPromptFactory
      * The active agent_memory entries, capped so an admin cannot blow up the
      * per-run cost by piling up notes (MYO-280 §2). Silently drops whatever
      * does not fit: the back office surfaces the drop count separately.
+     * Entries reach the model as the staff wrote them: the back office tells
+     * the staff to keep personal and sensitive data about a person out of them.
      *
      * @param list<string> $memoryEntries
      */

@@ -1,5 +1,5 @@
 {# Memory tab of the agent configuration panel (plan MYO-280 §2): CRUD on agent_memory, injected into the prompt after the guardrails. #}
-<p class="text-muted small mb-3">{{ 'Facts and instructions injected into the prompt after the guardrails above. Never put secrets, passwords or payment details here.'|trans({}, 'commerceagents') }}</p>
+<p class="text-muted small mb-3">{{ 'Facts and instructions injected into the prompt after the guardrails above. Never put secrets, passwords or payment details here.'|trans({}, 'commerceagents') }} {{ 'Do not store personal or sensitive data about a person either (identity, health, age, income, beliefs): the text is sent to the model as is.'|trans({}, 'commerceagents') }}</p>
 
 {% if memoryCoverage is not null and memoryCoverage.droppedCount > 0 %}
     <div class="alert alert-warning small" role="status" data-testid="agent-memory-coverage-warning">
