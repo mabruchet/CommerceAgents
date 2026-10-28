@@ -58,7 +58,7 @@ final class ChatStreamerTest extends IntegrationTestCase
         return new ChatStreamer(
             $this->conversations,
             new SessionFreezer(new RequestStack()),
-            new AgentRuntime($this->gateway, new ToolRegistry()),
+            new AgentRuntime($this->gateway, new \CommerceAgents\Tests\Support\FakeAiToolRegistry(), new ToolRegistry(), new \CommerceAgents\Tests\Support\FakeActorResolver()),
             $this->getService(QuickReplySuggestionResolver::class),
             new NullLogger(),
         );

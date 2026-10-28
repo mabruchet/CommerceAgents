@@ -42,6 +42,18 @@ final readonly class AgentRunner
     ) {
     }
 
+    /**
+     * A run acts for the administrator who started it: the registry of the core offers it the tools that
+     * administrator holds the right to, read at each call. A run fired by a schedule or an event has nobody
+     * to act for, so it is offered none of the tools of the registry.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function actorOf(array $context): AiActor
+    {
+        return isset($context['admin_id']) ? AiActor::admin((int) $context['admin_id']) : AiActor::system('commerceagents:run');
+    }
+
     public function executeRun(AgentRun $run, \DateTimeImmutable $now = new \DateTimeImmutable()): AgentRun
     {
         if ($run->getStatus() !== AgentRunQueue::STATUS_QUEUED) {
@@ -108,7 +120,7 @@ final readonly class AgentRunner
                 $toolContext,
                 AgentRuntime::RUN_USAGE,
                 'commerceagents.run.'.$run->getId(),
-                AiActor::system('commerceagents:run'),
+                $this->actorOf($context),
                 max(1, $definition->getMaxIterations()),
             ) as $event) {
                 switch ($event->type) {

@@ -23,6 +23,11 @@ class ToolRegistry
         }
     }
 
+    public function has(string $name): bool
+    {
+        return isset($this->tools[$name]);
+    }
+
     public function register(ToolInterface $tool): void
     {
         $this->tools[$tool->getName()] = $tool;

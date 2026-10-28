@@ -42,7 +42,8 @@ final class AiUsageDeclarationTest extends IntegrationTestCase
         $this->assertSame(['mistral_moderation'], array_keys($shopping->guardrails));
 
         $this->assertSame(AiAudience::Admin, $registry->get(AgentRuntime::MERCHANT_USAGE)->audience);
-        $this->assertSame(AiAudience::System, $registry->get(AgentRuntime::RUN_USAGE)->audience);
+        // An audience `system` is offered no tool by the registry of the core: a run acts for the administrator who started it.
+        $this->assertSame(AiAudience::Admin, $registry->get(AgentRuntime::RUN_USAGE)->audience);
     }
 
     public function testThePublicChatStaysInactiveUntilTheMerchantGivesItABudget(): void

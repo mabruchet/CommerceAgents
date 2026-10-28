@@ -11,13 +11,17 @@ use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolException;
 use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Agent\Tool\ToolRegistry;
+use CommerceAgents\Tests\Support\FakeActorResolver;
 use CommerceAgents\Tests\Support\FakeAiGateway;
+use CommerceAgents\Tests\Support\FakeAiToolRegistry;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Thelia\Domain\Ai\AiActor;
 use Thelia\Domain\Ai\AiFinishReason;
 use Thelia\Domain\Ai\AiMessageRole;
+use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiToolCall;
+use Thelia\Domain\Ai\AiToolDefinition;
 use Thelia\Domain\Ai\AiTokenUsage;
 use Thelia\Domain\Ai\Exception\AiBudgetExceededException;
 use Thelia\Domain\Ai\Exception\AiGuardrailBlockedException;
@@ -89,9 +93,15 @@ class AgentRuntimeTest extends TestCase
 {
     private FakeAiGateway $gateway;
 
+    private FakeAiToolRegistry $aiTools;
+
+    private FakeActorResolver $actors;
+
     protected function setUp(): void
     {
         $this->gateway = new FakeAiGateway();
+        $this->aiTools = new FakeAiToolRegistry();
+        $this->actors = new FakeActorResolver();
     }
 
     private function toolCall(string $id = 'tc_1', array $arguments = ['text' => 'hi']): AiToolCall
@@ -99,12 +109,12 @@ class AgentRuntimeTest extends TestCase
         return new AiToolCall($id, 'echo', $arguments);
     }
 
-    private function runTurn(ToolRegistry $registry, ?RecordingLogger $logger = null, int $maxIterations = AgentRuntime::DEFAULT_MAX_ITERATIONS, ?AiActor $actor = null): array
+    private function runTurn(ToolRegistry $registry, ?RecordingLogger $logger = null, int $maxIterations = AgentRuntime::DEFAULT_MAX_ITERATIONS, ?AiActor $actor = null, ?ToolContext $context = null, string $usageId = AgentRuntime::SHOPPING_USAGE): array
     {
-        $runtime = new AgentRuntime($this->gateway, $registry, $logger);
+        $runtime = new AgentRuntime($this->gateway, $this->aiTools, $registry, $this->actors, $logger);
 
         return iterator_to_array(
-            $runtime->runTurn([LlmMessage::user('Salut')], 'system prompt', new ToolContext(), AgentRuntime::SHOPPING_USAGE, 'commerceagents.conversation.7', $actor, $maxIterations),
+            $runtime->runTurn([LlmMessage::user('Salut')], 'system prompt', $context ?? new ToolContext(), $usageId, 'commerceagents.conversation.7', $actor, $maxIterations),
             false,
         );
     }
@@ -139,7 +149,8 @@ class AgentRuntimeTest extends TestCase
         $this->assertSame('commerceagents.shopping_assistant', $request->usageId);
         $this->assertSame('system prompt', $request->system);
         $this->assertSame('commerceagents.conversation.7', $request->correlationId);
-        $this->assertNull($request->actor, 'the gateway resolves the visitor itself when the module gives no actor');
+        $this->assertSame(AiAudience::Public, $this->actors->askedFor);
+        $this->assertSame($this->actors->resolve(), $request->actor, 'the actor of the request is the one the registry offered the tools for');
         $this->assertSame(['echo'], array_map(static fn ($tool): string => $tool->name, $request->tools));
         $this->assertSame(AiMessageRole::User, $request->messages[0]->role);
     }
@@ -310,5 +321,55 @@ class AgentRuntimeTest extends TestCase
         $events = $this->runTurn(new ToolRegistry());
 
         $this->assertSame(['text_delta', 'usage', 'done'], array_column($events, 'type'));
+    }
+
+    private function registryTool(string $name): AiToolDefinition
+    {
+        return new AiToolDefinition($name, 'A tool of the registry', ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass()]);
+    }
+
+    public function testTheToolsOfTheRegistryAreOfferedWithTheLocalOnes(): void
+    {
+        $this->aiTools = new FakeAiToolRegistry([$this->registryTool('commerceagents_get_categories')]);
+        $this->gateway->streamed(['ok'], FakeAiGateway::response('ok'));
+
+        $this->runTurn($this->registryWith(new RecordingEchoTool()));
+
+        $this->assertSame(['commerceagents_get_categories', 'echo'], array_map(static fn ($tool): string => $tool->name, $this->gateway->requests[0]->tools));
+        $this->assertSame('commerceagents.shopping_assistant', $this->aiTools->offeredFor[0]->usageId);
+        $this->assertSame('commerceagents.conversation.7', $this->aiTools->offeredFor[0]->correlationId);
+        $this->assertNull($this->aiTools->only[0], 'a context without capabilities does not narrow the offer');
+    }
+
+    public function testACallToARegistryToolGoesThroughTheRegistryNeverThroughTheLocalOnes(): void
+    {
+        $this->aiTools = new FakeAiToolRegistry([$this->registryTool('commerceagents_get_categories')], ['commerceagents_get_categories' => ['count' => 2]]);
+        $this->gateway
+            ->streamed([], FakeAiGateway::response('', toolCalls: [new AiToolCall('tc_9', 'commerceagents_get_categories', [])]))
+            ->streamed(['fait'], FakeAiGateway::response('fait'));
+        $local = new RecordingEchoTool();
+
+        $events = $this->runTurn($this->registryWith($local));
+
+        $this->assertSame(0, $local->executions);
+        $this->assertSame(['commerceagents_get_categories'], array_map(static fn (AiToolCall $call): string => $call->name, $this->aiTools->calls));
+        $result = array_values(array_filter($events, static fn ($event): bool => 'tool_result' === $event->type))[0];
+        $this->assertSame(['count' => 2], $result->payload['result']);
+        $last = $this->gateway->requests[1]->messages;
+        $this->assertSame(['count' => 2], json_decode(end($last)->content, true));
+        $this->assertSame('tc_9', end($last)->toolCallId);
+    }
+
+    public function testTheCapabilitiesOfADefinitionNarrowTheOfferOfTheRegistry(): void
+    {
+        $this->gateway->streamed(['ok'], FakeAiGateway::response('ok'));
+
+        $this->runTurn(new ToolRegistry(), context: new ToolContext(isAdmin: true, agentDefinitionId: 7, capabilities: [Capability::CATALOG_READ]), usageId: AgentRuntime::MERCHANT_USAGE);
+
+        $this->assertSame(
+            ['commerceagents_get_inventory', 'commerceagents_get_pricing', 'commerceagents_get_listings', 'commerceagents_search_products', 'commerceagents_get_categories', 'commerceagents_get_product_details'],
+            $this->aiTools->only[0],
+        );
+        $this->assertSame(AiAudience::Admin, $this->actors->askedFor);
     }
 }

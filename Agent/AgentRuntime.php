@@ -7,11 +7,13 @@ namespace CommerceAgents\Agent;
 use CommerceAgents\Agent\Ai\AiFailure;
 use CommerceAgents\Agent\Ai\AiMessageConverter;
 use CommerceAgents\Agent\History\LlmMessage;
+use CommerceAgents\Agent\Tool\RegistryToolCapabilities;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolException;
 use CommerceAgents\Agent\Tool\ToolRegistry;
 use Psr\Log\LoggerInterface;
 use Thelia\Domain\Ai\AiActor;
+use Thelia\Domain\Ai\AiActorResolverInterface;
 use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiCapability;
 use Thelia\Domain\Ai\AiFinishReason;
@@ -27,6 +29,8 @@ use Thelia\Domain\Ai\Exception\AiExceptionInterface;
 use Thelia\Domain\Ai\Guardrail\GuardrailMode;
 use Thelia\Domain\Ai\Stream\StreamCompleted;
 use Thelia\Domain\Ai\Stream\TextDelta;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiToolRegistryInterface;
 
 /**
  * The one caller of the AI gateway: the chat of the visitors, the chat of the
@@ -55,7 +59,7 @@ use Thelia\Domain\Ai\Stream\TextDelta;
 #[AsAiUsage(
     id: self::RUN_USAGE,
     purpose: 'Carries out the missions of the scheduled and triggered agents of the shop, without anybody in front of the screen.',
-    audience: AiAudience::System,
+    audience: AiAudience::Admin,
     tier: AiTier::Standard,
     capabilities: [AiCapability::Tools, AiCapability::Streaming],
 )]
@@ -68,9 +72,22 @@ final readonly class AgentRuntime
     public const DEFAULT_MAX_ITERATIONS = 5;
     public const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
 
+    private const AUDIENCES = [
+        self::SHOPPING_USAGE => AiAudience::Public,
+        self::MERCHANT_USAGE => AiAudience::Admin,
+        self::RUN_USAGE => AiAudience::Admin,
+    ];
+
+    /**
+     * @param ToolRegistry $localTools the tools that act with the session of the visitor (cart, newsletter, own
+     *                                 orders) and the write tools waiting to move to the approval of the core: neither is
+     *                                 in the registry of the core, so neither reaches the MCP server
+     */
     public function __construct(
         private AiGatewayInterface $gateway,
-        private ToolRegistry $toolRegistry,
+        private AiToolRegistryInterface $registryTools,
+        private ToolRegistry $localTools,
+        private AiActorResolverInterface $actors,
         private ?LoggerInterface $logger = null,
     ) {
     }
@@ -96,10 +113,20 @@ final readonly class AgentRuntime
         int $maxIterations = self::DEFAULT_MAX_ITERATIONS,
         int $maxOutputTokens = self::DEFAULT_MAX_OUTPUT_TOKENS,
     ): \Generator {
-        $tools = array_map(
-            static fn (array $spec): AiToolDefinition => new AiToolDefinition($spec['name'], $spec['description'], $spec['input_schema']),
-            $this->toolRegistry->getToolSpecs($ctx),
+        // The registry offers what the audience of the usage and the rights of the actor allow, read now; the
+        // capabilities of the agent definition only narrow that offer.
+        $actor ??= $this->actors->resolve(self::AUDIENCES[$usageId] ?? null);
+        $offer = $this->registryTools->offer(
+            new AiToolContext($actor, $usageId, $correlationId, $ctx->locale),
+            RegistryToolCapabilities::namesFor($ctx->capabilities),
         );
+        $tools = [
+            ...$offer->definitions,
+            ...array_map(
+                static fn (array $spec): AiToolDefinition => new AiToolDefinition($spec['name'], $spec['description'], $spec['input_schema']),
+                $this->localTools->getToolSpecs($ctx),
+            ),
+        ];
         $messages = AiMessageConverter::fromHistory($history);
 
         for ($iteration = 0; $iteration < $maxIterations; ++$iteration) {
@@ -172,11 +199,18 @@ final readonly class AgentRuntime
             foreach ($toolCalls as $toolCall) {
                 yield AgentEvent::toolCall($toolCall);
 
-                $result = $this->executeTool($toolCall, $ctx);
+                if ($this->localTools->has($toolCall->name)) {
+                    $result = $this->executeLocalTool($toolCall, $ctx);
+                    $message = AiMessage::toolResult($toolCall->id, $result);
+                } else {
+                    $registryResult = $this->registryTools->call($toolCall, $offer->context);
+                    $result = $registryResult->content;
+                    $message = $registryResult->toMessage($toolCall->id);
+                }
 
                 yield AgentEvent::toolResult($toolCall->id, $toolCall->name, $result);
 
-                $messages[] = AiMessage::toolResult($toolCall->id, $result);
+                $messages[] = $message;
             }
         }
 
@@ -186,10 +220,10 @@ final readonly class AgentRuntime
     /**
      * @return array<string, mixed>
      */
-    private function executeTool(AiToolCall $toolCall, ToolContext $ctx): array
+    private function executeLocalTool(AiToolCall $toolCall, ToolContext $ctx): array
     {
         try {
-            return $this->toolRegistry->execute($toolCall->name, $toolCall->arguments, $ctx);
+            return $this->localTools->execute($toolCall->name, $toolCall->arguments, $ctx);
         } catch (ToolException $exception) {
             return ['error' => $exception->getMessage()];
         } catch (\Throwable $exception) {

@@ -46,10 +46,10 @@ final class AgentRunnerTest extends IntegrationTestCase
         parent::tearDown();
     }
 
-    private function runner(): AgentRunner
+    private function runner(?\CommerceAgents\Tests\Support\FakeAiToolRegistry $tools = null): AgentRunner
     {
         return new AgentRunner(
-            new AgentRuntime($this->gateway, new ToolRegistry()),
+            new AgentRuntime($this->gateway, $tools ?? new \CommerceAgents\Tests\Support\FakeAiToolRegistry(), new ToolRegistry(), new \CommerceAgents\Tests\Support\FakeActorResolver()),
             $this->getService(ConversationService::class),
             $this->getService(SystemPromptFactory::class),
             $this->getService(AgentMemoryManager::class),
@@ -58,7 +58,7 @@ final class AgentRunnerTest extends IntegrationTestCase
         );
     }
 
-    private function queuedRun(): AgentRun
+    private function queuedRun(string $context = '{}'): AgentRun
     {
         $definition = (new AgentDefinition())
             ->setCode('runner-test-'.uniqid())
@@ -69,7 +69,7 @@ final class AgentRunnerTest extends IntegrationTestCase
         $run = (new AgentRun())
             ->setAgentDefinitionId($definition->getId())
             ->setStatus(AgentRunQueue::STATUS_QUEUED)
-            ->setContext('{}');
+            ->setContext($context);
         $run->save($this->getPropelConnection());
 
         return $run;
@@ -88,6 +88,30 @@ final class AgentRunnerTest extends IntegrationTestCase
         $this->assertSame('commerceagents.agent_run', $request->usageId);
         $this->assertSame('system', $request->actor?->type->value);
         $this->assertSame('commerceagents.run.'.$run->getId(), $request->correlationId);
+    }
+
+    public function testARunStartedByAnAdministratorActsForHimAndTheRegistryOffersHisTools(): void
+    {
+        $this->gateway->streamed(['Done.'], FakeAiGateway::response('Done.'));
+        $tools = new \CommerceAgents\Tests\Support\FakeAiToolRegistry();
+
+        $this->runner($tools)->executeRun($this->queuedRun('{"admin_id": 5}'));
+
+        $this->assertSame('admin', $this->gateway->requests[0]->actor?->type->value);
+        $this->assertSame('5', $this->gateway->requests[0]->actor?->identifier);
+        $this->assertSame('admin', $tools->offeredFor[0]->actor->type->value);
+        $this->assertSame('5', $tools->offeredFor[0]->actor->identifier);
+        $this->assertSame('commerceagents.agent_run', $tools->offeredFor[0]->usageId);
+    }
+
+    public function testARunWithoutAnAdministratorActsAsTheSystemAndTheRegistryKnowsIt(): void
+    {
+        $this->gateway->streamed(['Done.'], FakeAiGateway::response('Done.'));
+        $tools = new \CommerceAgents\Tests\Support\FakeAiToolRegistry();
+
+        $this->runner($tools)->executeRun($this->queuedRun());
+
+        $this->assertSame('system', $tools->offeredFor[0]->actor->type->value);
     }
 
     public function testASpentBudgetSkipsTheRunWithoutCountingAFailureOfTheAgent(): void
