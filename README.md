@@ -307,7 +307,7 @@ Command/        commerceagents:migrate-ai-settings, commerce-agents:run-due
 Config/         module.xml, Propel schema, SQL
 templates/      Twig for the back office (default-twig) and the front widget assets
 Tests/          PHPUnit unit tests with fake gateways
-docs/design/    Committed HTML mockups (e.g. the dashboard suggestions popup)
+docs/           Operator guide, security audit, AI Act article 5 review
 ```
 
 Key points:
