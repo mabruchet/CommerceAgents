@@ -10,6 +10,7 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\ProactiveLocale;
+use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 
@@ -19,6 +20,11 @@ use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
  * CatalogGatewayInterface (the same gateway GetProductDetailsTool uses), and
  * the shipping/returns reassurance only appears when the store actually has
  * policy content configured — nothing here is invented.
+ *
+ * Only the signal (a product id the page itself declared) and the session's
+ * own cart are read: never the visitor's order history or profile. A signal
+ * that names no product comes from repeated cart visits, so it needs a
+ * non-empty cart: an empty cart is not hesitation about anything.
  */
 final readonly class HesitationScenarioResolver implements ProactiveScenarioResolverInterface
 {
@@ -63,6 +69,7 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
         private CatalogGatewayInterface $catalogGateway,
         private PolicyGatewayInterface $policyGateway,
         private AssistantLocaleResolver $localeResolver,
+        private CartGatewayInterface $cartGateway,
     ) {
     }
 
@@ -72,11 +79,25 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
             return null;
         }
 
+        if (!$this->namesAProduct($signal->context['product_id'] ?? null) && !$this->cartHasItems($context)) {
+            return null;
+        }
+
         $stock = $this->realStock($signal->context['product_id'] ?? null, $context);
         $hasPolicies = $this->policyGateway->getPolicies($context->locale) !== [];
         $group = ProactiveLocale::group($context->locale, $this->localeResolver->siteDefault());
 
         return new ProactiveMessage($this->compose($stock, $hasPolicies, $group));
+    }
+
+    private function namesAProduct(mixed $rawProductId): bool
+    {
+        return (\is_int($rawProductId) || \is_string($rawProductId)) && (int) $rawProductId > 0;
+    }
+
+    private function cartHasItems(ToolContext $context): bool
+    {
+        return (int) ($this->cartGateway->getCart($context)['itemCount'] ?? 0) > 0;
     }
 
     private function realStock(mixed $rawProductId, ToolContext $context): ?int
