@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Registry;
 
 use CommerceAgents\Agent\AgentRuntime;
+use CommerceAgents\Agent\History\LlmMessage;
 use CommerceAgents\Agent\Tool\RegistryToolCapabilities;
+use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Agent\Tool\ToolRegistry;
+use CommerceAgents\Tests\Support\FakeActorResolver;
+use CommerceAgents\Tests\Support\FakeAiGateway;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Domain\Ai\AiActor;
@@ -189,5 +194,24 @@ final class ModuleToolsRegistryTest extends IntegrationTestCase
 
         self::assertSame(AiToolCallStatus::UnknownTool, $result->status);
         self::assertSame(['error' => 'unknown_tool', 'message' => 'Unknown tool: commerceagents_get_customer_profile'], $result->content);
+    }
+
+    public function testTheAgentCallsAToolThroughTheRealRegistryAndTheCallIsJournaledUnderItsCorrelation(): void
+    {
+        $gateway = new FakeAiGateway();
+        $gateway
+            ->streamed([], FakeAiGateway::response('', toolCalls: [new AiToolCall('toolu_07', 'commerceagents_get_categories', [])]))
+            ->streamed(['Voila'], FakeAiGateway::response('Voila'));
+        $runtime = new AgentRuntime($gateway, $this->registry(), new ToolRegistry(), new FakeActorResolver(), null);
+
+        $events = iterator_to_array($runtime->runTurn([LlmMessage::user('Que vendez-vous ?')], 'system', new ToolContext(locale: 'en_US'), AgentRuntime::SHOPPING_USAGE, 'commerceagents.conversation.4242'), false);
+
+        self::assertSame('done', end($events)->type);
+        $offered = array_map(static fn ($tool): string => $tool->name, $gateway->requests[0]->tools);
+        self::assertContains('commerceagents_get_categories', $offered);
+        self::assertSame([], array_intersect($offered, self::ADMIN_TOOLS));
+        $row = AiToolCallLogQuery::create()->filterByCorrelationId('commerceagents.conversation.4242')->findOne();
+        self::assertSame('commerceagents_get_categories', $row?->getToolName());
+        self::assertSame('succeeded', $row?->getStatus());
     }
 }
