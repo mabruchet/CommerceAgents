@@ -53,4 +53,8 @@ ALTER TABLE `agent_review_reply` ADD COLUMN IF NOT EXISTS `approval_id` INTEGER 
 -- can no longer be approved anywhere: it is closed, with the note `migrated`.
 UPDATE `agent_staged_change` SET `status` = 'rejected', `error` = 'migrated' WHERE `status` = 'pending';
 
+-- The capability `marketing.write` no longer exists: a visitor's newsletter opt-in is a scenario of the module, not
+-- something an agent is granted. Rows that still carry it are dropped.
+DELETE FROM `agent_capability` WHERE `capability` = 'marketing.write';
+
 SET FOREIGN_KEY_CHECKS = 1;
