@@ -8,8 +8,10 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
  * MYO-236/MYO-247 scenarios 1 and 7: fired on a successful add_to_cart
@@ -28,6 +30,7 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
     public function __construct(
         private CouponGatewayInterface $couponGateway,
         private CartGatewayInterface $cartGateway,
+        private Translator $translator,
     ) {
     }
 
@@ -46,7 +49,7 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
 
         $coupon = $applicable[0];
         $conditionLabel = $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null;
-        $message = \sprintf('Vous débloquez %s avec le code %s !', $coupon['discountLabel'], $coupon['code']);
+        $message = $this->say('You unlock %discount% with the code %code%!', ['%discount%' => $coupon['discountLabel'], '%code%' => $coupon['code']], $context);
 
         $tiered = $this->tierExtension($context);
         if ($tiered === null) {
@@ -93,9 +96,9 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
         $cartTotal = (float) $cart['totalTaxedAmount'];
         $maxThreshold = max(array_column($ladder, 'threshold'));
 
-        $tiers = array_map(static fn (array $tier): array => [
+        $tiers = array_map(fn (array $tier): array => [
             'threshold' => $tier['threshold'],
-            'label' => \sprintf('%s dès %s', $tier['discountLabel'], self::formatAmount($tier['threshold'])),
+            'label' => $this->say('%discount% from %amount%', ['%discount%' => $tier['discountLabel'], '%amount%' => self::formatAmount($tier['threshold'])], $context),
             'position' => $maxThreshold > 0 ? min(100.0, round($tier['threshold'] / $maxThreshold * 100, 1)) : 0.0,
             'reached' => $tier['matching'],
         ], $ladder);
@@ -103,17 +106,24 @@ final readonly class CartCouponScenarioResolver implements ProactiveScenarioReso
         $progressPercent = $next['threshold'] > 0 ? min(100.0, round($cartTotal / $next['threshold'] * 100, 1)) : 100.0;
 
         return [
-            'progressLabel' => \sprintf('%s sur %s', self::formatAmount($cartTotal), self::formatAmount($next['threshold'])),
+            'progressLabel' => $this->say('%cart% of %target%', ['%cart%' => self::formatAmount($cartTotal), '%target%' => self::formatAmount($next['threshold'])], $context),
             'progressPercent' => $progressPercent,
-            'progressAria' => \sprintf(
-                '%s sur %s, prochain palier %s dès %s',
-                self::formatAmount($cartTotal),
-                self::formatAmount($next['threshold']),
-                $next['discountLabel'],
-                self::formatAmount($next['threshold']),
-            ),
+            'progressAria' => $this->say('%cart% of %target%, next tier %discount% from %amount%', [
+                '%cart%' => self::formatAmount($cartTotal),
+                '%target%' => self::formatAmount($next['threshold']),
+                '%discount%' => $next['discountLabel'],
+                '%amount%' => self::formatAmount($next['threshold']),
+            ], $context),
             'tiers' => $tiers,
         ];
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    private function say(string $text, array $parameters, ToolContext $context): string
+    {
+        return $this->translator->trans($text, $parameters, CommerceAgents::DOMAIN_NAME, $context->locale);
     }
 
     private static function formatAmount(float $amount): string

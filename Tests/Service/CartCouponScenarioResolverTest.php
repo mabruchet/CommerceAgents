@@ -9,20 +9,23 @@ use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\CartCouponScenarioResolver;
 use CommerceAgents\Tests\Tool\Shopping\FakeCartGateway;
 use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 class CartCouponScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     public function testIgnoresOtherSignals(): void
     {
-        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway());
+        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator());
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('low_stock'), new ToolContext()));
     }
 
     public function testNoMessageWhenNoCouponIsEligible(): void
     {
-        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway());
+        $resolver = new CartCouponScenarioResolver(new FakeCouponGateway(), new FakeCartGateway(), $this->moduleTranslator());
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext()));
     }
@@ -32,7 +35,7 @@ class CartCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(
             applicable: [['code' => 'PROMO10', 'title' => '', 'shortDescription' => 'Dès 50€', 'discountLabel' => '-10%']],
         );
-        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway());
+        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator());
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 
@@ -53,7 +56,7 @@ class CartCouponScenarioResolverTest extends TestCase
             ],
         );
         $cart = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 62.0, 'currency' => 'EUR', 'itemCount' => 1]);
-        $resolver = new CartCouponScenarioResolver($gateway, $cart);
+        $resolver = new CartCouponScenarioResolver($gateway, $cart, $this->moduleTranslator());
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 
@@ -75,7 +78,7 @@ class CartCouponScenarioResolverTest extends TestCase
                 ['code' => 'PALIER10', 'title' => '', 'shortDescription' => '', 'discountLabel' => '-10%', 'threshold' => 100.0, 'matching' => true],
             ],
         );
-        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway());
+        $resolver = new CartCouponScenarioResolver($gateway, new FakeCartGateway(), $this->moduleTranslator());
 
         $message = $resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext());
 

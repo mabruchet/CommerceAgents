@@ -12,6 +12,7 @@ use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
@@ -72,9 +73,11 @@ final class FakeHesitationCartGateway implements CartGatewayInterface
 
 final class HesitationScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     private function resolver(CatalogGatewayInterface $catalog, PolicyGatewayInterface $policy, string $siteDefaultLocale = 'fr_FR', int $cartItems = 1): HesitationScenarioResolver
     {
-        return new HesitationScenarioResolver($catalog, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)), new FakeHesitationCartGateway($cartItems));
+        return new HesitationScenarioResolver($catalog, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)), new FakeHesitationCartGateway($cartItems), $this->moduleTranslator());
     }
 
     public function testIgnoresOtherSignalTypes(): void

@@ -8,7 +8,9 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
  * Scenario 2 (plan MYO-236, lot 4): on a product or category page, suggest
@@ -27,6 +29,7 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
 
     public function __construct(
         private CatalogGatewayInterface $catalogGateway,
+        private Translator $translator,
     ) {
     }
 
@@ -55,7 +58,7 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         );
 
         foreach ($search['products'] as $product) {
-            $candidate = $this->asDiscountedCandidate($product, $viewedProductId);
+            $candidate = $this->asDiscountedCandidate($product, $viewedProductId, $context);
             if ($candidate !== null) {
                 return $candidate;
             }
@@ -77,7 +80,7 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         return null;
     }
 
-    private function asDiscountedCandidate(array $product, ?int $viewedProductId): ?ProactiveMessage
+    private function asDiscountedCandidate(array $product, ?int $viewedProductId, ToolContext $context): ?ProactiveMessage
     {
         if ($viewedProductId !== null && (int) $product['id'] === $viewedProductId) {
             return null;
@@ -97,10 +100,11 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         $currency = $product['currency'] ?? 'EUR';
 
         return new ProactiveMessage(
-            message: \sprintf(
-                '%s est à -%d%% en ce moment, dans la même gamme que ce que vous consultez.',
-                $product['title'],
-                $discountPercent,
+            message: $this->translator->trans(
+                '%title% is at -%percent% right now, in the same range as what you are viewing.',
+                ['%title%' => $product['title'], '%percent%' => $discountPercent.'%'],
+                CommerceAgents::DOMAIN_NAME,
+                $context->locale,
             ),
             productId: (int) $product['id'],
             productTitle: $product['title'],

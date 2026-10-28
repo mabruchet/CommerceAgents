@@ -11,6 +11,7 @@ use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 final class FakeAbandonedCartGateway implements CartGatewayInterface
@@ -44,9 +45,11 @@ final class FakeAbandonedCartPolicyGateway implements PolicyGatewayInterface
 
 final class AbandonedCartScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     private function resolver(CartGatewayInterface $cart, PolicyGatewayInterface $policy, string $siteDefaultLocale = 'fr_FR'): AbandonedCartScenarioResolver
     {
-        return new AbandonedCartScenarioResolver($cart, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)));
+        return new AbandonedCartScenarioResolver($cart, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)), $this->moduleTranslator());
     }
 
     public function testIgnoresOtherSignalTypes(): void

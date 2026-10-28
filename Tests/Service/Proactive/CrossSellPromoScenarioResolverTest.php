@@ -8,6 +8,7 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Proactive\CrossSellPromoScenarioResolver;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 final class FakeCrossSellCatalogGateway implements CatalogGatewayInterface
@@ -51,6 +52,8 @@ final class FakeCrossSellCatalogGateway implements CatalogGatewayInterface
 
 final class CrossSellPromoScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     private function product(int $id, float $price, ?float $promoPrice): array
     {
         return [
@@ -67,7 +70,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
 
     public function testIgnoresASignalOfAnotherType(): void
     {
-        $resolver = new CrossSellPromoScenarioResolver(new FakeCrossSellCatalogGateway());
+        $resolver = new CrossSellPromoScenarioResolver(new FakeCrossSellCatalogGateway(), $this->moduleTranslator());
 
         $result = $resolver->resolve(new ProactiveSignal('cart_idle'), new ToolContext());
 
@@ -76,7 +79,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
 
     public function testNoMessageWithoutAnyCategoryHint(): void
     {
-        $resolver = new CrossSellPromoScenarioResolver(new FakeCrossSellCatalogGateway());
+        $resolver = new CrossSellPromoScenarioResolver(new FakeCrossSellCatalogGateway(), $this->moduleTranslator());
 
         $result = $resolver->resolve(new ProactiveSignal(CrossSellPromoScenarioResolver::SIGNAL_TYPE, []), new ToolContext());
 
@@ -86,7 +89,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
     public function testSuggestsADiscountedProductFromTheSameCategoryPage(): void
     {
         $gateway = new FakeCrossSellCatalogGateway([$this->product(42, 100.0, 80.0)]);
-        $resolver = new CrossSellPromoScenarioResolver($gateway);
+        $resolver = new CrossSellPromoScenarioResolver($gateway, $this->moduleTranslator());
 
         $result = $resolver->resolve(
             new ProactiveSignal(CrossSellPromoScenarioResolver::SIGNAL_TYPE, ['category_id' => 7]),
@@ -108,7 +111,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
             searchResults: [$this->product(99, 50.0, 40.0)],
             defaultCategoryIds: [42 => 7],
         );
-        $resolver = new CrossSellPromoScenarioResolver($gateway);
+        $resolver = new CrossSellPromoScenarioResolver($gateway, $this->moduleTranslator());
 
         $result = $resolver->resolve(
             new ProactiveSignal(CrossSellPromoScenarioResolver::SIGNAL_TYPE, ['product_id' => 42]),
@@ -122,7 +125,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
     public function testNeverSuggestsTheProductCurrentlyBeingViewed(): void
     {
         $gateway = new FakeCrossSellCatalogGateway([$this->product(42, 100.0, 80.0)]);
-        $resolver = new CrossSellPromoScenarioResolver($gateway);
+        $resolver = new CrossSellPromoScenarioResolver($gateway, $this->moduleTranslator());
 
         $result = $resolver->resolve(
             new ProactiveSignal(CrossSellPromoScenarioResolver::SIGNAL_TYPE, ['product_id' => 42, 'category_id' => 7]),
@@ -135,7 +138,7 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
     public function testNoMessageWhenNothingIsActuallyDiscounted(): void
     {
         $gateway = new FakeCrossSellCatalogGateway([$this->product(42, 100.0, null)]);
-        $resolver = new CrossSellPromoScenarioResolver($gateway);
+        $resolver = new CrossSellPromoScenarioResolver($gateway, $this->moduleTranslator());
 
         $result = $resolver->resolve(
             new ProactiveSignal(CrossSellPromoScenarioResolver::SIGNAL_TYPE, ['category_id' => 7]),

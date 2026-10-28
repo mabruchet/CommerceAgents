@@ -8,8 +8,10 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\OrderGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
  * MYO-236/MYO-247 scenario 6: welcome message on a visitor's first visit,
@@ -42,6 +44,7 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
     public function __construct(
         private CouponGatewayInterface $couponGateway,
         private OrderGatewayInterface $orderGateway,
+        private Translator $translator,
     ) {
     }
 
@@ -62,7 +65,12 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
             }
 
             return new ProactiveMessage(
-                \sprintf('Bienvenue ! Profitez de %s sur votre première commande avec le code %s.', $coupon['discountLabel'], $coupon['code']),
+                $this->translator->trans(
+                    'Welcome! Enjoy %discount% on your first order with the code %code%.',
+                    ['%discount%' => $coupon['discountLabel'], '%code%' => $coupon['code']],
+                    CommerceAgents::DOMAIN_NAME,
+                    $context->locale,
+                ),
                 couponCode: $coupon['code'],
                 conditionLabel: $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null,
             );
