@@ -83,9 +83,9 @@ Mesurées sur le module seul, contre le cœur 3.3 (couche IA comprise).
 
 | Gate | Résultat |
 |---|---|
-| PHPUnit (`Tests`, base de test réelle) | OK : 723 tests, 5085 assertions, 0 échec |
+| PHPUnit (`Tests`, base de test réelle) | OK : 743 tests, 5131 assertions, 0 échec |
 | Tests du module `Comment` absent | 12 sautés avec la raison « The Comment module is not installed. », 0 échec |
-| PHP-CS-Fixer (règles du dépôt Thelia, sans la règle d'en-tête de licence que le module n'a jamais portée) | 0 écart sur 365 fichiers |
+| PHP-CS-Fixer (règles du dépôt Thelia, sans la règle d'en-tête de licence que le module n'a jamais portée) | 0 écart sur 369 fichiers |
 | PHPStan niveau 0 | 0 erreur |
 | PHPStan niveau 6 | 323 constats (dont 269 `missingType.iterableValue`, 168 dans `Tests/`) : dette de typage, non corrigée |
 
