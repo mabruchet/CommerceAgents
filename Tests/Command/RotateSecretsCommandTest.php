@@ -25,7 +25,7 @@ final class RotateSecretsCommandTest extends IntegrationTestCase
     public function testRotatesProviderKeyAndChannelSettingsInPlace(): void
     {
         $oldEncryptor = new ChannelSettingsEncryptor(self::OLD_SECRET);
-        CommerceAgents::setConfigValue('api_key_mistral', $oldEncryptor->encryptString('sk-test-provider-key'));
+        CommerceAgents::setConfigValue('channel_connector_slack_settings', $oldEncryptor->encryptString('sk-test-provider-key'));
         CommerceAgents::setConfigValue('channel_connector_mail_settings', $oldEncryptor->encrypt(['store_email' => 'shop@example.test']));
 
         $tester = new CommandTester(new RotateSecretsCommand());
@@ -35,23 +35,23 @@ final class RotateSecretsCommandTest extends IntegrationTestCase
         ]);
 
         $this->assertSame(0, $exitCode);
-        $this->assertStringContainsString('api_key_mistral: re-encrypted', $tester->getDisplay());
+        $this->assertStringContainsString('channel_connector_slack_settings: re-encrypted', $tester->getDisplay());
         $this->assertStringContainsString('channel_connector_mail_settings: re-encrypted', $tester->getDisplay());
         $this->assertStringContainsString('2 row(s) re-encrypted, 0 skipped.', $tester->getDisplay());
 
         $newEncryptor = new ChannelSettingsEncryptor(self::NEW_SECRET);
-        $this->assertSame('sk-test-provider-key', $newEncryptor->decryptString((string) CommerceAgents::getConfigValue('api_key_mistral')));
+        $this->assertSame('sk-test-provider-key', $newEncryptor->decryptString((string) CommerceAgents::getConfigValue('channel_connector_slack_settings')));
         $this->assertSame(['store_email' => 'shop@example.test'], $newEncryptor->decrypt(CommerceAgents::getConfigValue('channel_connector_mail_settings')));
 
         $this->expectException(\RuntimeException::class);
-        $oldEncryptor->decryptString((string) CommerceAgents::getConfigValue('api_key_mistral'));
+        $oldEncryptor->decryptString((string) CommerceAgents::getConfigValue('channel_connector_slack_settings'));
     }
 
     public function testDryRunReportsWithoutWriting(): void
     {
         $oldEncryptor = new ChannelSettingsEncryptor(self::OLD_SECRET);
         $originalStored = $oldEncryptor->encryptString('sk-test-provider-key');
-        CommerceAgents::setConfigValue('api_key_mistral', $originalStored);
+        CommerceAgents::setConfigValue('channel_connector_slack_settings', $originalStored);
 
         $tester = new CommandTester(new RotateSecretsCommand());
         $tester->execute([
@@ -60,14 +60,14 @@ final class RotateSecretsCommandTest extends IntegrationTestCase
             '--dry-run' => true,
         ]);
 
-        $this->assertStringContainsString('[dry-run] api_key_mistral: re-encrypted', $tester->getDisplay());
-        $this->assertSame($originalStored, CommerceAgents::getConfigValue('api_key_mistral'));
+        $this->assertStringContainsString('[dry-run] channel_connector_slack_settings: re-encrypted', $tester->getDisplay());
+        $this->assertSame($originalStored, CommerceAgents::getConfigValue('channel_connector_slack_settings'));
     }
 
     public function testRowThatDoesNotDecryptWithOldSecretIsSkippedNotOverwritten(): void
     {
         $legacyPlaintext = 'sk-legacy-plaintext-key';
-        CommerceAgents::setConfigValue('api_key_mistral', $legacyPlaintext);
+        CommerceAgents::setConfigValue('channel_connector_slack_settings', $legacyPlaintext);
 
         $tester = new CommandTester(new RotateSecretsCommand());
         $exitCode = $tester->execute([
@@ -78,7 +78,7 @@ final class RotateSecretsCommandTest extends IntegrationTestCase
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('could not decrypt with --old-secret', $tester->getDisplay());
         $this->assertStringContainsString('0 row(s) re-encrypted, 1 skipped.', $tester->getDisplay());
-        $this->assertSame($legacyPlaintext, CommerceAgents::getConfigValue('api_key_mistral'));
+        $this->assertSame($legacyPlaintext, CommerceAgents::getConfigValue('channel_connector_slack_settings'));
     }
 
     public function testRefusesWhenOldAndNewSecretsAreIdentical(): void
@@ -90,5 +90,19 @@ final class RotateSecretsCommandTest extends IntegrationTestCase
         ]);
 
         $this->assertSame(1, $exitCode);
+    }
+
+    public function testALegacyProviderKeyIsNotItsBusiness(): void
+    {
+        $oldEncryptor = new ChannelSettingsEncryptor(self::OLD_SECRET);
+        $stored = $oldEncryptor->encryptString('sk-test-provider-key');
+        CommerceAgents::setConfigValue('api_key_mistral', $stored);
+
+        $tester = new CommandTester(new RotateSecretsCommand());
+        $tester->execute(['--old-secret' => self::OLD_SECRET, '--new-secret' => self::NEW_SECRET]);
+
+        $this->assertStringNotContainsString('api_key_mistral', $tester->getDisplay());
+        $this->assertSame($stored, CommerceAgents::getConfigValue('api_key_mistral'));
+        \Thelia\Model\ModuleConfigQuery::create()->filterByModuleId(CommerceAgents::getModuleId())->filterByName('api_key_mistral')->delete();
     }
 }

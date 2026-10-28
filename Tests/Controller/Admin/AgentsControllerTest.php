@@ -12,7 +12,6 @@ use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\AgentPresets;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Thelia\Test\FixtureFactory;
@@ -69,98 +68,6 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         $html = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString('data-testid="agent-effective-prompt"', $html);
         self::assertStringContainsString('data-testid="agent-effective-prompt-text"', $html);
-    }
-
-    /**
-     * MYO-299: `CommerceAgentsModelPicker.init()` was only wired up on the
-     * module config page and never called for the agent form, so the model
-     * list rendered by `components/model-picker.html.twig` was populated in
-     * the DOM but never turned into selectable options. This is the
-     * server-rendered half of that contract: the `data-choices` attribute
-     * must actually carry the selectable models.
-     */
-    public function testCreateWizardModelPickerDataChoicesArePopulated(): void
-    {
-        $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-
-        $html = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('data-testid="agent-model"', $html);
-        self::assertMatchesRegularExpression('/data-choices="(?!\[\]&quot;|&quot;\[\]&quot;)[^"]+"/', $html);
-        self::assertDoesNotMatchRegularExpression('/data-choices="\[\]"/', $html);
-    }
-
-    /**
-     * MYO-299: the controller used to hard-code `getSelectableModels('mistral')`
-     * regardless of the module's configured provider (AgentConfigService::getProvider()).
-     * The picker must follow the active provider instead.
-     */
-    public function testModelPickerFollowsTheConfiguredProviderInsteadOfHardcodedMistral(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'anthropic');
-
-        try {
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-        }
-    }
-
-    /**
-     * MYO-421 AC1: with at least two providers configured (API key filled
-     * in), the wizard's model picker lists the models of both -- not just
-     * the shop's single configured provider as before this fix.
-     */
-    public function testModelPickerListsModelsOfEveryProviderWithAConfiguredApiKey(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'mistral');
-        $this->getService(AgentConfigService::class)->setProviderSettings('anthropic', 'test-anthropic-key', '', 'claude-sonnet-5');
-
-        try {
-            $mistralModelId = $this->getService(ModelCatalog::class)->getSelectableModels('mistral')[0]->modelId ?? null;
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($mistralModelId, 'test fixtures must seed at least one selectable mistral model');
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringContainsString($mistralModelId, $html);
-            self::assertStringContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-            CommerceAgents::setConfigValue('api_key_anthropic', '');
-        }
-    }
-
-    /**
-     * MYO-421 AC3: a provider without a configured API key must not be
-     * offered in the picker -- picking it would just fail at execution time.
-     */
-    public function testModelPickerHidesAProviderWithNoApiKeyConfigured(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('api_key_anthropic', '');
-
-        try {
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringNotContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-        }
     }
 
     public function testAddingAMemoryEntryThroughTheFormMakesItAppearInTheList(): void
@@ -223,30 +130,19 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-421: the picker posts a composite "provider:modelId" value
-     * (components/model-picker.html.twig + assets/js/model-picker.js) --
-     * save() must split it back into the two AgentDefinitionManager::save()
-     * expects instead of losing the provider like the pre-fix hard-coded
-     * 'mistral' did.
+     * The model and the monthly cap of an agent are the core's now (the range of
+     * its usage decides the model, its budget the spend): neither field is offered.
      */
-    public function testSavingAnAgentWithANonMistralModelPersistsItsProvider(): void
+    public function testTheAgentFormOffersNoModelPickerAndNoBudgetField(): void
     {
         $agent = $this->createAgentDefinition();
-        $token = $this->csrfToken($agent->getId());
 
-        $this->client->request('POST', '/admin/module/CommerceAgents/agents/save', [
-            '_token' => $token,
-            'agent_id' => (string) $agent->getId(),
-            'title' => 'Test agent',
-            'role_prompt' => 'Watch stock levels.',
-            'model' => 'anthropic:claude-sonnet-5',
-        ]);
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d/edit', $agent->getId()));
 
-        self::assertSame(302, $this->client->getResponse()->getStatusCode());
-
-        $reloaded = AgentDefinitionQuery::create()->findPk($agent->getId());
-        self::assertSame('anthropic', $reloaded->getProvider());
-        self::assertSame('claude-sonnet-5', $reloaded->getModel());
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('data-testid="agent-model"', $html);
+        self::assertStringNotContainsString('name="model"', $html);
+        self::assertStringNotContainsString('monthly_budget_eur', $html);
     }
 
     public function testEditFormNoLongerRendersTheAutoApplyCheckbox(): void

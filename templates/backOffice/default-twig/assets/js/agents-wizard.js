@@ -13,11 +13,6 @@
     }
     var mode = form.dataset.mode;
 
-    // --- AI model picker: build the options list for this form (create + edit) ---
-    if (window.CommerceAgentsModelPicker) {
-        window.CommerceAgentsModelPicker.init(form);
-    }
-
     // --- Reveal a trigger's detail fields only once it is checked ---
     document.querySelectorAll('.trigger-toggle').forEach(function (checkbox) {
         var detail = document.getElementById(checkbox.dataset.reveals);
@@ -114,10 +109,6 @@
             var presetCodeField = document.getElementById('agent-preset-code');
             if (presetCodeField) {
                 presetCodeField.value = button.dataset.presetCode || '';
-            }
-
-            if (button.dataset.presetTier && window.CommerceAgentsModelPicker) {
-                window.CommerceAgentsModelPicker.selectTier(form, button.dataset.presetTier);
             }
 
             Object.keys(triggerCheckboxIds).forEach(function (type) {

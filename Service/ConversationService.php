@@ -55,49 +55,15 @@ final readonly class ConversationService
         string $role,
         string $content,
         ?array $toolCalls = null,
-        int $tokensIn = 0,
-        int $tokensOut = 0,
-        ?string $model = null,
-        ?float $cost = null,
     ): AgentMessage {
         $message = (new AgentMessage())
             ->setConversationId($conversationId)
             ->setRole($role)
             ->setContent($content)
-            ->setToolCalls($toolCalls !== null ? json_encode($toolCalls, \JSON_THROW_ON_ERROR) : null)
-            ->setTokensIn($tokensIn)
-            ->setTokensOut($tokensOut)
-            ->setModel($tokensIn > 0 || $tokensOut > 0 ? $model : null)
-            ->setCost($cost !== null ? number_format($cost, 8, '.', '') : null);
+            ->setToolCalls($toolCalls !== null ? json_encode($toolCalls, \JSON_THROW_ON_ERROR) : null);
         $message->save();
 
         return $message;
-    }
-
-    /**
-     * Credits provider usage to the most recent assistant message of the
-     * conversation, for turns that end without any new assistant text.
-     */
-    public function addTokensToLatestAssistantMessage(int $conversationId, int $tokensIn, int $tokensOut, ?string $model = null, ?float $cost = null): void
-    {
-        $message = AgentMessageQuery::create()
-            ->filterByConversationId($conversationId)
-            ->filterByRole('assistant')
-            ->orderById(Criteria::DESC)
-            ->findOne();
-
-        if ($message === null) {
-            return;
-        }
-
-        $message
-            ->setTokensIn((int) $message->getTokensIn() + $tokensIn)
-            ->setTokensOut((int) $message->getTokensOut() + $tokensOut)
-            ->setModel($message->getModel() ?? $model);
-        if ($cost !== null) {
-            $message->setCost(number_format((float) ($message->getCost() ?? 0) + $cost, 8, '.', ''));
-        }
-        $message->save();
     }
 
     /**

@@ -10,7 +10,7 @@ namespace CommerceAgents\Service;
  * always wins, then frequency (count + delay), then scenario repetition,
  * then cost. Never call an LLM before this returns eligible(). Pure by
  * design: the caller resolves the max-prompts setting (AgentConfigService)
- * and the budget verdict (BudgetGuard) so this stays trivially testable.
+ * and the budget verdict (whether the usage is active) so this stays trivially testable.
  */
 final readonly class ProactiveGuard
 {

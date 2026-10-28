@@ -569,4 +569,11 @@ return [
     'Applies automatically — no approval needed before it runs.' => 'Applies automatically — no approval needed before it runs.',
     'Derived from the skill\'s capabilities, not editable here.' => 'Derived from the skill\'s capabilities, not editable here.',
     'Pick a tone first, or edit in expert mode.' => 'Pick a tone first, or edit in expert mode.',
+    'AI connection' => 'AI connection',
+    'The AI key, the models and the budgets are set in the AI settings of Thelia (Configuration, AI). This module only declares what it uses the AI for.' => 'The AI key, the models and the budgets are set in the AI settings of Thelia (Configuration, AI). This module only declares what it uses the AI for.',
+    'Inactive' => 'Inactive',
+    'Scheduled and triggered agents' => 'Scheduled and triggered agents',
+    'Settings of the former AI layer (keys, budgets) have not been moved to the AI settings of Thelia yet. Run:' => 'Settings of the former AI layer (keys, budgets) have not been moved to the AI settings of Thelia yet. Run:',
+    'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.' => 'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.',
+    'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.' => 'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.',
 ];

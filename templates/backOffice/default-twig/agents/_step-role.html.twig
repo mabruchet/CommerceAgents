@@ -43,31 +43,3 @@
         </details>
     </div>
 {% endif %}
-<div class="mb-3">
-    <label class="form-label" id="agent-model-label">{{ 'AI model for this agent'|trans({}, 'commerceagents') }}</label>
-    {% include '@CommerceAgentsModule/backOffice/default-twig/components/model-picker.html.twig' with {
-        name: 'model',
-        id: 'agent-model',
-        choices: modelChoices,
-        selected: values.model,
-        pricedAt: modelPricedAt,
-        labelId: 'agent-model-label',
-        allowInherit: true,
-        inheritModel: shopDefaultChoice,
-        testid: 'agent-model',
-    } only %}
-    <div class="form-text">{{ 'Pick according to how much reasoning this agent needs — the price shows on every option. Changeable at any time, effective on the next runs.'|trans({}, 'commerceagents') }}</div>
-</div>
-<details class="mb-2">
-    <summary class="text-muted small">{{ "Advanced options (this agent's own budget, limits)"|trans({}, 'commerceagents') }}</summary>
-    <div class="row g-3 mt-1">
-        <div class="col-md-6">
-            <label class="form-label" for="agent-budget">{{ "This agent's monthly cap (€)"|trans({}, 'commerceagents') }}</label>
-            <div class="input-group">
-                <span class="input-group-text">€</span>
-                <input id="agent-budget" name="monthly_budget_eur" class="form-control" inputmode="decimal" value="{{ values.monthlyBudgetEur }}" placeholder="{{ 'Unlimited (within the global budget)'|trans({}, 'commerceagents') }}">
-            </div>
-            <div class="form-text">{{ 'Always under the shop-wide budget cap.'|trans({}, 'commerceagents') }}</div>
-        </div>
-    </div>
-</details>

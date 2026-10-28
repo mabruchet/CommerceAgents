@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Service;
 
-use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Model\AgentCapability;
 use CommerceAgents\Model\AgentCapabilityQuery;
 use CommerceAgents\Model\AgentChannel;
@@ -38,7 +37,6 @@ final readonly class AgentDefinitionManager
     public const MAX_ROLE_PROMPT_CHARS = 8000;
 
     public function __construct(
-        private ModelCatalog $modelCatalog,
         private TriggerCatalog $triggerCatalog,
         private AgentRunQueue $runQueue,
         private LoggerInterface $logger,
@@ -92,7 +90,6 @@ final readonly class AgentDefinitionManager
             'protected' => \in_array($definition->getCode(), AgentDefinitionSeeder::PROTECTED_CODES, true),
             'triggerChips' => array_map(fn (AgentTrigger $t): array => $this->triggerChip($t), $triggers),
             'channelChips' => array_map(fn (AgentChannel $c): array => $this->channelChip($c), $channels),
-            'modelChip' => $this->modelChip($definition),
             'lastRun' => $lastRun !== null ? $this->lastRunSummary($lastRun) : null,
         ];
     }
@@ -150,13 +147,11 @@ final readonly class AgentDefinitionManager
      * form-driven admin screen; agent_run history is untouched).
      *
      * @param array{
-     *     title: string, description: string, rolePrompt: string, model: string,
-     *     monthlyBudgetUsd: ?float, enabled: bool,
+     *     title: string, description: string, rolePrompt: string, enabled: bool,
      *     capabilities: list<string>,
      *     triggers: list<array{type: string, cronExpression?: ?string, eventName?: ?string, conditions?: ?array<string, mixed>}>,
      *     channels: list<array{connectorCode: string, enabled: bool}>,
      *     presetCode?: ?string,
-     *     provider?: ?string,
      * } $data
      */
     public function save(?int $id, array $data): AgentDefinition
@@ -180,9 +175,6 @@ final readonly class AgentDefinitionManager
             ->setTitle($data['title'])
             ->setDescription($data['description'])
             ->setRolePrompt(mb_substr($data['rolePrompt'], 0, self::MAX_ROLE_PROMPT_CHARS))
-            ->setModel($data['model'] !== '' ? $data['model'] : null)
-            ->setProvider($data['model'] !== '' ? $this->resolveProvider($data['provider'] ?? null) : null)
-            ->setMonthlyBudgetUsd($data['monthlyBudgetUsd'] !== null ? (string) $data['monthlyBudgetUsd'] : null)
             ->setEnabled($data['enabled'] ? 1 : 0);
         $definition->save();
 
@@ -213,18 +205,6 @@ final readonly class AgentDefinitionManager
     public function runNow(int $id, ?int $adminId): AgentRun
     {
         return $this->runQueue->enqueueManual($this->requireDefinition($id), [], $adminId);
-    }
-
-    /**
-     * The wizard/edit form always submits the provider alongside its model
-     * (MYO-421): an absent or forged value falls back to the module default
-     * rather than silently persisting garbage.
-     */
-    private function resolveProvider(?string $provider): string
-    {
-        return $provider !== null && \in_array($provider, LlmClientFactory::PROVIDERS, true)
-            ? $provider
-            : LlmClientFactory::DEFAULT_PROVIDER;
     }
 
     private function requireDefinition(int $id): AgentDefinition
@@ -349,21 +329,6 @@ final readonly class AgentDefinitionManager
         $code = $channel->getConnectorCode();
 
         return ['icon' => $icons[$code] ?? 'bi-broadcast', 'label' => $labels[$code] ?? $code];
-    }
-
-    /**
-     * @return ?array{icon: string, label: string}
-     */
-    private function modelChip(AgentDefinition $definition): ?array
-    {
-        $modelId = $definition->getModel();
-        if ($modelId === null || $modelId === '') {
-            return null;
-        }
-
-        $model = $this->modelCatalog->find($definition->getProvider() ?? LlmClientFactory::DEFAULT_PROVIDER, $modelId);
-
-        return ['icon' => 'bi-cpu', 'label' => $model !== null ? ($model->getName() ?: $modelId) : $modelId];
     }
 
     /**

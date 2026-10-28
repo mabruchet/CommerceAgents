@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\SkillCatalog;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -51,7 +50,7 @@ final readonly class SkillsController
 
     /**
      * Guided settings card save (MYO-508 AC2/AC4) -- ton/détail, seuils,
-     * heure, plafond quotidien, budget mensuel, portée catégories/clients.
+     * heure, plafond quotidien, portée catégories/clients.
      * Same admin write access and CSRF token as {@see self::handle()}, and
      * the same idempotent-on-error JSON contract for the fetch()-driven form.
      */
@@ -80,14 +79,13 @@ final readonly class SkillsController
     }
 
     /**
-     * @return array{variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float, time: ?string, dailyCap: ?int, monthlyBudgetUsd: ?float, categoryTitles: list<string>, customerScope: ?string}
+     * @return array{variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float, time: ?string, dailyCap: ?int, categoryTitles: list<string>, customerScope: ?string}
      */
     private function parseGuidedSettingsInput(Request $request): array
     {
         $variant = trim((string) $request->request->get('variant', ''));
         $time = trim((string) $request->request->get('time', ''));
         $customerScope = trim((string) $request->request->get('customer_scope', ''));
-        $eurBudget = trim((string) $request->request->get('monthly_budget_eur', ''));
 
         $categoryIds = array_values(array_filter(array_map('intval', (array) $request->request->all('category_ids'))));
 
@@ -98,7 +96,6 @@ final readonly class SkillsController
             'minAmount' => self::floatOrNull($request->request->get('min_amount')),
             'time' => $time !== '' ? $time : null,
             'dailyCap' => self::intOrNull($request->request->get('daily_cap')),
-            'monthlyBudgetUsd' => $eurBudget !== '' ? ModelCatalog::toUsd((float) str_replace(',', '.', $eurBudget), 'EUR') : null,
             'categoryTitles' => $this->categoryTitles($categoryIds, $request->getLocale()),
             'customerScope' => $customerScope !== '' ? $customerScope : null,
         ];

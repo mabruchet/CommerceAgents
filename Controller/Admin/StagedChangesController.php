@@ -7,9 +7,7 @@ namespace CommerceAgents\Controller\Admin;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Model\AgentActionLogQuery;
 use CommerceAgents\Model\AgentRunQuery;
-use CommerceAgents\Service\BudgetGuard;
 use CommerceAgents\Service\Merchant\TheliaStagedChangeRepository;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\ScopeCatalog;
 use CommerceAgents\Service\SkillCatalog;
 use CommerceAgents\StagedChange\BriefUrgencyClassifier;
@@ -77,7 +75,6 @@ final readonly class StagedChangesController
         private TheliaStagedChangeRepository $repository,
         private StagedChangeManager $manager,
         private ReviewsGatewayInterface $reviewsGateway,
-        private BudgetGuard $budgetGuard,
         private SkillCatalog $skillCatalog,
         private CsrfTokenManagerInterface $csrfTokenManager,
         private UrlGeneratorInterface $urlGenerator,
@@ -121,7 +118,6 @@ final readonly class StagedChangesController
 
         $since = (new \DateTimeImmutable('first day of this month'))->setTime(0, 0);
         $appliedThisMonth = $this->repository->countAppliedSince($since);
-        $budget = $this->budgetGuard->status();
 
         return new Response($this->twig->render('@CommerceAgentsModule/backOffice/default-twig/merchant-chat/brief.html.twig', [
             'groups' => [
@@ -132,13 +128,6 @@ final readonly class StagedChangesController
             'header' => [
                 'pendingCount' => \count($pending),
                 'minutesSavedLabel' => '~'.($appliedThisMonth * self::ESTIMATED_MINUTES_PER_CHANGE).' min',
-                // Real LLM spend is tracked in USD (see BudgetGuard/AdminHookManager::formatUsd),
-                // unlike MYO-469's mockup which used € as a placeholder currency.
-                'budgetIsLimited' => $budget->isLimited(),
-                'budgetSpentLabel' => self::formatUsd($budget->spent),
-                'budgetLimitLabel' => $budget->isLimited() ? self::formatUsd($budget->budget) : null,
-                'budgetPercentUsed' => $budget->percentUsed(),
-                'budgetState' => $budget->state(),
             ],
             'agentId' => $agentDefinitionId,
             'canApprove' => $canApprove,
@@ -148,8 +137,6 @@ final readonly class StagedChangesController
             // same `csrfToken` as the change approve/reject forms above -- brief.html.twig
             // (MYO-507) posts the skill toggle with it, not a separate token.
             'skills' => $this->skillCatalog->all(),
-            'usdToEurRate' => ModelCatalog::usdToEurRate(),
-            'usdToEurRatedAt' => ModelCatalog::usdToEurRatedAt(),
             // Guided settings card (MYO-508 AC2): shared across every skill's modal, not
             // per-skill data -- ScopeCatalog::appendCategoryScope()/appendCustomerScope()
             // are write-only (never re-read to pre-fill), so these lists are always the
@@ -554,13 +541,5 @@ final readonly class StagedChangesController
     private function formatPrice(mixed $value): string
     {
         return $value !== null ? number_format((float) $value, 2, ',', ' ').' €' : '?';
-    }
-
-    /** Mirrors AdminHookManager::formatUsd() so the Brief header matches the module configuration page's convention. */
-    private static function formatUsd(float $amount): string
-    {
-        $decimals = $amount !== 0.0 && abs($amount) < 0.01 ? 4 : 2;
-
-        return '$'.number_format($amount, $decimals, '.', ' ');
     }
 }

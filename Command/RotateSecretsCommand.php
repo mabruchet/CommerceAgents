@@ -20,7 +20,7 @@ use Thelia\Model\ModuleConfigQuery;
  * supported path" because no bulk re-encryption command existed. Re-entry by
  * hand does not scale past a couple of rows and is not something a rotation
  * runbook can verify by execution, so this command replaces it -- it decrypts
- * every stored provider API key and channel connector settings blob with the
+ * every stored channel connector settings blob with the
  * *old* kernel.secret and re-encrypts it with the *new* one, in place. Both
  * secrets are passed explicitly on the command line rather than read from
  * %kernel.secret%, because by the time an operator runs this the container is
@@ -29,7 +29,7 @@ use Thelia\Model\ModuleConfigQuery;
  */
 #[AsCommand(
     name: 'commerce-agents:rotate-secrets',
-    description: 'Re-encrypts LLM provider API keys and channel connector settings after a kernel.secret rotation (B6)',
+    description: 'Re-encrypts channel connector settings after a kernel.secret rotation (B6)',
 )]
 final class RotateSecretsCommand extends Command
 {
@@ -101,6 +101,6 @@ final class RotateSecretsCommand extends Command
 
     private static function isEncryptedSettingName(string $name): bool
     {
-        return str_starts_with($name, 'api_key_') || 1 === preg_match('/^channel_connector_.+_settings$/', $name);
+        return 1 === preg_match('/^channel_connector_.+_settings$/', $name);
     }
 }

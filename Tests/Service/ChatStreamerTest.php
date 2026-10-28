@@ -114,8 +114,9 @@ final class ChatStreamerTest extends IntegrationTestCase
 
         $assistant = AgentMessageQuery::create()->filterByConversationId($conversationId)->filterByRole('assistant')->findOne();
         $this->assertSame('Yes, we do.', $assistant->getContent());
-        $this->assertSame(120, $assistant->getTokensIn());
-        $this->assertSame('ministral-3b-latest', $assistant->getModel());
+        // Tokens, model and cost are the journal of the core's: the message keeps the text only.
+        $this->assertFalse(method_exists($assistant, 'getTokensIn'));
+        $this->assertFalse(method_exists($assistant, 'getCost'));
     }
 
     public function testTheMerchantChatStreamsUnderItsOwnUsage(): void

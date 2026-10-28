@@ -59,7 +59,6 @@ final readonly class SkillCatalog
 
     public function __construct(
         private AgentDefinitionManager $definitionManager,
-        private AgentSpendRepository $spendRepository,
         private UrlGeneratorInterface $urlGenerator,
         private CapabilityCatalog $capabilityCatalog,
     ) {
@@ -68,7 +67,7 @@ final readonly class SkillCatalog
     /**
      * @return list<array{
      *     code: string, labelKey: string, icon: string, color: string, state: string,
-     *     agentDefinitionId: ?int, acceptanceRate: ?float, costPerProposalEur: ?float, editUrl: ?string,
+     *     agentDefinitionId: ?int, acceptanceRate: ?float, editUrl: ?string,
      *     guidedSettings: ?array<string, mixed>
      * }>
      */
@@ -87,7 +86,6 @@ final readonly class SkillCatalog
                 'state' => 'soon',
                 'agentDefinitionId' => null,
                 'acceptanceRate' => null,
-                'costPerProposalEur' => null,
                 'editUrl' => null,
                 'guidedSettings' => null,
             ];
@@ -130,9 +128,6 @@ final readonly class SkillCatalog
             'title' => $preset['title'],
             'description' => $preset['subtitle'],
             'rolePrompt' => $preset['rolePrompt'],
-            'model' => '',
-            'provider' => null,
-            'monthlyBudgetUsd' => null,
             'enabled' => true,
             'capabilities' => $preset['capabilities'],
             'triggers' => $this->technicalTriggers($preset['triggers']),
@@ -171,7 +166,7 @@ final readonly class SkillCatalog
      *
      * @param array{
      *     variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float,
-     *     time: ?string, dailyCap: ?int, monthlyBudgetUsd: ?float,
+     *     time: ?string, dailyCap: ?int,
      *     categoryTitles: list<string>, customerScope: ?string
      * } $input
      */
@@ -202,9 +197,6 @@ final readonly class SkillCatalog
             'title' => $definition->getTitle(),
             'description' => (string) $definition->getDescription(),
             'rolePrompt' => $rolePrompt,
-            'model' => (string) $definition->getModel(),
-            'provider' => $definition->getProvider(),
-            'monthlyBudgetUsd' => $input['monthlyBudgetUsd'],
             'enabled' => (bool) $definition->getEnabled(),
             'capabilities' => $this->definitionManager->capabilitiesFor($definition->getId()),
             'triggers' => $this->triggersDataWithGuidedEdits($definition, $input),
@@ -296,7 +288,7 @@ final readonly class SkillCatalog
     /**
      * @param array{labelKey: string, icon: string, color: string} $meta
      *
-     * @return array{code: string, labelKey: string, icon: string, color: string, state: string, agentDefinitionId: ?int, acceptanceRate: ?float, costPerProposalEur: ?float, editUrl: ?string, guidedSettings: ?array<string, mixed>}
+     * @return array{code: string, labelKey: string, icon: string, color: string, state: string, agentDefinitionId: ?int, acceptanceRate: ?float, editUrl: ?string, guidedSettings: ?array<string, mixed>}
      */
     private function buildActivableRow(string $code, array $meta): array
     {
@@ -313,7 +305,6 @@ final readonly class SkillCatalog
             'state' => $representative !== null && $representative->getEnabled() ? 'active' : 'inactive',
             'agentDefinitionId' => $agentDefinitionId,
             'acceptanceRate' => $this->acceptanceRate($ids),
-            'costPerProposalEur' => $this->costPerProposalEur($ids),
             'editUrl' => $agentDefinitionId !== null ? $this->urlGenerator->generate('commerceagents_agents_edit', ['id' => $agentDefinitionId]) : null,
             'guidedSettings' => $representative !== null ? $this->guidedSettingsFor($code, $representative) : null,
         ];
@@ -351,7 +342,6 @@ final readonly class SkillCatalog
             'drift' => $variantKind !== null && $currentVariant === null,
             'trigger' => $trigger !== null ? self::triggerSettings($trigger) : ['kind' => null],
             'dailyCap' => $trigger !== null ? TriggerConditions::option($trigger->getConditions(), 'max_per_day') : null,
-            'monthlyBudgetEur' => $definition->getMonthlyBudgetUsd() !== null ? round((float) $definition->getMonthlyBudgetUsd() * ModelCatalog::usdToEurRate(), 2) : null,
             'isStagedChange' => self::anyStagedChange($capabilities, $this->capabilityCatalog),
             'saveUrl' => $this->urlGenerator->generate('commerceagents_skill_guided_settings', ['code' => $code]),
         ];
@@ -542,36 +532,6 @@ final readonly class SkillCatalog
         $total = $applied + $rejected;
 
         return $total > 0 ? round($applied / $total, 4) : null;
-    }
-
-    /**
-     * Real cost per proposal in EUR (MYO-506 AC4): lifetime LLM spend of
-     * every `agent_definition` this skill has ever had (existing {@see
-     * AgentSpendRepository} pipeline, USD), divided by how many proposals it
-     * produced, converted with the fixed-in-code rate ({@see
-     * ModelCatalog::usdToEurRate()}, MYO-489/495) -- never re-derived here.
-     * `null` when it never proposed anything.
-     *
-     * @param list<int> $agentDefinitionIds
-     */
-    private function costPerProposalEur(array $agentDefinitionIds): ?float
-    {
-        if ($agentDefinitionIds === []) {
-            return null;
-        }
-
-        $proposalCount = AgentStagedChangeQuery::create()->filterByAgentDefinitionId($agentDefinitionIds)->count();
-        if ($proposalCount === 0) {
-            return null;
-        }
-
-        $epoch = new \DateTimeImmutable('@0');
-        $totalCostUsd = 0.0;
-        foreach ($agentDefinitionIds as $id) {
-            $totalCostUsd += $this->spendRepository->costSince($id, $epoch);
-        }
-
-        return round($totalCostUsd / $proposalCount * ModelCatalog::usdToEurRate(), 4);
     }
 
     /**

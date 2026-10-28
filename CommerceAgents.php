@@ -26,7 +26,6 @@ class CommerceAgents extends BaseModule
             self::setConfigValue('is_initialized', true);
         }
 
-        $this->seedModelCatalog();
         $this->seedAgentDefinitions();
     }
 
@@ -54,32 +53,11 @@ class CommerceAgents extends BaseModule
 
         $configService = $this->getContainer()->get(Service\AgentConfigService::class);
 
-        // Freeze first: migrateLegacySingleProviderSettings() reads getProvider(),
-        // whose fallback is now Mistral — a 0.1.x install implicitly on Anthropic
-        // must be pinned before that fallback is consulted.
-        if (version_compare($currentVersion, '0.3.0', '<')) {
-            $configService->freezeImplicitProviderBeforeMistralDefault();
-        }
-
-        if (version_compare($currentVersion, '0.2.0', '<')) {
-            $configService->migrateLegacySingleProviderSettings();
-        }
-
         if (version_compare($currentVersion, '0.4.4', '<')) {
             $configService->reseedMaxProactivePromptsDefaultDownTo2();
         }
 
-        $this->seedModelCatalog();
         $this->seedAgentDefinitions();
-    }
-
-    private function seedModelCatalog(): void
-    {
-        if (!$this->hasContainer() || !$this->getContainer()->has(Service\ModelCatalog::class)) {
-            return;
-        }
-
-        $this->getContainer()->get(Service\ModelCatalog::class)->seedFromBundledCatalog();
     }
 
     private function seedAgentDefinitions(): void
@@ -143,7 +121,6 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->alias(Tool\Admin\Gateway\ReviewsGatewayInterface::class, Service\Merchant\TheliaReviewsGateway::class);
         $servicesConfigurator->alias(Service\ModuleAvailabilityInterface::class, Service\ModuleAvailability::class);
         $servicesConfigurator->alias(StagedChange\StagedChangeRepositoryInterface::class, Service\Merchant\TheliaStagedChangeRepository::class);
-        $servicesConfigurator->alias(Agent\Llm\LlmClientFactoryInterface::class, Agent\Llm\LlmClientFactory::class);
         $servicesConfigurator->alias(Tool\Channel\Gateway\ChannelGatewayInterface::class, Service\Channel\TheliaChannelGateway::class);
         $servicesConfigurator->alias(Service\Locale\SiteDefaultLocaleProviderInterface::class, Service\Locale\TheliaSiteDefaultLocaleProvider::class);
         $servicesConfigurator->alias(Service\Security\OutboundUrlValidatorInterface::class, Service\Security\OutboundUrlValidator::class);
@@ -155,7 +132,6 @@ class CommerceAgents extends BaseModule
             ->arg('$appSecret', '%kernel.secret%');
 
         // Reached from the module lifecycle (postActivation / update) through the container.
-        $servicesConfigurator->set(Service\ModelCatalog::class)->autowire(true)->autoconfigure(true)->public();
         $servicesConfigurator->set(Service\AgentConfigService::class)->autowire(true)->autoconfigure(true)->public();
         $servicesConfigurator->set(Service\AgentDefinitionSeeder::class)->autowire(true)->autoconfigure(true)->public();
         $servicesConfigurator->set(Service\Migration\LegacyAiSettingsMigrator::class)->autowire(true)->autoconfigure(true)->public();

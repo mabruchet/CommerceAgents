@@ -7,6 +7,7 @@ namespace CommerceAgents\Tests\Service\Migration;
 use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Command\MigrateAiSettingsCommand;
 use CommerceAgents\CommerceAgents;
+use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Service\Channel\ChannelSettingsEncryptor;
 use CommerceAgents\Service\Migration\LegacyAiSettingsMigrator;
@@ -144,6 +145,26 @@ final class LegacyAiSettingsMigratorTest extends IntegrationTestCase
         $kept = AiUsageSettingQuery::create()->findOneByUsageId(AgentRuntime::SHOPPING_USAGE);
         self::assertSame(40.0, (float) $kept->getMonthlyBudget());
         self::assertNull($this->storedRow('monthly_budget_usd'));
+    }
+
+    public function testTheBudgetsOfTheAgentsAreSummedOntoTheRunsUsageAndCleared(): void
+    {
+        $first = (new AgentDefinition())->setCode('migration-test-a')->setTitle('A')->setEnabled(1)->setMonthlyBudgetUsd('4.0000');
+        $first->save();
+        $second = (new AgentDefinition())->setCode('migration-test-b')->setTitle('B')->setEnabled(1)->setMonthlyBudgetUsd('6.5000');
+        $second->save();
+
+        self::assertTrue($this->migrator()->hasLegacySettings());
+        $this->migrator()->migrate();
+
+        $setting = AiUsageSettingQuery::create()->findOneByUsageId(AgentRuntime::RUN_USAGE);
+        self::assertNotNull($setting);
+        self::assertSame(10.5, (float) $setting->getMonthlyBudget());
+        self::assertNull(AgentDefinitionQuery::create()->findPk($first->getId())->getMonthlyBudgetUsd());
+        self::assertFalse($this->migrator()->hasLegacySettings());
+
+        $first->delete();
+        $second->delete();
     }
 
     public function testTheCommandRunsTheMigrationAndFailsWhenAKeyIsLeftBehind(): void

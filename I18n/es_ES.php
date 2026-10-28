@@ -567,4 +567,11 @@ return [
     'Applies automatically — no approval needed before it runs.' => 'Aplica automáticamente — no requiere aprobación antes de ejecutarse.',
     'Derived from the skill\'s capabilities, not editable here.' => 'Derivado de las capacidades de la competencia, no editable aquí.',
     'Pick a tone first, or edit in expert mode.' => 'Elija primero un tono, o edite en modo experto.',
+    'AI connection' => 'Conexión de IA',
+    'The AI key, the models and the budgets are set in the AI settings of Thelia (Configuration, AI). This module only declares what it uses the AI for.' => 'La clave de IA, los modelos y los presupuestos se configuran en los ajustes de IA de Thelia (Configuración, IA). Este módulo solo declara para qué usa la IA.',
+    'Inactive' => 'Inactivo',
+    'Scheduled and triggered agents' => 'Agentes programados y activados',
+    'Settings of the former AI layer (keys, budgets) have not been moved to the AI settings of Thelia yet. Run:' => 'Los ajustes de la antigua capa de IA (claves, presupuestos) aún no se han trasladado a los ajustes de IA de Thelia. Ejecute:',
+    'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.' => 'El asistente de compras está inactivo: necesita una conexión, un modelo para su gama y un presupuesto mensual en los ajustes de IA de Thelia.',
+    'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.' => 'El asistente del comerciante está inactivo: necesita una conexión y un modelo para su gama en los ajustes de IA de Thelia.',
 ];

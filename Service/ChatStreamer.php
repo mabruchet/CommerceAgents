@@ -58,13 +58,6 @@ final readonly class ChatStreamer
 
         $response = new StreamedResponse(function () use ($history, $system, $toolContext, $usageId, $actor, $conversation, $userMessage): void {
             $assistantText = '';
-            $model = null;
-            // Usage reported by the provider for the LLM call in progress; it is
-            // credited to the next persisted assistant message (the runtime emits
-            // it before the tool calls of the same call).
-            $pendingTokensIn = 0;
-            $pendingTokensOut = 0;
-            $pendingCost = null;
             // Fed to the quick-reply resolver once the turn ends (MYO-283): the
             // last tool call of the turn is what drives intent detection.
             $toolCalls = [];
@@ -74,12 +67,7 @@ final readonly class ChatStreamer
                     if ($event->type === AgentEvent::TEXT_DELTA) {
                         $assistantText .= $event->payload['text'];
                     } elseif ($event->type === AgentEvent::USAGE) {
-                        $pendingTokensIn += $event->payload['input_tokens'];
-                        $pendingTokensOut += $event->payload['output_tokens'];
-                        $pendingCost = ($pendingCost ?? 0.0) + (float) $event->payload['cost'];
-                        $model = $event->payload['model'];
-
-                        // The browser never learns tokens, model or cost.
+                        // The core journal keeps tokens, model and cost; the browser never learns them.
                         continue;
                     } elseif ($event->type === AgentEvent::TOOL_CALL) {
                         $this->conversationService->appendMessage(
@@ -87,15 +75,8 @@ final readonly class ChatStreamer
                             'assistant',
                             $assistantText,
                             [['id' => $event->payload['id'], 'name' => $event->payload['name'], 'arguments' => $event->payload['arguments']]],
-                            $pendingTokensIn,
-                            $pendingTokensOut,
-                            $model,
-                            $pendingCost,
                         );
                         $assistantText = '';
-                        $pendingTokensIn = 0;
-                        $pendingTokensOut = 0;
-                        $pendingCost = null;
                     } elseif ($event->type === AgentEvent::TOOL_RESULT) {
                         $toolCalls[] = ['name' => $event->payload['name'], 'result' => $event->payload['result']];
                         $this->conversationService->appendMessage(
@@ -133,9 +114,7 @@ final readonly class ChatStreamer
             }
 
             if ($assistantText !== '') {
-                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText, null, $pendingTokensIn, $pendingTokensOut, $model, $pendingCost);
-            } elseif ($pendingTokensIn > 0 || $pendingTokensOut > 0) {
-                $this->conversationService->addTokensToLatestAssistantMessage($conversation->getId(), $pendingTokensIn, $pendingTokensOut, $model, $pendingCost);
+                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText);
             }
         });
 

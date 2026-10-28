@@ -11,7 +11,6 @@ use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Service\AgentMemoryManager;
-use CommerceAgents\Service\AgentSpendRepository;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AgentRunner;
@@ -54,7 +53,6 @@ final class AgentRunnerTest extends IntegrationTestCase
             $this->getService(ConversationService::class),
             $this->getService(SystemPromptFactory::class),
             $this->getService(AgentMemoryManager::class),
-            $this->getService(AgentSpendRepository::class),
             new NullLogger(),
             $this->getService(AssistantLocaleResolver::class),
         );

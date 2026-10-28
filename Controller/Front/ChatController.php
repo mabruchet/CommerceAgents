@@ -12,7 +12,6 @@ use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
-use CommerceAgents\Service\BudgetGuard;
 use CommerceAgents\Service\ChatStreamer;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\LanguageReminder;
@@ -34,6 +33,7 @@ use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Coupon\CouponConsumeEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Core\HttpFoundation\Request;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Promotion\Coupon\Exception\CouponExpiredException;
 use Thelia\Domain\Promotion\Coupon\Exception\CouponNotReleaseException;
@@ -60,7 +60,7 @@ final class ChatController extends BaseFrontController
 
     public function __construct(
         private readonly AgentConfigService $configService,
-        private readonly BudgetGuard $budgetGuard,
+        private readonly AiUsageRegistryInterface $usageRegistry,
         private readonly ConversationService $conversationService,
         private readonly ChatStreamer $chatStreamer,
         private readonly SystemPromptFactory $systemPromptFactory,
@@ -151,7 +151,7 @@ final class ChatController extends BaseFrontController
     /**
      * Distinct from chat(): a lightweight endpoint the widget polls on
      * client-side signals (cart idle, low stock viewed, ...). The
-     * ProactiveGuard gate (dismissed > frequency > repetition > budget) runs
+     * ProactiveGuard gate (dismissed > frequency > repetition > assistant unavailable) runs
      * before any data resolution or LLM call, so it never returns a message
      * once the visitor has refused/closed the widget for this session.
      */
@@ -184,7 +184,8 @@ final class ChatController extends BaseFrontController
             $signalType,
             $now,
             $this->configService->getMaxProactivePrompts(),
-            $this->budgetGuard->status($now)->isBlocked(),
+            // An inactive usage (switched off, or a public usage without a budget) sends no unsolicited message.
+            !$this->usageRegistry->isActive(AgentRuntime::SHOPPING_USAGE),
         );
 
         if (!$verdict->eligible) {

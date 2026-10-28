@@ -12,7 +12,6 @@ use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Service\AgentMemoryManager;
-use CommerceAgents\Service\AgentSpendRepository;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\SystemPromptFactory;
@@ -38,7 +37,6 @@ final readonly class AgentRunner
         private ConversationService $conversationService,
         private SystemPromptFactory $systemPromptFactory,
         private AgentMemoryManager $memoryManager,
-        private AgentSpendRepository $spendRepository,
         private LoggerInterface $logger,
         private AssistantLocaleResolver $localeResolver,
     ) {
@@ -56,13 +54,7 @@ final readonly class AgentRunner
             return $this->finish($run, AgentRunQueue::STATUS_FAILED, error: 'Agent definition is disabled');
         }
 
-        // The global and the per-usage budgets are the gateway's: it refuses
-        // the call before any model is reached. The per-agent one stays here.
-        $monthlyBudget = $definition->getMonthlyBudgetUsd();
-        if ($monthlyBudget !== null && $this->spendRepository->monthlyCost($definition->getId(), $now) >= (float) $monthlyBudget) {
-            return $this->finish($run, AgentRunQueue::STATUS_SKIPPED_BUDGET, error: \sprintf('Agent monthly budget of %.4f USD reached', (float) $monthlyBudget));
-        }
-
+        // The budgets are the gateway's: it refuses the call before any model is reached.
         $context = $this->decodeContext($run);
         $locale = $this->localeResolver->forAgentRun();
 
@@ -101,10 +93,6 @@ final readonly class AgentRunner
 
         try {
             $assistantText = '';
-            $pendingTokensIn = 0;
-            $pendingTokensOut = 0;
-            $pendingCost = null;
-            $model = null;
             $toolWarnings = [];
 
             $systemPrompt = $this->systemPromptFactory->agent(
@@ -128,28 +116,14 @@ final readonly class AgentRunner
                         $assistantText .= $event->payload['text'];
                         break;
 
-                    case AgentEvent::USAGE:
-                        $pendingTokensIn += $event->payload['input_tokens'];
-                        $pendingTokensOut += $event->payload['output_tokens'];
-                        $pendingCost = ($pendingCost ?? 0.0) + (float) $event->payload['cost'];
-                        $model = $event->payload['model'];
-                        break;
-
                     case AgentEvent::TOOL_CALL:
                         $this->conversationService->appendMessage(
                             $conversation->getId(),
                             'assistant',
                             $assistantText,
                             [['id' => $event->payload['id'], 'name' => $event->payload['name'], 'arguments' => $event->payload['arguments']]],
-                            $pendingTokensIn,
-                            $pendingTokensOut,
-                            $model,
-                            $pendingCost,
                         );
                         $assistantText = '';
-                        $pendingTokensIn = 0;
-                        $pendingTokensOut = 0;
-                        $pendingCost = null;
                         break;
 
                     case AgentEvent::TOOL_RESULT:
@@ -179,10 +153,8 @@ final readonly class AgentRunner
             }
 
             if ($assistantText !== '') {
-                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText, null, $pendingTokensIn, $pendingTokensOut, $model, $pendingCost);
+                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText);
                 $summary = $assistantText;
-            } elseif ($pendingTokensIn > 0 || $pendingTokensOut > 0) {
-                $this->conversationService->addTokensToLatestAssistantMessage($conversation->getId(), $pendingTokensIn, $pendingTokensOut, $model, $pendingCost);
             }
         } catch (\Throwable $exception) {
             $error = 'The run stopped on an unexpected error, see the logs.';

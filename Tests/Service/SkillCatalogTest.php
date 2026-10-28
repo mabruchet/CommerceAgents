@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Service;
 
-use CommerceAgents\Agent\Llm\ModelDiscovery;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentMessage;
@@ -13,10 +12,8 @@ use CommerceAgents\Model\AgentStagedChange;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentPresets;
-use CommerceAgents\Service\AgentSpendRepository;
 use CommerceAgents\Service\CapabilityCatalog;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\LowStockFinder;
@@ -33,7 +30,7 @@ use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-506: `state`, `acceptanceRate` and `costPerProposalEur` must all be
+ * MYO-506: `state`, and `acceptanceRate` must all be
  * derived from real rows (`agent_definition`, `agent_staged_change`,
  * `agent_message`) -- never a hardcoded number (AC2/AC3/AC4). A `soon` skill
  * must never become activable just because its code happens to be passed in.
@@ -47,7 +44,6 @@ class SkillCatalogTest extends IntegrationTestCase
         parent::setUp();
 
         $definitionManager = new AgentDefinitionManager(
-            new ModelCatalog(new ModelDiscovery(new MockHttpClient()), new Translator(new RequestStack())),
             new TriggerCatalog(new Translator(new RequestStack())),
             new AgentRunQueue(
                 new NullLogger(),
@@ -63,7 +59,7 @@ class SkillCatalogTest extends IntegrationTestCase
             static fn (string $name, array $params = []): string => '/'.$name.'/'.($params['id'] ?? ''),
         );
 
-        $this->catalog = new SkillCatalog($definitionManager, new AgentSpendRepository(), $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())));
+        $this->catalog = new SkillCatalog($definitionManager, $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())));
     }
 
     public function testSoonSkillIsNeverActivable(): void
@@ -92,7 +88,7 @@ class SkillCatalogTest extends IntegrationTestCase
     {
         $contractKeys = [
             'code', 'labelKey', 'icon', 'color', 'state',
-            'agentDefinitionId', 'acceptanceRate', 'costPerProposalEur', 'editUrl',
+            'agentDefinitionId', 'acceptanceRate', 'editUrl',
             'guidedSettings',
         ];
 
@@ -161,33 +157,6 @@ class SkillCatalogTest extends IntegrationTestCase
 
         $row = self::findRow($this->catalog->all(), $code);
         self::assertNull($row['acceptanceRate']);
-        self::assertNull($row['costPerProposalEur']);
-    }
-
-    public function testCostPerProposalEurAggregatesRealSpendAcrossProposals(): void
-    {
-        $code = AgentPresets::STOCK_WATCH_RESTOCK;
-        $this->catalog->activate($code);
-        $definitionId = self::findRow($this->catalog->all(), $code)['agentDefinitionId'];
-
-        $conversation = (new AgentConversation())->setType('run');
-        $conversation->save();
-
-        $run = (new AgentRun())
-            ->setAgentDefinitionId($definitionId)
-            ->setConversationId($conversation->getId())
-            ->setStatus(AgentRunQueue::STATUS_DONE);
-        $run->save();
-
-        (new AgentMessage())->setConversationId($conversation->getId())->setRole('assistant')->setCost('2.000000')->save();
-        (new AgentMessage())->setConversationId($conversation->getId())->setRole('assistant')->setCost('2.000000')->save();
-
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_REJECTED);
-
-        $row = self::findRow($this->catalog->all(), $code);
-        // (2 + 2) USD lifetime spend / 2 proposals = 2 USD/proposal, converted with the fixed catalog rate (MYO-489/495).
-        self::assertSame(round(2.0 * ModelCatalog::usdToEurRate(), 4), $row['costPerProposalEur']);
     }
 
     /**
@@ -284,7 +253,7 @@ class SkillCatalogTest extends IntegrationTestCase
         $this->expectException(\RuntimeException::class);
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => null, 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => null, 'dailyCap' => null,
             'categoryTitles' => [], 'customerScope' => null,
         ]);
     }
@@ -292,9 +261,9 @@ class SkillCatalogTest extends IntegrationTestCase
     /**
      * MYO-508 AC2/AC3: full guided save -- variant replaces the whole text,
      * scope sentences are appended after it, the matching trigger's
-     * threshold/daily-cap and the monthly budget persist to the real rows.
+     * threshold/daily-cap persist to the real rows.
      */
-    public function testSaveGuidedSettingsAppliesVariantThresholdCapScopeAndBudget(): void
+    public function testSaveGuidedSettingsAppliesVariantThresholdCapAndScope(): void
     {
         $code = AgentPresets::STOCK_WATCH_RESTOCK;
         $this->catalog->activate($code);
@@ -307,7 +276,6 @@ class SkillCatalogTest extends IntegrationTestCase
             'minAmount' => null,
             'time' => null,
             'dailyCap' => 3,
-            'monthlyBudgetUsd' => 15.5,
             'categoryTitles' => ['Chaises'],
             'customerScope' => ScopeCatalog::CUSTOMER_SCOPE_EXCLUDE_RESELLERS,
         ]);
@@ -317,7 +285,6 @@ class SkillCatalogTest extends IntegrationTestCase
             .' Concentre-toi uniquement sur les produits des catégories : Chaises.'
             .' N\'inclus jamais les comptes revendeurs dans ton périmètre.';
         self::assertSame($expectedPrompt, $definition->getRolePrompt());
-        self::assertSame('15.5000', $definition->getMonthlyBudgetUsd());
 
         // A scope sentence was appended, so role_prompt no longer equals the pure
         // "detailed" variant text -- AC4's drift detection flags that on reopen too,
@@ -341,7 +308,7 @@ class SkillCatalogTest extends IntegrationTestCase
         $this->catalog->saveGuidedSettings($code, [
             'variant' => AgentPresets::TONE_DIRECT,
             'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => null, 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => null, 'dailyCap' => null,
             'categoryTitles' => [], 'customerScope' => ScopeCatalog::CUSTOMER_SCOPE_ALL,
         ]);
 
@@ -363,12 +330,12 @@ class SkillCatalogTest extends IntegrationTestCase
 
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => '11:30', 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => '11:30', 'dailyCap' => null,
             'categoryTitles' => ['Bureaux'], 'customerScope' => null,
         ]);
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => '11:30', 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => '11:30', 'dailyCap' => null,
             'categoryTitles' => ['Étagères'], 'customerScope' => null,
         ]);
 
