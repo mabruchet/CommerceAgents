@@ -68,7 +68,7 @@ class ToolIsolationTest extends IntegrationTestCase
     }
 
     /**
-     * The tools carried by the visitor himself (cart, newsletter, own account and orders) run with his real session:
+     * The tools carried by the visitor himself (cart, own account and orders) run with his real session:
      * they stay out of the registry of the core, so no external client and no administrator offer can reach them.
      *
      * @param class-string $class

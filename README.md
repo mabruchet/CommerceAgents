@@ -55,7 +55,7 @@ The module's own guardrails (the rate limit and the budgets of the AI layer of T
 
 **✅ En place ici, prouvé le 2026-09-15 (MYO-406).** Appliqué dans la config nginx versionnée de ce dépôt : `.ddev/nginx_full/nginx-site.conf` (zone `limit_req_zone` + `location ~ ^/agent/chat`). Preuve par exécution réelle : boucle `curl` de 30 requêtes consécutives sur `/agent/chat` → les 21 premières passent (403 applicatif, en-tête `X-Requested-With` manquant), la 22ᵉ et les suivantes reçoivent **429** de nginx ; navigation FO normale (accueil, sitemap, `/admin/login`) restée en 200 pendant et après le test. Transcript complet en commentaire sur le ticket.
 
-**Risk.** The module limits messages per *conversation* per day, but a client can open a fresh conversation on every request (no login required for the shopping assistant). Without an upstream limit, a simple loop drives unbounded LLM spend and can exhaust the LLM provider's own rate limit for the whole store.
+**Risk.** The AI layer limits the calls of a visitor per minute and per day, and the monthly budget of the public usage caps the spend, but an anonymous visitor is identified by the session: a client that drops its cookie on every request gets a fresh window (the limiter falls back to the IP only when there is no session). The server-side limit is a second line, not a replacement for this one.
 
 **Recommended value.** Something in the region of 10 requests/minute per IP with a small burst allowance — adjust to real traffic once you have some.
 
@@ -162,6 +162,26 @@ Tools available to the model:
 | `get_policies` | terms, shipping and return contents |
 | `get_site_pages`, `open_page` | find store pages and navigate the visitor's browser to them |
 
+### Lethal trifecta of the visitor chat
+
+An assistant that reads private data, reads a text a third party can write, and can act outside the conversation can be turned against the shop. The core reports that combination for the tools of its registry (`lethalTrifecta`); the tools that act with the visitor's own session are local to the module and are reviewed here, one by one.
+
+The untrusted input is the visitor's message, which is always present. Product, category, policy and page texts are written by the store team and are treated as trusted, which assumes nobody outside the team can edit them.
+
+| Tool | Private data | Action | Decision |
+|---|---|---|---|
+| `search_products`, `get_product_details`, `get_categories`, `get_policies`, `get_site_pages` | no (public catalogue and pages) | no | kept |
+| `open_page` | no | navigates the visitor's own browser, store URLs only (`SiteUrlValidatorInterface`) | kept |
+| `get_cart` | the visitor's own session cart | no | kept |
+| `get_my_profile` | the logged-in customer's name, e-mail and default address | no | kept, offered to a logged-in customer only; there is no outbound channel in the chat for it to leave through |
+| `get_orders` | the logged-in customer's own orders | no | kept, logged-in customer only, scoped to that customer by the gateway |
+| `suggest_applicable_coupons` | codes usable by this visitor for this cart | no | kept |
+| `add_to_cart` | no | writes the visitor's own cart: reversible, free, no data leaves | kept, accepted risk: a hostile text can fill the cart but not check out |
+| `prepare_checkout` | summary of the own cart | returns the checkout link; no payment, no order | kept: the visitor clicks the link |
+| `subscribe_to_newsletter` | no | subscribes an address and sends a mail with a coupon to it: an effect on a third party | **removed from the chat**: a visitor action that has an effect outside the session happens only after the visitor's click, here on the opt-in card (`/agent/chat/proactive-subscribe-newsletter`, which revalidates the address and the consent server-side) |
+
+No tool of the visitor chat sends a message, a mail or a request out of the shop, so the third leg is never complete. A new tool that does so must either be removed from the public chat or wait for a click of the visitor.
+
 ### Proactive assistant
 
 Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor behaviour in `sessionStorage` and calls `POST /agent/chat/proactive-check` to surface an unprompted bubble for one of seven scenarios, each a `ProactiveScenarioResolverInterface` implementation registered under `commerce_agents.proactive_scenario_resolver`:
@@ -180,7 +200,7 @@ Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor 
 
 ## Merchant assistant (back office)
 
-Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the `commerceagents` module permission (view to chat). Each write tool also asks for the native right of what it changes (products, customers, orders), checked again when the change is approved.
+Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the update permission on the `commerceagents` module, for the page and for both chat routes (a profile that can only view the module is refused). Each write tool also asks for the native right of what it changes (products, customers, orders), checked again when the change is approved.
 
 | Tool | Role |
 |---|---|
@@ -272,7 +292,7 @@ Registering a connector from any module: implement `Channel\ChannelConnectorInte
 
 ## MCP
 
-The module no longer runs an MCP server. Its read tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator. The two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`. The tools of the visitor (cart, newsletter, own account and orders) and the write tools stay in the module: they are not in the registry and no MCP client can reach them.
+The module no longer runs an MCP server. Its read tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator. The two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`. The tools of the visitor (cart, own account and orders) and the write tools stay in the module: they are not in the registry and no MCP client can reach them.
 
 ## Architecture
 
@@ -295,7 +315,7 @@ docs/design/    Committed HTML mockups (e.g. the dashboard suggestions popup)
 
 Key points:
 
-- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The tools carried by the visitor (cart, checkout link, newsletter, own profile and orders) and the write tools that wait for the approval of the core stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
+- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The tools carried by the visitor (cart, checkout link, own profile and orders) and the write tools that wait for the approval of the core stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
 - **ToolContext** carries who is talking (admin id or customer id), the conversation, the locale and the currency. Tools never read the session themselves.
 - **Gateways** isolate Thelia access behind interfaces (`Tool/*/Gateway/*Interface.php`), which keeps tools unit-testable with fakes.
 - **Streaming**: `ChatStreamer` freezes a copy of the session before opening the SSE stream, so mid-stream readers (tax engine, security context) never restart the PHP session after headers are sent.
@@ -337,7 +357,10 @@ If this directory ever shows up again as a real directory instead of a symlink (
 - Tool calls are validated server-side: schema, then context gate. The model never sees data outside the caller's scope.
 - Merchant writes always go through human approval; the console needs the update permission on the module.
 - Provider keys are stored by the AI layer of Thelia and stay server-side; the front widget only talks to `/agent/chat`.
-- Message length is capped by the usage, the rate limit and the monthly budget are the AI layer's.
+- Message length is capped by the usage, the rate limit and the monthly budget are the AI layer's. The public assistant has no budget by default and stays off until the merchant sets one; the pace limit of a visitor is enforced in process by the AI layer (10 requests a minute, 100 a day by default), with no web server rule needed.
+- The public routes bound what they read: `context` of a proactive check (20 keys, 3 levels, 2 KB), coupon `code` (64 characters), e-mail (254), message (2000).
+- A failure of the AI layer reaches a visitor as a generic sentence and a reason code, never the message of the exception, the guardrail verdict or the provider error; an administrator gets the sentence of the core (`AiFailureExplainer`). A tool that crashes tells the model only that it failed; the detail goes to the log.
+- Outgoing webhooks (Slack, Mattermost) go through the HTTP client of the core: the address is checked when it is saved and again on every connection, so a name that later resolves to a private address is refused.
 
 ## Development
 
