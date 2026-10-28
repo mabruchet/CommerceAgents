@@ -103,13 +103,18 @@ CREATE TABLE `agent_definition`
     `locale` VARCHAR(10) DEFAULT 'fr_FR',
     `max_iterations` INTEGER DEFAULT 5 NOT NULL,
     `monthly_budget_usd` DECIMAL(12,4),
-    `auto_apply` TINYINT DEFAULT 0 NOT NULL,
     `consecutive_failures` INTEGER DEFAULT 0 NOT NULL,
     `preset_code` VARCHAR(60),
+    `acting_admin_id` INTEGER,
     `created_at` TIMESTAMP NULL,
     `updated_at` TIMESTAMP NULL,
     PRIMARY KEY (`id`),
-    UNIQUE INDEX `uq_agent_definition_code` (`code`)
+    UNIQUE INDEX `uq_agent_definition_code` (`code`),
+    INDEX `fi_agent_definition_acting_admin` (`acting_admin_id`),
+    CONSTRAINT `fk_agent_definition_acting_admin`
+        FOREIGN KEY (`acting_admin_id`)
+        REFERENCES `admin` (`id`)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -290,6 +295,7 @@ CREATE TABLE `agent_review_reply`
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `comment_id` INTEGER NOT NULL,
     `staged_change_id` INTEGER,
+    `approval_id` INTEGER,
     `agent_definition_id` INTEGER,
     `admin_id` INTEGER,
     `content` LONGTEXT NOT NULL,

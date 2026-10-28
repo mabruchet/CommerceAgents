@@ -73,12 +73,15 @@
         <column defaultValue="fr_FR" name="locale" size="10" type="VARCHAR"/>
         <column defaultValue="5" name="max_iterations" required="true" type="INTEGER"/>
         <column name="monthly_budget_usd" scale="4" size="12" type="DECIMAL"/>
-        <column defaultValue="0" name="auto_apply" required="true" type="TINYINT"/>
         <column defaultValue="0" name="consecutive_failures" required="true" type="INTEGER"/>
         <column name="preset_code" size="60" type="VARCHAR"/>
+        <column name="acting_admin_id" type="INTEGER"/>
         <unique name="uq_agent_definition_code">
             <unique-column name="code"/>
         </unique>
+        <foreign-key foreignTable="admin" name="fk_agent_definition_acting_admin" onDelete="SETNULL">
+            <reference foreign="id" local="acting_admin_id"/>
+        </foreign-key>
         <behavior name="timestampable"/>
     </table>
 
@@ -203,6 +206,7 @@
         <column autoIncrement="true" name="id" primaryKey="true" required="true" type="INTEGER"/>
         <column name="comment_id" required="true" type="INTEGER"/>
         <column name="staged_change_id" type="INTEGER"/>
+        <column name="approval_id" type="INTEGER"/>
         <column name="agent_definition_id" type="INTEGER"/>
         <column name="admin_id" type="INTEGER"/>
         <column name="content" required="true" type="CLOB"/>

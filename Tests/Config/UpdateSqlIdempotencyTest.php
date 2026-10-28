@@ -88,8 +88,9 @@ class UpdateSqlIdempotencyTest extends TestCase
      * ADD CONSTRAINT (foreign keys) has no IF NOT EXISTS form in MariaDB, so a
      * bare `ADD CONSTRAINT` outside of a CREATE TABLE (which is atomically
      * guarded by IF NOT EXISTS already) must instead be wrapped in a guarded
-     * DELIMITER $$ ... procedure that checks information_schema first -- see
-     * 0.3.2.sql.
+     * DELIMITER $$ ... procedure that checks information_schema first (0.3.2.sql),
+     * or run as a prepared statement only when information_schema says the
+     * constraint is missing (0.5.0.sql).
      */
     public function testStandaloneAddConstraintStatementsAreGuardedByAProcedure(): void
     {
@@ -101,7 +102,7 @@ class UpdateSqlIdempotencyTest extends TestCase
             }
 
             self::assertMatchesRegularExpression(
-                '/DELIMITER \$\$.*information_schema.*DELIMITER ;/is',
+                '/(DELIMITER \$\$.*information_schema.*DELIMITER ;|information_schema.*\bPREPARE\b.*\bEXECUTE\b)/is',
                 $sql,
                 basename($file).' has a standalone ALTER TABLE ... ADD CONSTRAINT: replaying it against an already-migrated schema would fail with "duplicate key name" since MariaDB has no ADD CONSTRAINT IF NOT EXISTS (MYO-378) -- guard it with an information_schema check inside a DELIMITER $$ procedure, as 0.3.2.sql does.',
             );
