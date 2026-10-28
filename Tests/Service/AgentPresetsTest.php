@@ -61,4 +61,13 @@ class AgentPresetsTest extends TestCase
     {
         $this->assertNull(AgentPresets::find('does-not-exist'));
     }
+
+    public function testEveryToneOfTheAbandonedCartPresetKeepsTheCustomerFreeFromPressure(): void
+    {
+        $variants = AgentPresets::find(AgentPresets::CART_ABANDONED)['rolePromptVariants'];
+
+        foreach ($variants as $tone => $prompt) {
+            $this->assertMatchesRegularExpression('/sans (le presser|insister)/', $prompt, $tone);
+        }
+    }
 }

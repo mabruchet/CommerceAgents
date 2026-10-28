@@ -51,7 +51,7 @@ final class AgentPresets
                 'rolePromptVariants' => [
                     self::TONE_WARM => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, écris-lui un e-mail chaleureux et bref qui lui rappelle son panier, sans le presser. Ne propose jamais de remise sans mon accord.',
                     self::TONE_NEUTRAL => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail clair et professionnel qui lui rappelle son panier, sans insister. Ne propose jamais de remise sans mon accord.',
-                    self::TONE_DIRECT => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail court et direct qui lui rappelle son panier. Ne propose jamais de remise sans mon accord.',
+                    self::TONE_DIRECT => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail court et direct qui lui rappelle son panier, sans le presser. Ne propose jamais de remise sans mon accord.',
                 ],
                 'tier' => 'fast',
                 'triggers' => [['type' => TriggerCatalog::CART_ABANDONED, 'hours' => 24]],
