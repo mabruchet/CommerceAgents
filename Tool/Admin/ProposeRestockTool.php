@@ -4,23 +4,37 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
+use CommerceAgents\Service\Merchant\VariantChanges;
 use CommerceAgents\Tool\Admin\Gateway\CampaignGatewayInterface;
 use CommerceAgents\Tool\Admin\Gateway\SalesVelocityGatewayInterface;
-use CommerceAgents\Tool\Admin\Gateway\StagingGatewayInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Ai\Tool\AiApprovedChange;
+use Thelia\Domain\Ai\Tool\AiChangeProposal;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiWriteToolInterface;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 /**
- * Turns a low-stock signal into a costed restock proposal (MYO-473, plan
- * MYO-467 cases B1/B2): current stock and observed sales velocity
- * (commerceagents_get_sales_velocity) decide how many units to reorder and when stock runs
- * out, and an active-campaign check (commerceagents_get_campaigns) raises the urgency.
- * Nothing is written directly -- the new stock level is always a PENDING
- * StagedChange (same 'pse_stock' target as update_stock), approved by a
- * human in the approval console.
+ * Turns a low-stock signal into a costed restock proposal: current stock and observed sales velocity
+ * (commerceagents_get_sales_velocity) decide how many units to reorder and when stock runs out, and an
+ * active-campaign check (commerceagents_get_campaigns) raises the urgency. The proposal is the new stock level of
+ * the variant, approved by an administrator like the one of commerceagents_update_stock; the velocity figures ride
+ * in the `after` state so the approver sees them.
  */
-final readonly class ProposeRestockTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_propose_restock',
+    description: 'Computes a costed restock proposal for one product variant: remaining stock, observed sales '
+        .'velocity, estimated stockout date and proposed reorder quantity, flagging whether the product is '
+        .'under an active promotional campaign. The new stock quantity is proposed; nothing '
+        .'is modified until an administrator approves it. '
+        .'Use pse_id from commerceagents_get_inventory; call commerceagents_get_sales_velocity first if you need the raw figures.',
+    resource: AdminResources::PRODUCT,
+    access: AccessManager::UPDATE,
+)]
+final readonly class ProposeRestockTool implements AiWriteToolInterface
 {
     private const DEFAULT_VELOCITY_WINDOW_WEEKS = 4;
     private const MAX_VELOCITY_WINDOW_WEEKS = 12;
@@ -29,60 +43,38 @@ final readonly class ProposeRestockTool implements ToolInterface
     public function __construct(
         private SalesVelocityGatewayInterface $salesVelocityGateway,
         private CampaignGatewayInterface $campaignGateway,
-        private StagingGatewayInterface $stagingGateway,
+        private VariantChanges $variants,
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'propose_restock';
-    }
-
-    public function getDescription(): string
-    {
-        return 'Computes a costed restock proposal for one product variant: remaining stock, observed sales '
-            .'velocity, estimated stockout date and proposed reorder quantity, flagging whether the product is '
-            .'under an active promotional campaign. Stages the new stock quantity as a PENDING change; nothing '
-            .'is modified until a human administrator approves it in the approval console. '
-            .'Use pse_id from commerceagents_get_inventory; call commerceagents_get_sales_velocity first if you need the raw figures.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
-                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by commerceagents_get_inventory'],
-                'velocity_window_weeks' => ['type' => 'integer', 'description' => 'Sliding window used to measure velocity (default 4, max 12)'],
-                'coverage_weeks' => ['type' => 'integer', 'description' => 'Weeks of demand the proposed reorder should cover (default 6)'],
+                'pse_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Variant id as returned by commerceagents_get_inventory'],
+                'velocity_window_weeks' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_VELOCITY_WINDOW_WEEKS, 'description' => 'Sliding window used to measure velocity (default 4, max 12)'],
+                'coverage_weeks' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Weeks of demand the proposed reorder should cover (default 6)'],
             ],
             'required' => ['pse_id'],
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function propose(array $arguments, AiToolContext $context): AiChangeProposal
     {
-        return Capability::INVENTORY_WRITE;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
+        $velocityWeeks = min(max(1, (int) ($arguments['velocity_window_weeks'] ?? self::DEFAULT_VELOCITY_WINDOW_WEEKS)), self::MAX_VELOCITY_WINDOW_WEEKS);
+        $coverageWeeks = max(1, (int) ($arguments['coverage_weeks'] ?? self::DEFAULT_COVERAGE_WEEKS));
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return $ctx->isAdmin && $ctx->adminId !== null;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $velocityWeeks = min(max(1, (int) ($args['velocity_window_weeks'] ?? self::DEFAULT_VELOCITY_WINDOW_WEEKS)), self::MAX_VELOCITY_WINDOW_WEEKS);
-        $coverageWeeks = max(1, (int) ($args['coverage_weeks'] ?? self::DEFAULT_COVERAGE_WEEKS));
-
-        $velocity = $this->salesVelocityGateway->getSalesVelocity((int) $args['pse_id'], $velocityWeeks, $ctx);
+        $velocity = $this->salesVelocityGateway->getSalesVelocity((int) $arguments['pse_id'], $velocityWeeks, $toolContext);
         if (isset($velocity['error'])) {
-            return $velocity;
+            throw new AiToolFailedException((string) $velocity['error']);
         }
 
         $currentStock = $velocity['quantity'];
         $velocityPerWeek = $velocity['velocityPerWeek'];
-        $onActiveCampaign = $this->campaignGateway->isProductOnActiveSale($velocity['productId'], $ctx);
+        $onActiveCampaign = $this->campaignGateway->isProductOnActiveSale($velocity['productId'], $toolContext);
 
         $estimatedStockoutDate = $velocityPerWeek > 0
             ? (new \DateTime())->modify(\sprintf('+%d days', (int) ceil(($currentStock / $velocityPerWeek) * 7)))->format('Y-m-d')
@@ -91,45 +83,29 @@ final readonly class ProposeRestockTool implements ToolInterface
         $targetCoverageStock = (int) ceil($velocityPerWeek * $coverageWeeks);
         $proposedQuantity = max(0, $targetCoverageStock - (int) ceil($currentStock));
 
-        $proposal = [
-            'pseId' => $velocity['pseId'],
-            'pseRef' => $velocity['pseRef'],
-            'productRef' => $velocity['productRef'],
-            'currentStock' => $currentStock,
-            'velocityPerWeek' => $velocityPerWeek,
-            'estimatedStockoutDate' => $estimatedStockoutDate,
-            'onActiveCampaign' => $onActiveCampaign,
-            'proposedQuantity' => $proposedQuantity,
-        ];
-
         if ($proposedQuantity <= 0) {
-            return [
-                'proposal' => $proposal,
-                'message' => \sprintf(
-                    'Current stock already covers %d week(s) of demand at the observed velocity; no restock proposed.',
-                    $coverageWeeks,
-                ),
-            ];
+            throw new AiToolFailedException(\sprintf('Current stock already covers %d week(s) of demand at the observed velocity; no restock proposed.', $coverageWeeks));
         }
 
         $newQuantity = $currentStock + $proposedQuantity;
-        $staged = $this->stagingGateway->stageRestockProposal($velocity['pseId'], $newQuantity, [
-            'velocityPerWeek' => $velocityPerWeek,
-            'estimatedStockoutDate' => $estimatedStockoutDate,
-            'onActiveCampaign' => $onActiveCampaign,
-            'proposedQuantity' => $proposedQuantity,
-        ], $ctx);
 
-        if (isset($staged['error'])) {
-            return $staged;
-        }
+        return new AiChangeProposal(
+            VariantChanges::target($velocity['pseId']),
+            \sprintf('Restock of %s: stock %s → %s (+%d, sales %s per week)', $velocity['pseRef'], $currentStock, $newQuantity, $proposedQuantity, $velocityPerWeek),
+            ['quantity' => (float) $currentStock, 'pseRef' => $velocity['pseRef']],
+            [
+                'quantity' => (float) $newQuantity,
+                'pseRef' => $velocity['pseRef'],
+                'velocityPerWeek' => $velocityPerWeek,
+                'estimatedStockoutDate' => $estimatedStockoutDate,
+                'onActiveCampaign' => $onActiveCampaign,
+                'proposedQuantity' => $proposedQuantity,
+            ],
+        );
+    }
 
-        $proposal['newStockAfterRestock'] = $newQuantity;
-
-        return [
-            'proposal' => $proposal,
-            'staged_change' => $staged,
-            'message' => 'Restock proposal recorded. It requires human approval in the approval console before anything is applied.',
-        ];
+    public function apply(AiApprovedChange $change): void
+    {
+        $this->variants->applyStock(VariantChanges::pseIdOf($change->target), $change->before, $change->after);
     }
 }
