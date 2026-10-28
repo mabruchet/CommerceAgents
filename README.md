@@ -4,7 +4,7 @@ AI assistants for a Thelia 3 store, powered by LLM agents with tool calling:
 
 - **Shopping assistant** (front office): a chat widget that searches the catalog, explains products, fills the cart, points to the checkout, tracks the customer's orders and answers policy questions.
 - **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that a human approves before anything is written.
-- **MCP server**: the merchant tools exposed to Claude Desktop, Claude Code or any Model Context Protocol client, with the same gates and approval flow.
+- **MCP**: the read tools of the module are declared to the AI tool registry of Thelia, so the MCP server of the core offers them to Claude Desktop, Claude Code or any Model Context Protocol client, with the rights of the administrator who created the token.
 
 Models and keys: the module has no LLM client of its own. It reaches the models through the AI layer of Thelia (connections, ranges, budgets and the call journal are set in the AI settings of Thelia), under three usages: `commerceagents.shopping_assistant` (visitors), `commerceagents.merchant_assistant` (back office) and `commerceagents.agent_run` (scheduled and triggered agents). Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
 
@@ -141,7 +141,7 @@ Version 0.5.0 removes the module's own LLM layer (provider clients, model catalo
 1. Provider keys, models and budgets are set in the AI settings of Thelia, not in the module any more. Run once, after the update, to move what is already stored: `php bin/console commerceagents:migrate-ai-settings` (add `--dry-run` to preview). It creates one connection per provider key (the key goes through the key vault of Thelia and is never printed), carries the monthly budget over to the shopping assistant and the sum of the per-agent budgets to the scheduled agents, then deletes the old rows. Run again, it does nothing and says so.
 2. After the command, give the "fast" and "standard" ranges a model in the AI settings of Thelia: the command moves keys, it does not choose models.
 3. Dropped, with no replacement: the model chosen per agent (the range of the usage decides), the daily message limit per visitor (the AI layer of Thelia limits the rate), the budget warning threshold and the hard-pause switch, the per-agent monthly cap (the budget is per usage), and the cost and token columns of stored messages (the call journal of Thelia keeps them).
-4. The MCP server and the staging of changes are unchanged in this version.
+4. The staging of changes is unchanged in this version; the MCP server is the one of the core.
 
 ## Shopping assistant (front office)
 
@@ -265,37 +265,14 @@ Connector settings (mail from-address, Mattermost/Slack webhook URLs, tokens…)
 
 Registering a connector from any module: implement `Channel\ChannelConnectorInterface` under an autowired/autoconfigured service — the `commerce_agents.channel_connector` tag is applied automatically to every implementation, exactly like `ToolInterface` and `ChangeApplierInterface`, so `ChannelConnectorRegistry` picks it up with no further wiring.
 
-## MCP server
+## MCP
 
-```bash
-php Thelia commerceagents:mcp:serve --admin=<login> [--locale=fr_FR] [--base-url=https://store.tld] [--debug]
-```
-
-- Transport: stdio, newline-delimited JSON-RPC 2.0. Protocol versions 2024-11-05 through 2025-11-25.
-- Exposes the merchant tools above except the navigation ones. Writes go through the same proposal flow.
-- `--admin` is required: the client acts as that administrator. `--base-url` fixes generated links, since the CLI has no request (defaults to the `url_site` setting).
-- No LLM call is made by the store: the MCP client brings its own model.
-- The back office documents it, with ready-to-paste Claude Desktop and Claude Code configuration, under **Merchant Agent › MCP server**.
-
-Claude Desktop entry:
-
-```json
-{
-  "mcpServers": {
-    "thelia": {
-      "command": "php",
-      "args": ["/path/to/thelia/Thelia", "commerceagents:mcp:serve", "--admin=thelia", "--base-url=https://store.tld"]
-    }
-  }
-}
-```
-
-Security model: whoever can run the command acts as the given administrator. There is no HTTP transport and no API key; keep it to local or containerized access.
+The module no longer runs an MCP server. Its read tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator. The two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`. The tools of the visitor (cart, newsletter, own account and orders) and the write tools stay in the module: they are not in the registry and no MCP client can reach them.
 
 ## Architecture
 
 ```
-Agent/          AgentRuntime (tool loop on the AI gateway of Thelia, streaming events), History/, ToolRegistry, ToolContext, Proactive/ resolver interface + 2 resolvers
+Agent/          AgentRuntime (tool loop on the AI gateway of Thelia, streaming events), History/, ToolRegistry (local tools), ToolContext, RegistryToolCapabilities, Proactive/ resolver interface + 2 resolvers
 Tool/           Shopping/*, Admin/* and Channel/* tools; each depends on a gateway interface
 Channel/        ChannelConnectorInterface, registry, Connector/ (mail, Mattermost, Slack)
 Service/        Thelia gateways (Propel, DataAccessService, events), config, conversations, streaming,
@@ -303,10 +280,9 @@ Service/        Thelia gateways (Propel, DataAccessService, events), config, con
                  SpecialtyPane/ (per-preset results views + registry), channel connector config service,
                  proactive guard/session and the remaining scenario resolvers (Proactive/, plus two at the Service/ root)
 StagedChange/   proposal manager, appliers, repository contract
-Mcp/            JSON-RPC framing, MCP server, stdio transport, tool catalog
-Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, proposals console, channels config, MCP page, configuration actions
+Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, proposals console, channels config, configuration actions
 Hook/           Back-office hooks (menu, popup chat, configuration page) and the front theme hook
-Command/        commerceagents:mcp:serve, commerce-agents:run-due
+Command/        commerceagents:migrate-ai-settings, commerce-agents:run-due
 Config/         module.xml, Propel schema, SQL
 templates/      Twig for the back office (default-twig) and the front widget assets
 Tests/          PHPUnit unit tests with fake gateways
@@ -315,7 +291,7 @@ docs/design/    Committed HTML mockups (e.g. the dashboard suggestions popup)
 
 Key points:
 
-- **One tool catalog, three consumers.** The chat runtimes and the MCP server all call `ToolRegistry::getToolSpecs()` and `ToolRegistry::execute()`. A tool is exposed to the model only if `isAllowed(ToolContext)` says so, and its arguments are validated against its JSON schema before execution.
+- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The tools carried by the visitor (cart, checkout link, newsletter, own profile and orders) and the write tools that wait for the approval of the core stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
 - **ToolContext** carries who is talking (admin id or customer id), the conversation, the locale and the currency. Tools never read the session themselves.
 - **Gateways** isolate Thelia access behind interfaces (`Tool/*/Gateway/*Interface.php`), which keeps tools unit-testable with fakes.
 - **Streaming**: `ChatStreamer` freezes a copy of the session before opening the SSE stream, so mid-stream readers (tax engine, security context) never restart the PHP session after headers are sent.
@@ -366,13 +342,13 @@ vendor/bin/phpunit                                   # module test suite
 php Thelia cache:clear                               # after adding a hook, tool or command
 ```
 
-Most tests run without a database: tools are tested against fake gateways, the runtime against a fake AI gateway, the MCP server against an in-memory registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
+Most tests run without a database: tools are tested against fake gateways, the runtime against a fake AI gateway, the runtime against a fake tool registry; `Tests/Tool/Registry` boots the kernel and checks the real registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
 
 Adding a tool:
 
-1. Implement `Agent\Tool\ToolInterface` under `Tool/Shopping` or `Tool/Admin`, behind a gateway interface.
+1. A read tool for the registry: implement `Thelia\Domain\Ai\Tool\AiReadToolInterface` under `Tool/Shopping` or `Tool/Admin`, behind a gateway interface, declare it with `#[AsAiTool]` (audience, right, risks), and add its capability to `RegistryToolCapabilities`. A tool carried by the visitor implements `Agent\Tool\ToolInterface` instead.
 2. Alias the gateway interface to its Thelia implementation in `CommerceAgents::configureServices()`.
-3. Write the unit test with a fake gateway. The tool is picked up automatically by the registry, the chats and the MCP server.
+3. Write the unit test with a fake gateway. The tool is discovered on its attribute; `Tests/Tool/Registry/ModuleToolsRegistryTest` lists who is offered it.
 
 ## Known limitations
 

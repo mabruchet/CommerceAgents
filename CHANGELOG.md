@@ -8,6 +8,9 @@ Notes de version internes du module `CommerceAgents`, rédigées en français po
 - Montée de version : `php bin/console commerceagents:migrate-ai-settings` déplace chaque clé de fournisseur vers une connexion du cœur (coffre du cœur), reporte le budget mensuel sur l'usage de l'assistant client et la somme des budgets d'agent sur l'usage des runs, puis efface les anciennes lignes de `module_config`. Idempotente, `--dry-run` disponible. Un bandeau de la page de configuration signale les réglages non migrés.
 - Abandonnés sans équivalent : modèle par agent, plafond quotidien de messages, seuil d'alerte et pause du budget, plafond mensuel par agent, colonnes `tokens_in`, `tokens_out`, `model`, `cost` de `agent_message`, table `agent_model`, colonnes `provider` et `model` de `agent_definition` (`Config/update/0.5.0.sql`).
 - `RotateSecretsCommand` ne traite plus que les réglages de canaux.
+- Outils : les 17 outils de lecture (11 administrateur, 6 publics) sont déclarés au registre d'outils du cœur par `#[AsAiTool]`, noms `commerceagents_*` ; l'offre dépend de l'audience de l'usage et des droits de l'acteur, relus à chaque appel, et les capacités d'un agent ne font que la restreindre. Les outils du visiteur (panier, newsletter, profil et commandes) et les outils d'écriture restent dans le module, hors registre et hors MCP.
+- Le serveur MCP du module (`Mcp/`, `commerceagents:mcp:serve`, page de documentation) est supprimé : le serveur MCP est celui du cœur.
+- Un run agit pour l'administrateur qui l'a lancé (usage `commerceagents.agent_run` d'audience administrateur) ; un run planifié ou déclenché par un événement n'a pas d'administrateur et n'a aucun outil du registre.
 
 ## V1 — assistants IA pour la boutique (MYO-226 → MYO-257)
 
