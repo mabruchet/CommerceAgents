@@ -155,7 +155,8 @@ final class VariantToolsApprovalTest extends ApprovedToolTestCase
             $this->approvals()->approve($id);
             self::fail('The approval of a change the approver has no right on was accepted.');
         } catch (\Thelia\Domain\Ai\Tool\Exception\AiToolApprovalException $exception) {
-            self::assertSame(\Thelia\Domain\Ai\Tool\Exception\AiToolApprovalFailure::Forbidden, $exception->reason);
+            // The core answers as if the change did not exist, so that a forged id reveals nothing.
+            self::assertSame(\Thelia\Domain\Ai\Tool\Exception\AiToolApprovalFailure::NotFound, $exception->reason);
         }
         self::assertSame('pending', $this->statusOf($id));
     }
