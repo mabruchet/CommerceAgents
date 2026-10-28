@@ -4,35 +4,35 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Shopping\Gateway\SiteUrlValidatorInterface;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
-final readonly class OpenPageTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_open_page',
+    description: 'Navigate the visitor\'s browser directly to a store page (product page, category, cart, '
+            .'information page…). Use a URL returned by commerceagents_get_site_pages, commerceagents_search_products, commerceagents_get_product_details '
+            .'or prepare_checkout. Only store URLs are allowed. Prefer this over just giving a link when the '
+            .'visitor asks to see or go to a page.',
+    audiences: [AiAudience::Public, AiAudience::Customer],
+    mcp: false,
+)]
+final readonly class OpenPageTool implements AiReadToolInterface
 {
     public function __construct(
         private SiteUrlValidatorInterface $siteUrlValidator,
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'open_page';
-    }
-
-    public function getDescription(): string
-    {
-        return 'Navigate the visitor\'s browser directly to a store page (product page, category, cart, '
-            .'information page…). Use a URL returned by get_site_pages, search_products, get_product_details '
-            .'or prepare_checkout. Only store URLs are allowed. Prefer this over just giving a link when the '
-            .'visitor asks to see or go to a page.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
                 'url' => ['type' => 'string', 'description' => 'Store page URL from a previous tool result'],
             ],
@@ -40,22 +40,14 @@ final readonly class OpenPageTool implements ToolInterface
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return Capability::CONTENT_READ;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return !$ctx->isAdmin;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $url = trim((string) $args['url']);
+        $url = trim((string) $arguments['url']);
 
         if ($url === '' || !$this->siteUrlValidator->isSiteUrl($url)) {
-            return ['error' => 'Only store URLs can be opened'];
+            throw new AiToolFailedException('Only store URLs can be opened');
         }
 
         return [

@@ -86,10 +86,10 @@ final readonly class QuickReplySuggestionResolver
     private function detectIntent(?array $last, string $userMessage): string
     {
         if ($last !== null) {
-            if ('search_products' === $last['name'] && (!empty($last['result']['products']) || !empty($last['result']['variants']))) {
+            if ('commerceagents_search_products' === $last['name'] && (!empty($last['result']['products']) || !empty($last['result']['variants']))) {
                 return 'catalog';
             }
-            if ('get_product_details' === $last['name'] && isset($last['result']['product'])) {
+            if ('commerceagents_get_product_details' === $last['name'] && isset($last['result']['product'])) {
                 return 'catalog';
             }
             if (\in_array($last['name'], ['get_my_profile', 'get_orders'], true)) {
@@ -149,7 +149,7 @@ final readonly class QuickReplySuggestionResolver
      */
     private function categoryIdFromToolCall(array $last): ?int
     {
-        if ('search_products' === $last['name']) {
+        if ('commerceagents_search_products' === $last['name']) {
             $matchedCategory = $last['result']['matched_category'] ?? null;
             if (\is_array($matchedCategory) && isset($matchedCategory['id'])) {
                 return (int) $matchedCategory['id'];
@@ -163,7 +163,7 @@ final readonly class QuickReplySuggestionResolver
             return null;
         }
 
-        if ('get_product_details' === $last['name']) {
+        if ('commerceagents_get_product_details' === $last['name']) {
             $product = $last['result']['product'] ?? null;
             if (\is_array($product) && isset($product['id'])) {
                 return $this->catalogGateway->getDefaultCategoryId((int) $product['id']);
@@ -245,7 +245,7 @@ final readonly class QuickReplySuggestionResolver
      */
     private static function contactPageUrl(?array $last): ?string
     {
-        if ($last === null || 'get_site_pages' !== $last['name']) {
+        if ($last === null || 'commerceagents_get_site_pages' !== $last['name']) {
             return null;
         }
 
@@ -283,11 +283,11 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * `open_page` (MYO-283 recette, MYO-290) always navigates using a URL an
+     * `commerceagents_open_page` (MYO-283 recette, MYO-290) always navigates using a URL an
      * earlier tool call already produced — it never carries intent of its
-     * own. When the agent chains e.g. `search_products` then `open_page` to
+     * own. When the agent chains e.g. `commerceagents_search_products` then `commerceagents_open_page` to
      * jump the visitor straight to a category, the *previous* call is what
-     * the turn actually resolved; skip trailing `open_page` entries so the
+     * the turn actually resolved; skip trailing `commerceagents_open_page` entries so the
      * resolver still sees it.
      *
      * @param list<array{name: string, result: array}> $toolCalls
@@ -297,7 +297,7 @@ final readonly class QuickReplySuggestionResolver
     private static function lastToolCall(array $toolCalls): ?array
     {
         for ($i = \count($toolCalls) - 1; $i >= 0; --$i) {
-            if ($toolCalls[$i]['name'] !== 'open_page') {
+            if ($toolCalls[$i]['name'] !== 'commerceagents_open_page') {
                 return $toolCalls[$i];
             }
         }

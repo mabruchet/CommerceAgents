@@ -17,7 +17,7 @@ use CommerceAgents\Tool\Admin\Gateway\StagingGatewayInterface;
  * with SendToChannelTool, whose destination is always the shop's own
  * configured channel -- see ChannelGatewayInterface doc). The model never
  * supplies an address: only a customer_id, resolved server-side via
- * CustomerAdminGatewayInterface (same gateway as get_customer_profile), so a
+ * CustomerAdminGatewayInterface (same gateway as commerceagents_get_customer_profile), so a
  * hallucinated or copied address can never receive mail. Always staged,
  * never direct -- see StagingGatewayInterface::stageCustomerEmail() doc.
  */
@@ -53,7 +53,7 @@ final readonly class SendCustomerEmailTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'customer_id' => ['type' => 'integer', 'description' => 'Customer id, e.g. from get_customer_profile or an order lookup'],
+                'customer_id' => ['type' => 'integer', 'description' => 'Customer id, e.g. from commerceagents_get_customer_profile or an order lookup'],
                 'subject' => ['type' => 'string', 'description' => 'E-mail subject; optional, a default is used when omitted'],
                 'body' => ['type' => 'string', 'description' => 'E-mail body, plain text'],
             ],

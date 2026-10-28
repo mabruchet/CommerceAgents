@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CustomerAdminGatewayInterface;
 use CommerceAgents\Tool\Admin\GetCustomerProfileTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeCustomerAdminGateway implements CustomerAdminGatewayInterface
 {
@@ -27,18 +29,9 @@ class FakeCustomerAdminGateway implements CustomerAdminGatewayInterface
 
 class GetCustomerProfileToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1, locale: 'fr_FR');
-    }
-
-    public function testGateRequiresAdminWithId(): void
-    {
-        $tool = new GetCustomerProfileTool(new FakeCustomerAdminGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false, customerId: 42)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1, locale: 'fr_FR');
     }
 
     public function testDelegatesToGatewayWithArgumentCustomerId(): void
@@ -54,15 +47,13 @@ class GetCustomerProfileToolTest extends TestCase
 
     public function testInvalidCustomerIdReturnsError(): void
     {
-        $result = (new GetCustomerProfileTool(new FakeCustomerAdminGateway()))->execute(['customer_id' => 0], $this->adminContext());
-
-        $this->assertArrayHasKey('error', $result);
+        $this->expectException(AiToolFailedException::class);
+        (new GetCustomerProfileTool(new FakeCustomerAdminGateway()))->execute(['customer_id' => 0], $this->adminContext());
     }
 
     public function testUnknownCustomerReturnsError(): void
     {
-        $result = (new GetCustomerProfileTool(new FakeCustomerAdminGateway(null)))->execute(['customer_id' => 999], $this->adminContext());
-
-        $this->assertArrayHasKey('error', $result);
+        $this->expectException(AiToolFailedException::class);
+        (new GetCustomerProfileTool(new FakeCustomerAdminGateway(null)))->execute(['customer_id' => 999], $this->adminContext());
     }
 }

@@ -149,7 +149,7 @@ class QuickReplySuggestionResolverTest extends TestCase
             ['id' => 9, 'title' => 'Tabourets', 'url' => 'https://shop.example/tabourets.html', 'productCount' => 4],
         ]);
         $toolCalls = [
-            ['name' => 'search_products', 'result' => [
+            ['name' => 'commerceagents_search_products', 'result' => [
                 'products' => [['id' => 1, 'title' => 'Chaise Stacy']],
                 'matched_category' => ['id' => 3, 'title' => 'Chaises', 'url' => '/chaises.html', 'productCount' => 10],
             ]],
@@ -171,7 +171,7 @@ class QuickReplySuggestionResolverTest extends TestCase
             defaultCategoryId: 3,
         );
         $toolCalls = [
-            ['name' => 'search_products', 'result' => ['products' => [['id' => 1, 'title' => 'Stacy']], 'matched_category' => null]],
+            ['name' => 'commerceagents_search_products', 'result' => ['products' => [['id' => 1, 'title' => 'Stacy']], 'matched_category' => null]],
         ];
 
         $result = $resolver->resolve($this->ctx(), $toolCalls, 'stacy');
@@ -185,7 +185,7 @@ class QuickReplySuggestionResolverTest extends TestCase
         // category yields no suggestion at all, never a guessed one.
         $resolver = $this->resolver(siblings: [], defaultCategoryId: null);
         $toolCalls = [
-            ['name' => 'search_products', 'result' => [
+            ['name' => 'commerceagents_search_products', 'result' => [
                 'products' => [['id' => 1, 'title' => 'Chaise Stacy']],
                 'matched_category' => ['id' => 3, 'title' => 'Chaises', 'url' => '/chaises.html', 'productCount' => 10],
             ]],
@@ -199,18 +199,18 @@ class QuickReplySuggestionResolverTest extends TestCase
     public function testCatalogIntentSurvivesAnOpenPageCallChainedAfterTheSearch(): void
     {
         // Real e2e recette flow (MYO-290): "I am looking for chairs" makes the
-        // agent search, then immediately open_page the visitor straight to the
-        // matched category. open_page must not shadow the search's intent.
+        // agent search, then immediately commerceagents_open_page the visitor straight to the
+        // matched category. commerceagents_open_page must not shadow the search's intent.
         $resolver = $this->resolver(siblings: [
             ['id' => 9, 'title' => 'Stools', 'url' => 'https://shop.example/stools.html', 'productCount' => 4],
         ]);
         $toolCalls = [
-            ['name' => 'get_categories', 'result' => ['categories' => []]],
-            ['name' => 'search_products', 'result' => [
+            ['name' => 'commerceagents_get_categories', 'result' => ['categories' => []]],
+            ['name' => 'commerceagents_search_products', 'result' => [
                 'products' => [['id' => 1, 'title' => 'Chair']],
                 'matched_category' => ['id' => 3, 'title' => 'Chairs', 'url' => '/chairs.html', 'productCount' => 10],
             ]],
-            ['name' => 'open_page', 'result' => ['navigation' => ['url' => 'https://shop.example/chairs.html']]],
+            ['name' => 'commerceagents_open_page', 'result' => ['navigation' => ['url' => 'https://shop.example/chairs.html']]],
         ];
 
         $result = $resolver->resolve($this->ctx(), $toolCalls, 'I am looking for chairs');
@@ -224,7 +224,7 @@ class QuickReplySuggestionResolverTest extends TestCase
     {
         $resolver = $this->resolver(siblings: [['id' => 9, 'title' => 'Tabourets', 'url' => '/t.html', 'productCount' => 4]]);
         $toolCalls = [
-            ['name' => 'search_products', 'result' => ['variants' => [['id' => 1, 'label' => 'Orange']], 'matched_option' => ['id' => 5, 'title' => 'Orange']]],
+            ['name' => 'commerceagents_search_products', 'result' => ['variants' => [['id' => 1, 'label' => 'Orange']], 'matched_option' => ['id' => 5, 'title' => 'Orange']]],
         ];
 
         $result = $resolver->resolve($this->ctx(), $toolCalls, 'les chaises orange');
@@ -288,7 +288,7 @@ class QuickReplySuggestionResolverTest extends TestCase
     public function testSupportIntentAddsContactPageOnlyWhenTheTurnActuallyResolvedOne(): void
     {
         $resolver = $this->resolver();
-        $toolCalls = [['name' => 'get_site_pages', 'result' => ['pages' => [
+        $toolCalls = [['name' => 'commerceagents_get_site_pages', 'result' => ['pages' => [
             ['title' => 'Nous contacter', 'url' => '/contact.html', 'type' => 'static'],
         ]]]];
 

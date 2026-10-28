@@ -680,7 +680,7 @@ function commerceAgentsChat() {
             const result = payload.result || {};
             this.closeStreamingMessage();
 
-            if (payload.name === 'search_products' && Array.isArray(result.variants) && result.variants.length > 0) {
+            if (payload.name === 'commerceagents_search_products' && Array.isArray(result.variants) && result.variants.length > 0) {
                 // An option search answers with variants: only the orange ones,
                 // each carrying its own product title and reference.
                 this.messages.push({
@@ -701,7 +701,7 @@ function commerceAgentsChat() {
                         currency: variant.currency,
                     };
                 });
-            } else if (payload.name === 'search_products' && Array.isArray(result.products) && result.products.length > 0) {
+            } else if (payload.name === 'commerceagents_search_products' && Array.isArray(result.products) && result.products.length > 0) {
                 this.messages.push({
                     kind: 'products',
                     role: 'assistant',
@@ -713,7 +713,7 @@ function commerceAgentsChat() {
                     feature: result.matched_feature || null,
                 });
                 this.highlights = result.products.slice(0, COMMERCE_AGENTS_MAX_HIGHLIGHTS);
-            } else if (payload.name === 'get_product_details' && result.product) {
+            } else if (payload.name === 'commerceagents_get_product_details' && result.product) {
                 const product = result.product;
                 const variants = Array.isArray(product.pses) ? product.pses : [];
                 // One variant is just the product; several are the answer to
@@ -737,7 +737,7 @@ function commerceAgentsChat() {
                     // that MutationObserver reacts to, and vice versa.
                     this.sendProactiveSignal('add_to_cart', {});
                 }
-            } else if (payload.name === 'open_page' && result.navigation && result.navigation.url) {
+            } else if (payload.name === 'commerceagents_open_page' && result.navigation && result.navigation.url) {
                 this.pendingNavigationUrl = result.navigation.url;
             }
         },

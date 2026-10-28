@@ -20,9 +20,9 @@ class LlmMessageTest extends TestCase
 
     public function testAssistantMessageWithToolCalls(): void
     {
-        $call = new LlmToolCall(id: 'tc_1', name: 'search_products', arguments: ['query' => 'chaise']);
+        $call = new LlmToolCall(id: 'tc_1', name: 'commerceagents_search_products', arguments: ['query' => 'chaise']);
         $m = LlmMessage::assistant('', [$call]);
-        $this->assertSame('search_products', $m->toolCalls[0]->name);
+        $this->assertSame('commerceagents_search_products', $m->toolCalls[0]->name);
     }
 
     public function testToolResultMessage(): void

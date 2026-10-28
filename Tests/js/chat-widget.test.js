@@ -105,7 +105,7 @@ test('a product search becomes a product block and feeds the sidebar', () => {
     const widget = component({});
     const products = [1, 2, 3, 4, 5].map((id) => ({ id: id, title: 'P' + id, price: 10 }));
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: products } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: products } });
 
     assert.equal(widget.messages.length, 1);
     assert.equal(widget.messages[0].kind, 'products');
@@ -117,7 +117,7 @@ test('a product search becomes a product block and feeds the sidebar', () => {
 test('an empty product search adds no block', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: [] } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: [] } });
 
     assert.equal(widget.messages.length, 0);
     assert.equal(widget.highlights.length, 0);
@@ -140,7 +140,7 @@ test('a cart tool result refreshes the cart preview', () => {
 test('a navigation tool result never leaves the store origin', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'open_page', result: { navigation: { url: '/cart' } } });
+    widget.pushToolBlock({ name: 'commerceagents_open_page', result: { navigation: { url: '/cart' } } });
 
     assert.equal(widget.pendingNavigationUrl, '/cart');
     assert.equal(widget.messages.length, 0);
@@ -327,7 +327,7 @@ test('an empty conversation has nothing to summarise', () => {
 
 function detailsPayload(variants) {
     return {
-        name: 'get_product_details',
+        name: 'commerceagents_get_product_details',
         result: {
             product: {
                 id: 1, title: 'Horatio', url: '/horatio.html', currency: 'EUR',
@@ -365,7 +365,7 @@ test('a product with a single variant stays a plain product card', () => {
 test('a product with no variant at all still renders', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'get_product_details', result: { product: { id: 1, title: 'Horatio' } } });
+    widget.pushToolBlock({ name: 'commerceagents_get_product_details', result: { product: { id: 1, title: 'Horatio' } } });
 
     assert.equal(widget.messages[0].kind, 'products');
 });
@@ -405,7 +405,7 @@ test('an option search shows the matching variants, not whole products', () => {
     const widget = component({ i18n: { optionResults: 'Déclinaisons correspondant à' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             count: 2,
             matched_option: { id: 3, title: 'Orange', attribute: 'Couleur', variantCount: 11 },
@@ -428,7 +428,7 @@ test('an option search feeds the sidebar with the product behind each variant', 
     const widget = component({});
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             matched_option: { id: 3, title: 'Orange' },
             variants: [
@@ -445,7 +445,7 @@ test('an option search feeds the sidebar with the product behind each variant', 
 test('an option search with nothing matching leaves the thread alone', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { count: 0, variants: [], matched_option: null, unknown_option: 'fluo' } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { count: 0, variants: [], matched_option: null, unknown_option: 'fluo' } });
 
     assert.equal(widget.messages.length, 0);
 });
@@ -634,7 +634,7 @@ test('a feature search is captioned by its material, not by a category', () => {
     const widget = component({ i18n: { inCategory: 'Dans la catégorie' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             count: 1,
             products: [{ id: 3, title: 'Stacy' }],
@@ -650,7 +650,7 @@ test('a category fallback keeps its own caption', () => {
     const widget = component({ i18n: { inCategory: 'Dans la catégorie' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: { products: [{ id: 3, title: 'Stacy' }], matched_category: { id: 3, title: 'Chaises' }, matched_feature: null },
     });
 
@@ -660,7 +660,7 @@ test('a category fallback keeps its own caption', () => {
 test('a plain search has no caption', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: [{ id: 3, title: 'Stacy' }] } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: [{ id: 3, title: 'Stacy' }] } });
 
     assert.equal(widget.productsCaption(widget.messages[0]), '');
 });

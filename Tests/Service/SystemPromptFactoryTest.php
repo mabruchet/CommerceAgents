@@ -171,14 +171,14 @@ class SystemPromptFactoryTest extends TestCase
         $prompt = $this->factory->shopping('Alex', 'fr_FR');
 
         $this->assertStringContainsString('include its link', $prompt);
-        $this->assertStringContainsString('get_site_pages', $prompt);
+        $this->assertStringContainsString('commerceagents_get_site_pages', $prompt);
     }
 
     public function testShoppingPromptPrefersNavigationOverLinks(): void
     {
         $prompt = $this->factory->shopping('Alex', 'fr_FR');
 
-        $this->assertStringContainsString('open_page', $prompt);
+        $this->assertStringContainsString('commerceagents_open_page', $prompt);
         $this->assertStringContainsString('take them there', $prompt);
     }
 
@@ -186,7 +186,7 @@ class SystemPromptFactoryTest extends TestCase
     {
         $prompt = $this->factory->shopping('Alex', 'fr_FR');
 
-        $this->assertStringContainsString('search_products', $prompt);
+        $this->assertStringContainsString('commerceagents_search_products', $prompt);
         $this->assertStringContainsString('repeat a tool call', $prompt);
         $this->assertStringContainsString('never describe a product from memory', $prompt);
         $this->assertStringContainsString('product name or category', $prompt);
@@ -203,8 +203,8 @@ class SystemPromptFactoryTest extends TestCase
     {
         $prompt = $this->factory->merchant('fr_FR');
 
-        $this->assertStringContainsString('open_admin_page', $prompt);
-        $this->assertStringContainsString('get_admin_pages', $prompt);
+        $this->assertStringContainsString('commerceagents_open_admin_page', $prompt);
+        $this->assertStringContainsString('commerceagents_get_admin_pages', $prompt);
     }
 
     public function testUnknownLocaleFallsBackToRawCode(): void
@@ -283,7 +283,7 @@ class SystemPromptFactoryTest extends TestCase
         $prompt = $this->factory->shopping('Alex', 'fr_FR');
 
         $this->assertStringContainsString('names a category, never a title', $prompt);
-        $this->assertStringContainsString('get_categories', $prompt);
+        $this->assertStringContainsString('commerceagents_get_categories', $prompt);
     }
 
     public function testShoppingPromptForbidsInventingADiscount(): void
@@ -301,7 +301,7 @@ class SystemPromptFactoryTest extends TestCase
         $this->assertStringContainsString('never re-list the products', $prompt);
         $this->assertStringContainsString('no Markdown image ever', $prompt);
         $this->assertStringContainsString('a bullet list that repeats the cards is not', $prompt);
-        $this->assertStringContainsString('get_product_details: its variants are displayed as cards', $prompt);
+        $this->assertStringContainsString('commerceagents_get_product_details: its variants are displayed as cards', $prompt);
         $this->assertStringContainsString('Close on one sentence', $prompt);
     }
 

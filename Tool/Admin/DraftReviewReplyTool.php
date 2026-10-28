@@ -39,7 +39,7 @@ final readonly class DraftReviewReplyTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'review_id' => ['type' => 'integer', 'description' => 'Review id, e.g. from get_product_reviews'],
+                'review_id' => ['type' => 'integer', 'description' => 'Review id, e.g. from commerceagents_get_product_reviews'],
                 'reply' => ['type' => 'string', 'description' => 'The drafted reply text'],
             ],
             'required' => ['review_id', 'reply'],

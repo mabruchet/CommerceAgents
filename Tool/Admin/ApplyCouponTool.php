@@ -39,7 +39,7 @@ final readonly class ApplyCouponTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'order_id' => ['type' => 'integer', 'description' => 'Order id, e.g. from get_customer_orders'],
+                'order_id' => ['type' => 'integer', 'description' => 'Order id, e.g. from commerceagents_get_customer_orders'],
                 'coupon_code' => ['type' => 'string', 'description' => 'Code of an existing, enabled coupon'],
             ],
             'required' => ['order_id', 'coupon_code'],

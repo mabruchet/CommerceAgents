@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CatalogAdminGatewayInterface;
 use CommerceAgents\Tool\Admin\GetInventoryTool;
 use CommerceAgents\Tool\Admin\GetListingsTool;
 use CommerceAgents\Tool\Admin\GetPricingTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeCatalogAdminGateway implements CatalogAdminGatewayInterface
 {
@@ -46,21 +49,9 @@ class FakeCatalogAdminGateway implements CatalogAdminGatewayInterface
 
 class CatalogAdminToolsTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testAllToolsGateOnAdmin(): void
-    {
-        $gateway = new FakeCatalogAdminGateway();
-        $front = new ToolContext(isAdmin: false);
-
-        foreach ([new GetListingsTool($gateway), new GetInventoryTool($gateway), new GetPricingTool($gateway)] as $tool) {
-            $this->assertTrue($tool->isAllowed($this->adminContext()), $tool->getName());
-            $this->assertFalse($tool->isAllowed($front), $tool->getName());
-            $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)), $tool->getName());
-        }
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testListingsDefaultsAndCaps(): void
@@ -99,11 +90,12 @@ class CatalogAdminToolsTest extends TestCase
     {
         $tool = new GetPricingTool(new FakeCatalogAdminGateway(pricing: null));
 
-        $result = $tool->execute(['product_id' => 999], $this->adminContext());
-        $this->assertSame('Product not found', $result['error']);
+        $this->assertSame(['product_id'], $tool->inputSchema()['required']);
 
-        $schema = $tool->getInputSchema();
-        $this->assertSame(['product_id'], $schema['required']);
+        $this->expectException(AiToolFailedException::class);
+        $this->expectExceptionMessage('Product not found');
+
+        $tool->execute(['product_id' => 999], $this->adminContext());
     }
 
     public function testPricingReturnsGatewayPayload(): void

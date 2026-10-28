@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetProductDetailsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeDetailsCatalogGateway implements CatalogGatewayInterface
 {
@@ -47,7 +49,7 @@ class GetProductDetailsToolTest extends TestCase
         $gateway = new FakeDetailsCatalogGateway(['id' => 7, 'title' => 'Chaise', 'pses' => []]);
         $tool = new GetProductDetailsTool($gateway);
 
-        $result = $tool->execute(['product_id' => 7], new ToolContext());
+        $result = $tool->execute(['product_id' => 7], ToolTestContext::legacy());
 
         $this->assertSame(7, $gateway->lastProductId);
         $this->assertSame('Chaise', $result['product']['title']);
@@ -57,24 +59,16 @@ class GetProductDetailsToolTest extends TestCase
     {
         $tool = new GetProductDetailsTool(new FakeDetailsCatalogGateway(null));
 
-        $result = $tool->execute(['product_id' => 999], new ToolContext());
+        $this->expectException(AiToolFailedException::class);
 
-        $this->assertSame('Product not found', $result['error']);
+        $tool->execute(['product_id' => 999], ToolTestContext::legacy());
     }
 
     public function testSchemaRequiresProductId(): void
     {
-        $schema = (new GetProductDetailsTool(new FakeDetailsCatalogGateway()))->getInputSchema();
+        $schema = (new GetProductDetailsTool(new FakeDetailsCatalogGateway()))->inputSchema();
 
         $this->assertSame(['product_id'], $schema['required']);
         $this->assertSame('integer', $schema['properties']['product_id']['type']);
-    }
-
-    public function testAllowedForFrontOnly(): void
-    {
-        $tool = new GetProductDetailsTool(new FakeDetailsCatalogGateway());
-
-        $this->assertTrue($tool->isAllowed(new ToolContext(isAdmin: false)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true)));
     }
 }

@@ -14,8 +14,8 @@ use CommerceAgents\Tool\Admin\Gateway\StagingGatewayInterface;
 /**
  * Turns a low-stock signal into a costed restock proposal (MYO-473, plan
  * MYO-467 cases B1/B2): current stock and observed sales velocity
- * (get_sales_velocity) decide how many units to reorder and when stock runs
- * out, and an active-campaign check (get_campaigns) raises the urgency.
+ * (commerceagents_get_sales_velocity) decide how many units to reorder and when stock runs
+ * out, and an active-campaign check (commerceagents_get_campaigns) raises the urgency.
  * Nothing is written directly -- the new stock level is always a PENDING
  * StagedChange (same 'pse_stock' target as update_stock), approved by a
  * human in the approval console.
@@ -44,7 +44,7 @@ final readonly class ProposeRestockTool implements ToolInterface
             .'velocity, estimated stockout date and proposed reorder quantity, flagging whether the product is '
             .'under an active promotional campaign. Stages the new stock quantity as a PENDING change; nothing '
             .'is modified until a human administrator approves it in the approval console. '
-            .'Use pse_id from get_inventory; call get_sales_velocity first if you need the raw figures.';
+            .'Use pse_id from commerceagents_get_inventory; call commerceagents_get_sales_velocity first if you need the raw figures.';
     }
 
     public function getInputSchema(): array
@@ -52,7 +52,7 @@ final readonly class ProposeRestockTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by get_inventory'],
+                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by commerceagents_get_inventory'],
                 'velocity_window_weeks' => ['type' => 'integer', 'description' => 'Sliding window used to measure velocity (default 4, max 12)'],
                 'coverage_weeks' => ['type' => 'integer', 'description' => 'Weeks of demand the proposed reorder should cover (default 6)'],
             ],

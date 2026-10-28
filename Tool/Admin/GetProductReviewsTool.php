@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
 use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiToolRisk;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
-final readonly class GetProductReviewsTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_get_product_reviews',
+    description: 'List accepted product reviews, most recent first. By default only returns reviews '
+            .'that do not have a drafted reply yet, so you never draft a duplicate.',
+    resource: AdminResources::PRODUCT,
+    access: AccessManager::VIEW,
+    risks: [AiToolRisk::PrivateData, AiToolRisk::UntrustedContent],
+)]
+final readonly class GetProductReviewsTool implements AiReadToolInterface
 {
     private const DEFAULT_LIMIT = 10;
     private const MAX_LIMIT = 50;
@@ -21,49 +34,30 @@ final readonly class GetProductReviewsTool implements ToolInterface
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'get_product_reviews';
-    }
-
-    public function getDescription(): string
-    {
-        return 'List accepted product reviews, most recent first. By default only returns reviews '
-            .'that do not have a drafted reply yet, so you never draft a duplicate.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
                 'only_without_reply' => ['type' => 'boolean', 'description' => 'Default true: skip reviews already replied to'],
                 'limit' => ['type' => 'integer', 'description' => 'Max results (default 10, max 50)'],
             ],
-            'required' => [],
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return Capability::REVIEWS_READ;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return $ctx->isAdmin && $ctx->adminId !== null;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
         if (!$this->moduleAvailability->isActive('Comment')) {
-            return ['error' => 'The "Comment" module is not active on this shop; product reviews are unavailable.'];
+            throw new AiToolFailedException('The "Comment" module is not active on this shop; product reviews are unavailable.');
         }
 
-        $limit = min(max(1, (int) ($args['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT);
-        $onlyWithoutReply = (bool) ($args['only_without_reply'] ?? true);
+        $limit = min(max(1, (int) ($arguments['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT);
+        $onlyWithoutReply = (bool) ($arguments['only_without_reply'] ?? true);
 
-        $reviews = $this->reviewsGateway->getProductReviews($onlyWithoutReply, $limit, $ctx);
+        $reviews = $this->reviewsGateway->getProductReviews($onlyWithoutReply, $limit, $toolContext);
 
         return ['count' => \count($reviews), 'reviews' => $reviews];
     }

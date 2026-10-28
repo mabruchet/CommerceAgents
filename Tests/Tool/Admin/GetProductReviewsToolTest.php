@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
 use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
 use CommerceAgents\Tool\Admin\GetProductReviewsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 final class FakeModuleAvailability implements ModuleAvailabilityInterface
 {
@@ -46,17 +49,9 @@ final class FakeReviewsGateway implements ReviewsGatewayInterface
 
 class GetProductReviewsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdmin(): void
-    {
-        $tool = new GetProductReviewsTool(new FakeReviewsGateway(), new FakeModuleAvailability());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testRefusesWhenCommentModuleIsInactive(): void
@@ -64,10 +59,9 @@ class GetProductReviewsToolTest extends TestCase
         $gateway = new FakeReviewsGateway();
         $tool = new GetProductReviewsTool($gateway, new FakeModuleAvailability(active: false));
 
-        $result = $tool->execute([], $this->adminContext());
+        $this->expectException(AiToolFailedException::class);
 
-        $this->assertArrayHasKey('error', $result);
-        $this->assertSame([], $gateway->lastCall);
+        $tool->execute([], $this->adminContext());
     }
 
     public function testListsReviewsWhenCommentModuleIsActive(): void

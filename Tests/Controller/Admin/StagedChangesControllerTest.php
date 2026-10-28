@@ -318,7 +318,7 @@ final class StagedChangesControllerTest extends WebIntegrationTestCase
         $run->save();
 
         (new AgentActionLog())
-            ->setToolName('get_product_reviews')
+            ->setToolName('commerceagents_get_product_reviews')
             ->setStatus('success')
             ->setChannel('agent')
             ->setConversationId($conversation->getId())
@@ -340,7 +340,7 @@ final class StagedChangesControllerTest extends WebIntegrationTestCase
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
         $panel = $crawler->filter('#why-offcanvas-'.$change->getId());
         self::assertGreaterThan(0, $panel->count());
-        self::assertStringContainsString('get_product_reviews', $panel->text());
+        self::assertStringContainsString('commerceagents_get_product_reviews', $panel->text());
         self::assertStringContainsString('/admin/module/CommerceAgents/agents/runs/'.$run->getId(), $panel->html());
     }
 

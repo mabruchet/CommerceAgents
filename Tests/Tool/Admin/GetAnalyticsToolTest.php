@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\AnalyticsGatewayInterface;
 use CommerceAgents\Tool\Admin\GetAnalyticsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeAnalyticsGateway implements AnalyticsGatewayInterface
 {
@@ -27,18 +29,9 @@ class FakeAnalyticsGateway implements AnalyticsGatewayInterface
 
 class GetAnalyticsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdminWithId(): void
-    {
-        $tool = new GetAnalyticsTool(new FakeAnalyticsGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false, customerId: 42)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testPeriodDefaultsAndBounds(): void

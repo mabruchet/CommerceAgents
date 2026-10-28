@@ -25,7 +25,7 @@ final readonly class UpdatePriceTool implements ToolInterface
     {
         return 'Creates a PENDING price change proposal for one product variant. '
             .'Nothing is modified until a human administrator approves it in the approval console. '
-            .'Prices are pre-tax, in the store default currency. Use pse_id from get_pricing.';
+            .'Prices are pre-tax, in the store default currency. Use pse_id from commerceagents_get_pricing.';
     }
 
     public function getInputSchema(): array
@@ -33,7 +33,7 @@ final readonly class UpdatePriceTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by get_pricing'],
+                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by commerceagents_get_pricing'],
                 'new_price' => ['type' => 'number', 'description' => 'New pre-tax price in the store default currency'],
                 'new_promo_price' => ['type' => 'number', 'description' => 'New pre-tax promo price (unchanged if omitted)'],
             ],

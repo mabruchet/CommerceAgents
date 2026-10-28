@@ -134,7 +134,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: $longSummary, conversationId: $conversation->getId());
 
         (new AgentActionLog())
-            ->setToolName('get_customer_orders')
+            ->setToolName('commerceagents_get_customer_orders')
             ->setStatus('success')
             ->setChannel('agent')
             ->setConversationId($conversation->getId())
@@ -157,7 +157,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         $html = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString($longSummary, $html);
         self::assertStringContainsString('data-testid="commerceagents-run-action-logs"', $html);
-        self::assertStringContainsString('get_customer_orders', $html);
+        self::assertStringContainsString('commerceagents_get_customer_orders', $html);
         self::assertStringContainsString('data-testid="commerceagents-run-staged-changes"', $html);
         self::assertStringContainsString('pse_stock', $html);
     }

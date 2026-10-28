@@ -37,9 +37,9 @@ function loadRenderer() {
 
 const LABELS = { hidden: 'Masqué', stock: 'Stock' };
 
-test('get_listings maps to cards with public url and ref, hidden badge when not visible', () => {
+test('commerceagents_get_listings maps to cards with public url and ref, hidden badge when not visible', () => {
     const { fromToolResult } = loadRenderer();
-    const items = fromToolResult('get_listings', {
+    const items = fromToolResult('commerceagents_get_listings', {
         listings: [
             { id: 1, ref: 'PROD001', title: 'Chaise', visible: true, publicUrl: '/chaise.html', imageUrl: '/cache/a.jpg' },
             { id: 2, ref: 'PROD002', title: 'Table', visible: false, publicUrl: '/table.html', imageUrl: null },
@@ -52,9 +52,9 @@ test('get_listings maps to cards with public url and ref, hidden badge when not 
     assert.equal(items[1].metaClass, 'cam-card-meta-warn');
 });
 
-test('get_inventory maps to cards with stock metric, warn when depleted', () => {
+test('commerceagents_get_inventory maps to cards with stock metric, warn when depleted', () => {
     const { fromToolResult } = loadRenderer();
-    const items = fromToolResult('get_inventory', {
+    const items = fromToolResult('commerceagents_get_inventory', {
         inventory: [
             { productId: 1, title: 'Chaise', quantity: 12, imageUrl: '/cache/a.jpg' },
             { productId: 2, title: 'Table', quantity: 0, imageUrl: null },
@@ -69,9 +69,9 @@ test('get_inventory maps to cards with stock metric, warn when depleted', () => 
 
 test('a tool with no products yields null', () => {
     const { fromToolResult } = loadRenderer();
-    assert.equal(fromToolResult('get_pricing', { pricing: {} }, LABELS), null);
-    assert.equal(fromToolResult('get_listings', { listings: [] }, LABELS), null);
-    assert.equal(fromToolResult('get_inventory', {}, LABELS), null);
+    assert.equal(fromToolResult('commerceagents_get_pricing', { pricing: {} }, LABELS), null);
+    assert.equal(fromToolResult('commerceagents_get_listings', { listings: [] }, LABELS), null);
+    assert.equal(fromToolResult('commerceagents_get_inventory', {}, LABELS), null);
 });
 
 test('render builds a card strip: link with img when url+image, div with placeholder otherwise', () => {

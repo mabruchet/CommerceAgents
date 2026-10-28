@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetPoliciesTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakePolicyGateway implements PolicyGatewayInterface
 {
@@ -32,7 +33,7 @@ class GetPoliciesToolTest extends TestCase
         $gateway = new FakePolicyGateway([['title' => 'CGV', 'text' => 'Conditions...']]);
         $tool = new GetPoliciesTool($gateway);
 
-        $result = $tool->execute([], new ToolContext(locale: 'en_US'));
+        $result = $tool->execute([], ToolTestContext::legacy(locale: 'en_US'));
 
         $this->assertSame('en_US', $gateway->lastLocale);
         $this->assertSame('CGV', $result['policies'][0]['title']);
@@ -40,16 +41,7 @@ class GetPoliciesToolTest extends TestCase
 
     public function testEmptyConfigurationReturnsError(): void
     {
-        $result = (new GetPoliciesTool(new FakePolicyGateway()))->execute([], new ToolContext());
-
-        $this->assertSame('No policy content configured', $result['error']);
-    }
-
-    public function testAllowedForFrontOnly(): void
-    {
-        $tool = new GetPoliciesTool(new FakePolicyGateway());
-
-        $this->assertTrue($tool->isAllowed(new ToolContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true)));
+        $this->expectException(AiToolFailedException::class);
+        (new GetPoliciesTool(new FakePolicyGateway()))->execute([], ToolTestContext::legacy());
     }
 }

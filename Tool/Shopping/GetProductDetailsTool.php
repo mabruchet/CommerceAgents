@@ -4,58 +4,49 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
-final readonly class GetProductDetailsTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_get_product_details',
+    description: 'Get the full detail of one product: description, and every variant under "pses" '
+            .'with its own label, picture, stock and taxed price in the customer currency. '
+            .'Call it whenever the visitor asks about an option of a product — colours, sizes, '
+            .'materials, what is left in stock — rather than answering from a search result.',
+    audiences: [AiAudience::Public, AiAudience::Customer],
+)]
+final readonly class GetProductDetailsTool implements AiReadToolInterface
 {
     public function __construct(
         private CatalogGatewayInterface $catalogGateway,
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'get_product_details';
-    }
-
-    public function getDescription(): string
-    {
-        return 'Get the full detail of one product: description, and every variant under "pses" '
-            .'with its own label, picture, stock and taxed price in the customer currency. '
-            .'Call it whenever the visitor asks about an option of a product — colours, sizes, '
-            .'materials, what is left in stock — rather than answering from a search result.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
-                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by search_products'],
+                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by commerceagents_search_products'],
             ],
             'required' => ['product_id'],
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return Capability::CATALOG_READ;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return !$ctx->isAdmin;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $product = $this->catalogGateway->getProductDetails((int) $args['product_id'], $ctx);
+        $product = $this->catalogGateway->getProductDetails((int) $arguments['product_id'], $toolContext);
 
         if ($product === null) {
-            return ['error' => 'Product not found'];
+            throw new AiToolFailedException('Product not found');
         }
 
         return ['product' => $product];

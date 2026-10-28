@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\SalesVelocityGatewayInterface;
 use CommerceAgents\Tool\Admin\GetSalesVelocityTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeSalesVelocityGateway implements SalesVelocityGatewayInterface
 {
@@ -38,18 +41,9 @@ class FakeSalesVelocityGateway implements SalesVelocityGatewayInterface
 
 class GetSalesVelocityToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdmin(): void
-    {
-        $tool = new GetSalesVelocityTool(new FakeSalesVelocityGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testWeeksDefaultsToFour(): void
@@ -86,14 +80,13 @@ class GetSalesVelocityToolTest extends TestCase
     public function testGatewayErrorIsPassedThrough(): void
     {
         $gateway = new FakeSalesVelocityGateway(['error' => 'Variant not found']);
-        $result = (new GetSalesVelocityTool($gateway))->execute(['pse_id' => 999], $this->adminContext());
-
-        $this->assertSame('Variant not found', $result['error']);
+        $this->expectException(AiToolFailedException::class);
+        (new GetSalesVelocityTool($gateway))->execute(['pse_id' => 999], $this->adminContext());
     }
 
     public function testSchema(): void
     {
-        $schema = (new GetSalesVelocityTool(new FakeSalesVelocityGateway()))->getInputSchema();
+        $schema = (new GetSalesVelocityTool(new FakeSalesVelocityGateway()))->inputSchema();
 
         $this->assertSame(['pse_id'], $schema['required']);
     }

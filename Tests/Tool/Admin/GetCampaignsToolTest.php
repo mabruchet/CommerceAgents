@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CampaignGatewayInterface;
 use CommerceAgents\Tool\Admin\GetCampaignsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeCampaignGateway implements CampaignGatewayInterface
 {
@@ -34,17 +36,9 @@ class FakeCampaignGateway implements CampaignGatewayInterface
 
 class GetCampaignsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdmin(): void
-    {
-        $tool = new GetCampaignsTool(new FakeCampaignGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testActiveOnlyDefaultsTrue(): void

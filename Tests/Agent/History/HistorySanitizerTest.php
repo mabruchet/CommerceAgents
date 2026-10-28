@@ -15,7 +15,7 @@ class HistorySanitizerTest extends TestCase
     {
         $messages = [
             LlmMessage::user('search a chair'),
-            LlmMessage::assistant('', [new LlmToolCall(id: 'tc_1', name: 'search_products', arguments: [])]),
+            LlmMessage::assistant('', [new LlmToolCall(id: 'tc_1', name: 'commerceagents_search_products', arguments: [])]),
             LlmMessage::toolResult('tc_1', ['count' => 2]),
             LlmMessage::assistant('Here are two chairs'),
         ];
@@ -27,7 +27,7 @@ class HistorySanitizerTest extends TestCase
     {
         $messages = [
             LlmMessage::user('search a chair'),
-            LlmMessage::assistant('', [new LlmToolCall(id: 'tc_1', name: 'search_products', arguments: [])]),
+            LlmMessage::assistant('', [new LlmToolCall(id: 'tc_1', name: 'commerceagents_search_products', arguments: [])]),
             LlmMessage::user('ping'),
         ];
 
@@ -42,7 +42,7 @@ class HistorySanitizerTest extends TestCase
     {
         $messages = [
             LlmMessage::user('hi'),
-            LlmMessage::assistant('Let me check', [new LlmToolCall(id: 'tc_1', name: 'search_products', arguments: [])]),
+            LlmMessage::assistant('Let me check', [new LlmToolCall(id: 'tc_1', name: 'commerceagents_search_products', arguments: [])]),
         ];
 
         $sanitized = HistorySanitizer::sanitize($messages);

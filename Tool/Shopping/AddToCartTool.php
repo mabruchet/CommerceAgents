@@ -35,8 +35,8 @@ final readonly class AddToCartTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by search_products'],
-                'product_sale_elements_id' => ['type' => 'integer', 'description' => 'Variant id from get_product_details (default variant if omitted)'],
+                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by commerceagents_search_products'],
+                'product_sale_elements_id' => ['type' => 'integer', 'description' => 'Variant id from commerceagents_get_product_details (default variant if omitted)'],
                 'quantity' => ['type' => 'integer', 'description' => 'Quantity to add (default 1, max 10)'],
             ],
             'required' => ['product_id'],

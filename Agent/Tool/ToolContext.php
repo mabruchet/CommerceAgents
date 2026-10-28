@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Agent\Tool;
 
+use Thelia\Domain\Ai\AiActorType;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+
 final readonly class ToolContext
 {
     public const CHANNEL_CHAT = 'chat';
@@ -44,6 +47,23 @@ final readonly class ToolContext
         public string $channel = self::CHANNEL_CHAT,
         public ?int $agentRunId = null,
     ) {
+    }
+
+    /**
+     * The gateways of the module read a few facts about who is asking: the registry hands a tool an AiToolContext,
+     * this carries its actor and its locale to them. Only the actor of the core counts, never the model.
+     */
+    public static function fromAiContext(AiToolContext $context): self
+    {
+        $actor = $context->actor;
+        $identifier = ctype_digit($actor->identifier) ? (int) $actor->identifier : null;
+
+        return new self(
+            isAdmin: AiActorType::Admin === $actor->type,
+            customerId: AiActorType::Customer === $actor->type ? $identifier : null,
+            adminId: AiActorType::Admin === $actor->type ? $identifier : null,
+            locale: $context->locale,
+        );
     }
 
     public function hasCapability(string $capability): bool

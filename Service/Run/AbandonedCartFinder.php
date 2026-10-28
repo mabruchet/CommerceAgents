@@ -16,7 +16,7 @@ use Thelia\Model\OrderQuery;
  *
  * A guest cart (no `customer_id`) is never returned either (MYO-363): there
  * is no legitimate way to identify who to relaunch, and every tool that
- * could reach a real customer -- `get_customer_profile`,
+ * could reach a real customer -- `commerceagents_get_customer_profile`,
  * `send_email_to_customer` -- requires a `customer_id`. Enqueuing it anyway
  * would only invite the agent to guess one.
  */

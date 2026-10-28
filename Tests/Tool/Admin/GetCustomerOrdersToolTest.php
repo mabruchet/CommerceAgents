@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CustomerOrdersGatewayInterface;
 use CommerceAgents\Tool\Admin\GetCustomerOrdersTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeCustomerOrdersGateway implements CustomerOrdersGatewayInterface
 {
@@ -27,18 +30,9 @@ class FakeCustomerOrdersGateway implements CustomerOrdersGatewayInterface
 
 class GetCustomerOrdersToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdminWithId(): void
-    {
-        $tool = new GetCustomerOrdersTool(new FakeCustomerOrdersGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false, customerId: 42)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testLimitDefaultsAndBounds(): void
@@ -58,9 +52,8 @@ class GetCustomerOrdersToolTest extends TestCase
 
     public function testInvalidCustomerIdReturnsError(): void
     {
-        $result = (new GetCustomerOrdersTool(new FakeCustomerOrdersGateway()))->execute(['customer_id' => -1], $this->adminContext());
-
-        $this->assertArrayHasKey('error', $result);
+        $this->expectException(AiToolFailedException::class);
+        (new GetCustomerOrdersTool(new FakeCustomerOrdersGateway()))->execute(['customer_id' => -1], $this->adminContext());
     }
 
     public function testDelegatesToGateway(): void

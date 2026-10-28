@@ -25,7 +25,7 @@ final readonly class UpdateStockTool implements ToolInterface
     {
         return 'Creates a PENDING stock change proposal for one product variant. '
             .'Nothing is modified until a human administrator approves it in the approval console. '
-            .'Use pse_id from get_inventory or get_pricing.';
+            .'Use pse_id from commerceagents_get_inventory or commerceagents_get_pricing.';
     }
 
     public function getInputSchema(): array
@@ -33,7 +33,7 @@ final readonly class UpdateStockTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by get_inventory'],
+                'pse_id' => ['type' => 'integer', 'description' => 'Variant id as returned by commerceagents_get_inventory'],
                 'new_quantity' => ['type' => 'number', 'description' => 'New stock quantity (0 or more)'],
             ],
             'required' => ['pse_id', 'new_quantity'],
