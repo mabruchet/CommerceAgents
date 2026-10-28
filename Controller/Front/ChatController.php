@@ -44,6 +44,11 @@ final class ChatController extends BaseFrontController
 {
     private const MAX_MESSAGE_LENGTH = 2000;
     private const MAX_SIGNAL_TYPE_LENGTH = 60;
+    private const MAX_COUPON_CODE_LENGTH = 64;
+    private const MAX_EMAIL_LENGTH = 254;
+    private const MAX_CONTEXT_BYTES = 2048;
+    private const MAX_CONTEXT_KEYS = 20;
+    private const MAX_CONTEXT_DEPTH = 3;
 
     /**
      * MYO-284 M3: these 4 routes are public, unauthenticated JSON endpoints
@@ -88,8 +93,8 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $userMessage = trim((string) ($payload['message'] ?? ''));
+        $payload = self::decodePayload($request);
+        $userMessage = \is_string($payload['message'] ?? null) ? trim($payload['message']) : '';
 
         if ($userMessage === '') {
             return new JsonResponse(['error' => 'Message is required'], Response::HTTP_BAD_REQUEST);
@@ -165,12 +170,15 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
+        $payload = self::decodePayload($request);
         $signalType = trim((string) ($payload['signal_type'] ?? ''));
         $signalContext = \is_array($payload['context'] ?? null) ? $payload['context'] : [];
 
         if ($signalType === '' || mb_strlen($signalType) > self::MAX_SIGNAL_TYPE_LENGTH) {
             return new JsonResponse(['error' => 'signal_type is required'], Response::HTTP_BAD_REQUEST);
+        }
+        if (!self::isContextWithinBounds($signalContext)) {
+            return new JsonResponse(['error' => 'context is too large'], Response::HTTP_BAD_REQUEST);
         }
 
         $session = $request->getSession();
@@ -251,10 +259,10 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $code = trim((string) ($payload['code'] ?? ''));
+        $payload = self::decodePayload($request);
+        $code = \is_string($payload['code'] ?? null) ? trim($payload['code']) : '';
 
-        if ($code === '') {
+        if ($code === '' || mb_strlen($code) > self::MAX_COUPON_CODE_LENGTH) {
             return new JsonResponse(['error' => 'code is required'], Response::HTTP_BAD_REQUEST);
         }
 
@@ -296,11 +304,11 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $email = trim((string) ($payload['email'] ?? ''));
+        $payload = self::decodePayload($request);
+        $email = \is_string($payload['email'] ?? null) ? trim($payload['email']) : '';
         $consent = ($payload['consent'] ?? null) === true;
 
-        if ($email === '') {
+        if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH) {
             return new JsonResponse(['error' => 'email is required'], Response::HTTP_BAD_REQUEST);
         }
 
@@ -417,6 +425,46 @@ final class ChatController extends BaseFrontController
         ]);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function decodePayload(Request $request): array
+    {
+        $payload = json_decode((string) $request->getContent(), true);
+
+        return \is_array($payload) ? $payload : [];
+    }
+
+    /**
+     * The context is read by the scenario resolvers (product and category
+     * identifiers): a few keys, shallow, a few bytes. Anything else is not
+     * from the widget.
+     *
+     * @param array<mixed> $context
+     */
+    private static function isContextWithinBounds(array $context): bool
+    {
+        if (self::depthOf($context) > self::MAX_CONTEXT_DEPTH || \count($context) > self::MAX_CONTEXT_KEYS) {
+            return false;
+        }
+
+        return \strlen((string) json_encode($context)) <= self::MAX_CONTEXT_BYTES;
+    }
+
+    private static function depthOf(mixed $value): int
+    {
+        if (!\is_array($value)) {
+            return 0;
+        }
+
+        $deepest = 0;
+        foreach ($value as $child) {
+            $deepest = max($deepest, self::depthOf($child));
+        }
+
+        return 1 + $deepest;
     }
 
     private function assertRequestedWithHeader(Request $request): ?JsonResponse
