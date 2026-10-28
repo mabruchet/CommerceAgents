@@ -43,15 +43,18 @@ final readonly class AgentRunner
     }
 
     /**
-     * A run acts for the administrator who started it: the registry of the core offers it the tools that
-     * administrator holds the right to, read at each call. A run fired by a schedule or an event has nobody
-     * to act for, so it is offered none of the tools of the registry.
+     * A run acts for the administrator who started it by hand, else for the one the agent acts for (the last to
+     * save it): the registry of the core offers it the tools that administrator holds the right to, read at each
+     * call. An agent without such an administrator (an old one, or his account was deleted) acts as the system,
+     * which is offered no tool of the registry.
      *
      * @param array<string, mixed> $context
      */
-    private function actorOf(array $context): AiActor
+    private function actorOf(array $context, AgentDefinition $definition): AiActor
     {
-        return isset($context['admin_id']) ? AiActor::admin((int) $context['admin_id']) : AiActor::system('commerceagents:run');
+        $adminId = isset($context['admin_id']) ? (int) $context['admin_id'] : $definition->getActingAdminId();
+
+        return null !== $adminId ? AiActor::admin($adminId) : AiActor::system('commerceagents:run');
     }
 
     public function executeRun(AgentRun $run, \DateTimeImmutable $now = new \DateTimeImmutable()): AgentRun
@@ -120,7 +123,7 @@ final readonly class AgentRunner
                 $toolContext,
                 AgentRuntime::RUN_USAGE,
                 'commerceagents.run.'.$run->getId(),
-                $this->actorOf($context),
+                $this->actorOf($context, $definition),
                 max(1, $definition->getMaxIterations()),
             ) as $event) {
                 switch ($event->type) {

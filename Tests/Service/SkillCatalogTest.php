@@ -26,6 +26,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
@@ -52,6 +53,7 @@ class SkillCatalogTest extends IntegrationTestCase
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
             ),
             new NullLogger(),
+            $this->getService(SecurityContext::class),
         );
 
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);

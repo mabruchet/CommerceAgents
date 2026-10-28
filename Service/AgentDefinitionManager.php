@@ -18,6 +18,9 @@ use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\CronSchedule;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Psr\Log\LoggerInterface;
+use Thelia\Core\Security\SecurityContext;
+use Thelia\Model\Admin;
+use Thelia\Model\AdminQuery;
 
 /**
  * Back-office CRUD for configurable agents (agent_definition + its
@@ -40,6 +43,7 @@ final readonly class AgentDefinitionManager
         private TriggerCatalog $triggerCatalog,
         private AgentRunQueue $runQueue,
         private LoggerInterface $logger,
+        private SecurityContext $securityContext,
     ) {
     }
 
@@ -176,6 +180,12 @@ final readonly class AgentDefinitionManager
             ->setDescription($data['description'])
             ->setRolePrompt(mb_substr($data['rolePrompt'], 0, self::MAX_ROLE_PROMPT_CHARS))
             ->setEnabled($data['enabled'] ? 1 : 0);
+        // The agent acts for the administrator who saves it: its scheduled and triggered runs are offered his
+        // tools, read at each call. Nobody logged in (a command, the demo seed) leaves the column as it is.
+        $admin = $this->securityContext->getAdminUser();
+        if ($admin instanceof Admin) {
+            $definition->setActingAdminId($admin->getId());
+        }
         $definition->save();
 
         $this->replaceCapabilities($definition, $data['capabilities']);
@@ -183,6 +193,17 @@ final readonly class AgentDefinitionManager
         $this->replaceChannels($definition, $data['channels']);
 
         return $definition;
+    }
+
+    /**
+     * The login of the administrator the agent acts for, null when it has none (an agent saved before the
+     * module knew about it, or whose administrator was deleted): the screen of the agent warns about it.
+     */
+    public function actingAdminLogin(AgentDefinition $definition): ?string
+    {
+        $adminId = $definition->getActingAdminId();
+
+        return null === $adminId ? null : AdminQuery::create()->findPk($adminId)?->getLogin();
     }
 
     public function toggle(int $id): AgentDefinition

@@ -123,6 +123,7 @@ final readonly class AgentsController
                 'id' => $definition->getId(),
                 'title' => $definition->getTitle(),
                 'description' => $definition->getDescription(),
+                'actingAdminLogin' => $this->agentManager->actingAdminLogin($definition),
             ],
             'assistantActive' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'chatEndpoint' => $this->urlGenerator->generate('commerceagents_agents_chat', ['id' => $id]),

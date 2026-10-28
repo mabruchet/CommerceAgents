@@ -15,6 +15,7 @@ use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
@@ -42,6 +43,7 @@ class AgentDefinitionManagerTest extends IntegrationTestCase
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
             ),
             new NullLogger(),
+            $this->getService(SecurityContext::class),
         );
     }
 

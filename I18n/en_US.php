@@ -556,4 +556,6 @@ return [
     'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.' => 'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.',
     'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.' => 'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.',
     'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.' => 'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.',
+    'Acts for %login%' => 'Acts for %login%',
+    'This agent acts for nobody: its scheduled and triggered runs are offered no tool of the shop. Save it again, as the administrator it should act for.' => 'This agent acts for nobody: its scheduled and triggered runs are offered no tool of the shop. Save it again, as the administrator it should act for.',
 ];
