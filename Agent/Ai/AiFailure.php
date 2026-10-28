@@ -39,8 +39,22 @@ final readonly class AiFailure
     /**
      * Null for an exception that is a bug of the module (undeclared usage,
      * request outside its declaration): the caller lets it propagate.
+     *
+     * `$explained` is the sentence of the core for the exception, in the
+     * language of the reader (AiFailureExplainer): only an administrator is
+     * given it, as it names the connection and what to check. A visitor gets
+     * the generic sentence.
      */
-    public static function fromGatewayException(\Throwable $exception): ?self
+    public static function fromGatewayException(\Throwable $exception, ?string $explained = null): ?self
+    {
+        $failure = self::generic($exception);
+
+        return $failure !== null && $explained !== null && $explained !== ''
+            ? new self($failure->reason, $explained, $failure->extra)
+            : $failure;
+    }
+
+    private static function generic(\Throwable $exception): ?self
     {
         return match (true) {
             $exception instanceof InactiveAiUsageException,

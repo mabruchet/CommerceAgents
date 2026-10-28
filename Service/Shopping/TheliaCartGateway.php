@@ -45,7 +45,8 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
         } catch (NotEnoughStockException) {
             throw new ToolException('Not enough stock for the requested quantity');
         } catch (\Exception $exception) {
-            throw new ToolException('Could not add product to cart: '.$exception->getMessage());
+            // The message of the core can name a table or a path: the model, and so the visitor, only learns the failure.
+            throw new ToolException('The product could not be added to the cart.', 0, $exception);
         }
 
         return $this->cartState($cart);

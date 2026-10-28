@@ -27,6 +27,7 @@ use Thelia\Domain\Ai\AiTransparency;
 use Thelia\Domain\Ai\AsAiUsage;
 use Thelia\Domain\Ai\Exception\AiExceptionInterface;
 use Thelia\Domain\Ai\Guardrail\GuardrailMode;
+use Thelia\Domain\Ai\Service\AiFailureExplainer;
 use Thelia\Domain\Ai\Stream\StreamCompleted;
 use Thelia\Domain\Ai\Stream\TextDelta;
 use Thelia\Domain\Ai\Tool\AiToolContext;
@@ -88,6 +89,7 @@ final readonly class AgentRuntime
         private ToolRegistry $localTools,
         private AiActorResolverInterface $actors,
         private ?LoggerInterface $logger = null,
+        private ?AiFailureExplainer $failureExplainer = null,
     ) {
     }
 
@@ -156,7 +158,12 @@ final readonly class AgentRuntime
                     // Any other event is one a later 3.x adds: ignored.
                 }
             } catch (AiExceptionInterface $exception) {
-                $failure = AiFailure::fromGatewayException($exception);
+                // An administrator reads the sentence of the core (which connection, what to check); a visitor
+                // only ever gets the generic one.
+                $failure = AiFailure::fromGatewayException(
+                    $exception,
+                    $ctx->isAdmin ? $this->failureExplainer?->explain($exception, $ctx->locale) : null,
+                );
                 if ($failure === null) {
                     throw $exception;
                 }
@@ -218,7 +225,9 @@ final readonly class AgentRuntime
             }
         }
 
-        yield AgentEvent::error(\sprintf('Agent stopped after %d tool iterations', $maxIterations));
+        $this->logger?->warning('[commerce-agents] the turn stopped on the limit of tool iterations', ['usage' => $usageId, 'iterations' => $maxIterations]);
+
+        yield AiFailure::unexpected()->toEvent();
     }
 
     /**
