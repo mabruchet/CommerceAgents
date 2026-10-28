@@ -70,15 +70,14 @@ class ToolRegistry
     }
 
     /**
-     * For a context carrying an agent definition, the granted capabilities are
-     * the whole rule: an autonomous run has no admin or customer session, so
-     * the per-tool session rules do not apply (plan MYO-226 §3.4). The
-     * historical chat contexts keep relying on each tool's own rules.
+     * The capabilities of an agent definition narrow what a tool allows, they never widen it: the rules of the
+     * tool on the session (a visitor, his cart, his account) always apply, so a run, which has no visitor, is
+     * never offered his tools.
      */
     public function isAllowed(ToolInterface $tool, ToolContext $ctx): bool
     {
         if ($ctx->capabilities !== null) {
-            return $ctx->hasCapability($tool->getRequiredCapability());
+            return $ctx->hasCapability($tool->getRequiredCapability()) && $tool->isAllowed($ctx);
         }
 
         return $tool->isAllowed($ctx);

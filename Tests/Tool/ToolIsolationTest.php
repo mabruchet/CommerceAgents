@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool;
 
+use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\RegistryToolCapabilities;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolInterface;
@@ -28,10 +29,22 @@ class ToolIsolationTest extends IntegrationTestCase
         return $this->getService(ToolRegistry::class);
     }
 
+    /**
+     * The capabilities of an agent narrow the rules of each tool and never replace them: an agent run, which has
+     * no visitor, is offered none of the tools of the visitor, whatever the capabilities of the agent.
+     */
+    public function testAnAgentRunIsOfferedNoToolOfTheVisitorWhateverItsCapabilities(): void
+    {
+        $names = array_column($this->registry()->getToolSpecs(new ToolContext(isAdmin: true, agentDefinitionId: 7, capabilities: Capability::ALL, channel: ToolContext::CHANNEL_RUN)), 'name');
+
+        $this->assertSame([], $names);
+    }
+
     public function testTheLocalRegistryOffersTheVisitorToolsOnly(): void
     {
-        $names = array_column($this->registry()->getToolSpecs(new ToolContext(isAdmin: true, agentDefinitionId: 7, capabilities: array_values(array_unique(RegistryToolCapabilities::BY_TOOL)))), 'name');
+        $names = array_column($this->registry()->getToolSpecs(new ToolContext(isAdmin: false, customerId: 1)), 'name');
 
+        $this->assertContains('add_to_cart', $names);
         $this->assertSame([], array_intersect($names, array_keys(RegistryToolCapabilities::BY_TOOL)));
         foreach ($names as $name) {
             $this->assertContains($name, ['get_orders', 'add_to_cart', 'get_cart', 'suggest_applicable_coupons', 'prepare_checkout', 'get_my_profile']);

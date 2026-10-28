@@ -62,10 +62,10 @@ final class ActingAdminTest extends IntegrationTestCase
         return $this->getService(AgentDefinitionManager::class);
     }
 
-    private function runner(): AgentRunner
+    private function runner(?ToolRegistry $localTools = null): AgentRunner
     {
         return new AgentRunner(
-            new AgentRuntime($this->gateway, $this->getService(AiToolRegistryInterface::class), new ToolRegistry(), new FakeActorResolver()),
+            new AgentRuntime($this->gateway, $this->getService(AiToolRegistryInterface::class), $localTools ?? new ToolRegistry(), new FakeActorResolver()),
             $this->getService(ConversationService::class),
             $this->getService(SystemPromptFactory::class),
             $this->getService(AgentMemoryManager::class),
@@ -172,6 +172,31 @@ final class ActingAdminTest extends IntegrationTestCase
 
         self::assertSame('system', $this->gateway->requests[0]->actor?->type->value);
         self::assertSame([], $this->offeredToTheModel());
+    }
+
+    /**
+     * The tools of the visitor (cart, checkout, own orders) act with his session: a run has none, so the
+     * capabilities of the agent never offer them, and an agent without administrator is offered nothing at all.
+     */
+    public function testARunWithoutAnAdministratorIsOfferedNoToolAtAll(): void
+    {
+        $this->gateway->streamed(['Done.'], FakeAiGateway::response('Done.'));
+
+        $this->runner($this->getService(ToolRegistry::class))->executeRun($this->scheduledRunOf(null, Capability::ALL));
+
+        self::assertSame([], array_map(static fn ($tool): string => $tool->name, $this->gateway->requests[0]->tools));
+    }
+
+    public function testARunIsNeverOfferedTheCartOfAVisitor(): void
+    {
+        $admin = $this->createFixtureFactory()->admin();
+        $this->gateway->streamed(['Done.'], FakeAiGateway::response('Done.'));
+
+        $this->runner($this->getService(ToolRegistry::class))->executeRun($this->scheduledRunOf($admin->getId(), Capability::ALL));
+
+        $names = array_map(static fn ($tool): string => $tool->name, $this->gateway->requests[0]->tools);
+        self::assertNotContains('add_to_cart', $names);
+        self::assertNotContains('prepare_checkout', $names);
     }
 
     public function testAManualRunActsForTheAdministratorWhoStartedIt(): void
