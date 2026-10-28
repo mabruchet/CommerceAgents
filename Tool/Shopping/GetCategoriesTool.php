@@ -16,7 +16,7 @@ use Thelia\Domain\Ai\Tool\AsAiTool;
     description: 'List the product categories of the store with their product count and public URL. '
             .'Use it to know what the store actually sells before answering that something does not '
             .'exist, then pass a category_id to commerceagents_search_products to list its products.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
 )]
 final readonly class GetCategoriesTool implements AiReadToolInterface
 {

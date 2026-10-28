@@ -18,7 +18,7 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
             .'with its own label, picture, stock and taxed price in the customer currency. '
             .'Call it whenever the visitor asks about an option of a product — colours, sizes, '
             .'materials, what is left in stock — rather than answering from a search result.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
 )]
 final readonly class GetProductDetailsTool implements AiReadToolInterface
 {

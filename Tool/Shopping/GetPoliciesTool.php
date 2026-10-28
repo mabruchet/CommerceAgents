@@ -15,7 +15,7 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 #[AsAiTool(
     name: 'commerceagents_get_policies',
     description: 'Get the store policies: terms of sale, shipping and return conditions.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
 )]
 final readonly class GetPoliciesTool implements AiReadToolInterface
 {

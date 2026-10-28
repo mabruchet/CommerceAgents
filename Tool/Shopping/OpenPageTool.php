@@ -18,7 +18,7 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
             .'information page…). Use a URL returned by commerceagents_get_site_pages, commerceagents_search_products, commerceagents_get_product_details '
             .'or prepare_checkout. Only store URLs are allowed. Prefer this over just giving a link when the '
             .'visitor asks to see or go to a page.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
     mcp: false,
 )]
 final readonly class OpenPageTool implements AiReadToolInterface

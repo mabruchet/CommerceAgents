@@ -16,7 +16,7 @@ use Thelia\Domain\Ai\Tool\AsAiTool;
     description: 'Find store pages (categories, information pages like terms or shipping, cart, account) '
             .'with their URLs, so you can link the customer to the right page. '
             .'Use the optional query to filter by title.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
 )]
 final readonly class GetSitePagesTool implements AiReadToolInterface
 {

@@ -28,7 +28,7 @@ use Thelia\Domain\Ai\Tool\AsAiTool;
             .'"variants" instead of whole products, each with its own reference and price. '
             .'A material, a style or any property of the product itself is a feature, not a category: '
             .'pass it as feature ("tissu", "bois") rather than guessing a category_id.',
-    audiences: [AiAudience::Public, AiAudience::Customer],
+    audiences: [AiAudience::Public],
 )]
 final readonly class SearchProductsTool implements AiReadToolInterface
 {
