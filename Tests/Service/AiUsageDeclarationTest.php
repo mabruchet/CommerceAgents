@@ -9,6 +9,8 @@ use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiCapability;
 use Thelia\Domain\Ai\AiTransparency;
 use Thelia\Domain\Ai\AiUsageRegistryInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Thelia\Domain\Ai\Service\AiRateLimiter;
 use Thelia\Test\IntegrationTestCase;
 
 /**
@@ -51,5 +53,24 @@ final class AiUsageDeclarationTest extends IntegrationTestCase
         $registry = $this->getService(AiUsageRegistryInterface::class);
 
         $this->assertFalse($registry->isActive(AgentRuntime::SHOPPING_USAGE));
+    }
+
+    /**
+     * The pace of a visitor is the one of the limiter of the core, in process: it needs neither nginx nor any
+     * server rule. The public chat is declared for the public audience, so the narrowest default applies to it.
+     */
+    public function testAVisitorOfThePublicChatIsRateLimitedWithoutAnyWebServerRule(): void
+    {
+        $audience = $this->getService(AiUsageRegistryInterface::class)->get(AgentRuntime::SHOPPING_USAGE)->audience;
+        $limiter = new AiRateLimiter(new ArrayAdapter());
+        [$perMinute] = AiRateLimiter::DEFAULTS[$audience->value];
+
+        $this->assertNotNull($perMinute, 'the public chat must have a pace limit by default');
+        for ($call = 1; $call <= $perMinute; ++$call) {
+            $this->assertNull($limiter->consume(AgentRuntime::SHOPPING_USAGE, 'visitor-a', $audience, null, null), 'call '.$call);
+        }
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $limiter->consume(AgentRuntime::SHOPPING_USAGE, 'visitor-a', $audience, null, null));
+        $this->assertNull($limiter->consume(AgentRuntime::SHOPPING_USAGE, 'visitor-b', $audience, null, null), 'another visitor has its own window');
     }
 }
