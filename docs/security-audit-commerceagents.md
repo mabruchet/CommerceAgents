@@ -71,7 +71,7 @@ Revérifiés sur le code de la 0.5.0.
 - **Coupons** : le client n'envoie qu'un `code` ; l'éligibilité et le montant sont recalculés côté serveur par l'événement `COUPON_CONSUME`, comme le formulaire du panier.
 - **Isolation de `conversationId`** : jamais accepté en entrée depuis le front, toujours dérivé côté serveur.
 - **Outils** : l'offre est calculée côté serveur à partir de l'acteur, jamais à partir du texte du modèle ; les outils d'écriture ne font que proposer (voir M5).
-- **Serveur MCP** : celui du cœur ; les outils du module qui y figurent sont les lectures déclarées `#[AsAiTool]`, avec les droits de l'administrateur du jeton ; les outils du visiteur et les écritures n'y sont pas.
+- **Serveur MCP** : celui du cœur ; les outils du module déclarés `#[AsAiTool]` y figurent avec les droits de l'administrateur du jeton. Les écritures y sont proposables (`mcp` vaut `true` par défaut) : chaque appel enregistre une proposition qui attend l'approbation d'une personne dans la console du cœur. `send_to_channel` et les deux outils de navigation sont déclarés `mcp: false` ; les outils du visiteur ne sont pas dans le registre du cœur.
 - **XSS** : le rendu des réponses du modèle construit le DOM par `createElement` et `textContent`, jamais `innerHTML`.
 - **Injection SQL** : aucune requête brute ni concaténation dans un `where()` ; les recherches libres passent par un paramètre lié.
 

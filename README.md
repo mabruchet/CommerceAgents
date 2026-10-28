@@ -4,7 +4,7 @@ AI assistants for a Thelia 3 store, powered by LLM agents with tool calling:
 
 - **Shopping assistant** (front office): a chat widget that searches the catalog, explains products, fills the cart, points to the checkout, tracks the customer's orders and answers policy questions.
 - **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that an administrator approves, in the approval console of Thelia, before anything is written.
-- **MCP**: the read tools of the module are declared to the AI tool registry of Thelia, so the MCP server of the core offers them to Claude Desktop, Claude Code or any Model Context Protocol client, with the rights of the administrator who created the token.
+- **MCP**: the administrator tools of the module are declared to the AI tool registry of Thelia, so the MCP server of the core offers them to Claude Desktop, Claude Code or any Model Context Protocol client, with the rights of the administrator who created the token. A write tool called this way only proposes the change: it waits for the approval of an administrator in the approval console of Thelia.
 
 Models and keys: the module has no LLM client of its own. It reaches the models through the AI layer of Thelia (connections, ranges, budgets and the call journal are set in the AI settings of Thelia), under three usages: `commerceagents.shopping_assistant` (visitors), `commerceagents.merchant_assistant` (back office) and `commerceagents.agent_run` (scheduled and triggered agents). Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
 
@@ -293,7 +293,12 @@ Registering a connector from any module: implement `Channel\ChannelConnectorInte
 
 ## MCP
 
-The module no longer runs an MCP server. Its read tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator. The two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`. The tools of the visitor (cart, own account and orders) and the write tools stay in the module: they are not in the registry and no MCP client can reach them.
+The module no longer runs an MCP server. Its administrator tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator.
+
+- Read tools (catalogue, pages, analytics, customers, reviews, stock, prices) answer directly.
+- Write tools (`commerceagents_update_price`, `commerceagents_update_stock`, `commerceagents_propose_restock`, `commerceagents_draft_review_reply`, `commerceagents_apply_coupon_to_order`, `commerceagents_send_email_to_customer`) keep the default `mcp: true`: an MCP client can call them, and each call only records a proposal that waits for the approval of an administrator in the approval console of Thelia. Nothing is written before that approval.
+- `commerceagents_send_to_channel` and the two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`: no MCP client can call them.
+- The tools of the visitor (cart, checkout link, own account and orders) are not in the registry of the core: no MCP client can reach them.
 
 ## Architecture
 
@@ -316,7 +321,7 @@ docs/           Operator guide, security audit, AI Act article 5 review
 
 Key points:
 
-- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The tools carried by the visitor (cart, checkout link, own profile and orders) and the write tools that wait for the approval of the core stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
+- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The write tools are in the same registry: they implement the proposal interface of the core, so a call records a proposal that waits for the approval of an administrator, whatever the caller (chat, run or MCP client). The tools carried by the visitor (cart, checkout link, own profile and orders) stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
 - **ToolContext** carries who is talking (admin id or customer id), the conversation, the locale and the currency. Tools never read the session themselves.
 - **Gateways** isolate Thelia access behind interfaces (`Tool/*/Gateway/*Interface.php`), which keeps tools unit-testable with fakes.
 - **Streaming**: `ChatStreamer` freezes a copy of the session before opening the SSE stream, so mid-stream readers (tax engine, security context) never restart the PHP session after headers are sent.
