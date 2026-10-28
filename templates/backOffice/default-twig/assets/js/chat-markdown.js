@@ -36,7 +36,8 @@
             + '|(_([^_\\s][^_]*)_)'                      // 8,9: _italic_
             + '|(~~([^~]+)~~)'                           // 10,11: ~~strike~~
             + '|(`([^`]+)`)'                             // 12,13: `code`
-            + '|(\\[([^\\]]+)\\]\\(((?:https?://|/)[^\\s)]*)\\))', // 14,15,16: link
+            // A path of the shop starts with one slash: //host and /\host are another host for a browser.
+            + '|(\\[([^\\]]+)\\]\\(((?:https?://|/(?![/\\\\]))[^\\s)]*)\\))', // 14,15,16: link
             'g'
         );
 

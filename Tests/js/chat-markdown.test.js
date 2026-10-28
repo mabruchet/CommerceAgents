@@ -129,6 +129,18 @@ test('a real link is still a link', () => {
     assert.equal(text(anchors[0]), 'page livraison');
 });
 
+test('a protocol-relative path is not an internal link', () => {
+    // A browser reads //host and /\host as another host: neither is a page of the shop.
+    for (const href of ['//evil.example/login', '/\\evil.example/login']) {
+        const blocks = renderBlocks('Voir la [page](' + href + ').');
+        const anchors = blocks[0].childNodes.filter((node) => node.nodeName === 'A');
+
+        assert.equal(anchors.length, 0, href);
+    }
+    const internal = renderBlocks('Voir la [page](/delivery.html).');
+    assert.equal(internal[0].childNodes.filter((node) => node.nodeName === 'A').length, 1);
+});
+
 function shape(node) {
     if (node.nodeName === '#text') {
         return JSON.stringify(node.textContent);
