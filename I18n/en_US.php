@@ -568,4 +568,5 @@ return [
     '%count% d ago' => '%count% d ago',
     'You are talking with an AI assistant. Its answers can contain mistakes.' => 'You are talking with an AI assistant. Its answers can contain mistakes.',
     'This message was written with the help of an AI.' => 'This message was written with the help of an AI.',
+    'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.' => 'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.',
 ];

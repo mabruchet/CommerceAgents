@@ -33,6 +33,9 @@
             <span class="visually-hidden">{{ 'Characters used'|trans({}, 'commerceagents') }}:</span>{{ values.rolePrompt|length }}/{{ maxRolePromptChars }}
         </div>
     </div>
+    <div class="alert alert-warning small mt-2 mb-0" role="note" data-testid="agent-role-prompt-ban-notice">
+        {{ 'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.'|trans({}, 'commerceagents') }}
+    </div>
 </div>
 {% if mode == 'edit' and effectivePrompt is not null %}
     <div class="mb-3">

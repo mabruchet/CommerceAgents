@@ -568,4 +568,5 @@ return [
     '%count% d ago' => 'il y a %count% j',
     'You are talking with an AI assistant. Its answers can contain mistakes.' => 'Vous échangez avec un assistant IA. Ses réponses peuvent comporter des erreurs.',
     'This message was written with the help of an AI.' => 'Ce message a été rédigé avec l\'aide d\'une IA.',
+    'Whatever you write here, the assistant never creates urgency or scarcity that no tool confirmed, never pressures a person, never exploits age, disability or financial situation, and never makes a promise the store has not committed to. These rules are added after your text and cannot be changed.' => 'Quoi que vous écriviez ici, l\'assistant ne crée jamais d\'urgence ou de rareté qu\'aucun outil n\'a confirmée, ne met jamais la pression sur une personne, n\'exploite jamais l\'âge, un handicap ou la situation financière, et ne fait jamais une promesse que la boutique n\'a pas prise. Ces règles sont ajoutées après votre texte et ne peuvent pas être modifiées.',
 ];
