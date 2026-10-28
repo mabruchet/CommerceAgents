@@ -47,7 +47,7 @@ use Thelia\Domain\Ai\Tool\AiToolRegistryInterface;
     tier: AiTier::Fast,
     capabilities: [AiCapability::Tools, AiCapability::Streaming],
     transparency: AiTransparency::Interactive,
-    guardrails: ['mistral_moderation' => GuardrailMode::Block],
+    guardrails: ['mistral_moderation' => GuardrailMode::Annotate],
 )]
 #[AsAiUsage(
     id: self::MERCHANT_USAGE,

@@ -10,6 +10,7 @@ use Thelia\Domain\Ai\AiAudience;
 use Thelia\Domain\Ai\AiCapability;
 use Thelia\Domain\Ai\AiTransparency;
 use Thelia\Domain\Ai\AiUsageRegistryInterface;
+use Thelia\Domain\Ai\Guardrail\GuardrailMode;
 use Thelia\Domain\Ai\Service\AiRateLimiter;
 use Thelia\Test\IntegrationTestCase;
 
@@ -46,6 +47,17 @@ final class AiUsageDeclarationTest extends IntegrationTestCase
         $this->assertSame(AiAudience::Admin, $registry->get(AgentRuntime::MERCHANT_USAGE)->audience);
         // An audience `system` is offered no tool by the registry of the core: a run acts for the administrator who started it.
         $this->assertSame(AiAudience::Admin, $registry->get(AgentRuntime::RUN_USAGE)->audience);
+    }
+
+    /**
+     * Without a Mistral connection, a blocking moderation would refuse every message of the public chat: it is
+     * declared to annotate, and the merchant switches it to block once the connection is in place.
+     */
+    public function testThePublicChatDeclaresAnAnnotatingModeration(): void
+    {
+        $shopping = $this->getService(AiUsageRegistryInterface::class)->get(AgentRuntime::SHOPPING_USAGE);
+
+        $this->assertSame(['mistral_moderation' => GuardrailMode::Annotate], $shopping->guardrails);
     }
 
     public function testThePublicChatStaysInactiveUntilTheMerchantGivesItABudget(): void

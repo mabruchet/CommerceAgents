@@ -173,6 +173,10 @@ The untrusted input is the visitor's message, which is always present. Product, 
 
 No tool of the visitor chat sends a message, a mail or a request out of the shop, so the third leg is never complete. A new tool that does so must either be removed from the public chat or wait for a click of the visitor.
 
+### Moderation
+
+The visitor chat declares the Mistral moderation guardrail of the core in **annotate** mode: a message the moderation flags is logged by the AI layer of Thelia and the conversation goes on. A blocking mode by default would refuse every message of the public chat on a shop that has no Mistral connection. Once a Mistral connection is in place, the merchant can switch the guardrail of the usage to **block** in **Configuration > Artificial intelligence > Usages**: a flagged message then stops the turn and the visitor gets a neutral refusal.
+
 ### AI notice (AI Act, article 50(1))
 
 Every place where a person reads the assistant says it is an AI: the dock, the closed bubble of the cart page, the collapsed card, the open panel (so the first message, an error and a lost connection all show it), every proactive bubble (floating or in the thread, and the `notice` field of the `proactive-check` answer), the merchant chat page, the chat of one agent and the merchant popup of the back office. The e-mails an agent writes end with a line saying an AI helped write them, in text and in HTML, added by the code after the agent's text.
