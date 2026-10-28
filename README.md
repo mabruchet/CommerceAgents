@@ -21,13 +21,13 @@ Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/comme
 
 > **⚠️ Production warning.** Never expose `/agent/chat*` on the public internet without an upstream rate-limit. The module's own daily-message limit is per conversation, not per IP — a bare `curl` loop that opens a new conversation on every request bypasses it entirely and burns LLM budget. See [Production deployment prerequisites](#production-deployment-prerequisites) below before going live.
 
-> **⚠️ Comment is a hard prerequisite (MYO-379).** `Hook\Admin\ReviewsTabHook` reads the core `Comment` module's back-office presenter to add the product "Reviews" tab. Activate `Comment` **before** `CommerceAgents` — on a fresh `bin/install`, `Comment` is not among the modules the core installer activates, so this is always a manual step. If Comment ends up inactive anyway, the container still compiles (the dependency is wired with `nullOnInvalid()`) and the tab simply doesn't render — but the "Customer reviews replies" configurable agent preset stays unavailable too (see `ModuleAvailability`).
+> **⚠️ Comment is a hard prerequisite.** `Hook\Admin\ReviewsTabHook` reads the core `Comment` module's back-office presenter to add the product "Reviews" tab. Activate `Comment` **before** `CommerceAgents` — on a fresh `bin/install`, `Comment` is not among the modules the core installer activates, so this is always a manual step. If Comment ends up inactive anyway, the container still compiles (the dependency is wired with `nullOnInvalid()`) and the tab simply doesn't render — but the "Customer reviews replies" configurable agent preset stays unavailable too (see `ModuleAvailability`).
 
 ```bash
 # from the Thelia project root
 php Thelia module:activate Comment
 
-git clone https://github.com/emmanuelnurit/CommerceAgents.git local/modules/CommerceAgents
+# put the module in local/modules/CommerceAgents (copy or clone it there)
 php Thelia module:refresh
 php Thelia module:activate CommerceAgents
 php Thelia cache:clear
@@ -37,23 +37,18 @@ Activation creates the module's tables (see **Database** below). Upgrades run th
 
 Then set up an AI connection in the AI settings of Thelia (key, model for the "fast" and "standard" ranges) and give the shopping assistant a monthly budget: a public usage without a budget stays inactive. The front widget and both assistants stay silent until their usage is active; **Modules › CommerceAgents › Configure** shows which ones are.
 
-> **⚠️ `module:refresh` is not just an install step — run it on every release too (MYO-461/MYO-463).** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A `git pull`/deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely — nothing else re-reads `Config/module.xml` on its own. This bit a real deployment: the BO showed `0.3.8` while the code was already at `0.4.2`, three releases (0.4.0/0.4.1/0.4.2) after the last `module:refresh`. Treat `module:refresh` as a mandatory step of **every** deploy that updates this module's code, not a one-time install action:
+> **⚠️ `module:refresh` is not just an install step: run it on every release too.** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely, and the files of `Config/update/` are not applied. Treat it as a mandatory step of **every** deploy that updates this module's code:
 >
 > ```bash
-> git -C local/modules/CommerceAgents pull   # or however the deploy updates the module's code
-> php Thelia module:refresh                  # mandatory on every release, not just first install
+> php Thelia module:refresh   # mandatory on every release, not just first install
 > php Thelia cache:clear
 > ```
->
-> `scripts/check-module-db-drift.sh` (cron filet, MYO-463) detects when this step was skipped by comparing `Config/module.xml` to the live `module.version` row and alerting via the same notification path as `check-version-drift.sh` — but it only catches the drift after the fact. Running `module:refresh` as part of the deploy procedure itself is what actually prevents it.
 
 ## Production deployment prerequisites
 
 The module's own guardrails (the rate limit and the budgets of the AI layer of Thelia, server-side scope checks) assume the surrounding environment is sane. Three prerequisites below are **not implemented in the module's code on purpose** — they are operational, not application concerns — and were called out by the [security audit](docs/security-audit-commerceagents.md) (findings M1, B1, B6). Apply all three before pointing a real domain at a store running CommerceAgents.
 
 ### M1 — Rate-limit `/agent/chat*` by IP
-
-**✅ En place ici, prouvé le 2026-09-15 (MYO-406).** Appliqué dans la config nginx versionnée de ce dépôt : `.ddev/nginx_full/nginx-site.conf` (zone `limit_req_zone` + `location ~ ^/agent/chat`). Preuve par exécution réelle : boucle `curl` de 30 requêtes consécutives sur `/agent/chat` → les 21 premières passent (403 applicatif, en-tête `X-Requested-With` manquant), la 22ᵉ et les suivantes reçoivent **429** de nginx ; navigation FO normale (accueil, sitemap, `/admin/login`) restée en 200 pendant et après le test. Transcript complet en commentaire sur le ticket.
 
 **Risk.** The AI layer limits the calls of a visitor per minute and per day, and the monthly budget of the public usage caps the spend, but an anonymous visitor is identified by the session: a client that drops its cookie on every request gets a fresh window (the limiter falls back to the IP only when there is no session). The server-side limit is a second line, not a replacement for this one.
 
@@ -78,8 +73,6 @@ Equally valid: a Symfony `RateLimiter` wired at the kernel/firewall level, or a 
 
 ### B1 — Cap the request body size
 
-**✅ En place ici, prouvé le 2026-09-15 (MYO-406).** Même fichier, même `location` : `client_max_body_size 64k;`. Preuve par exécution réelle : POST de 200 015 octets sur `/agent/chat` rejeté avec **413** par nginx (page d'erreur nginx brute, pas le JSON applicatif) ; un POST de taille normale continue d'atteindre PHP (403 applicatif attendu, en-tête manquant, pas 413/429). Transcript complet en commentaire sur le ticket.
-
 **Risk.** `/agent/chat*` validates message length in PHP, after the body has already been read into memory. An oversized POST forces the server to buffer and parse it before that check ever runs.
 
 **Recommended value.** Chat messages are short text — a few KB is enough headroom; 64 KB is a comfortable, still-tight ceiling.
@@ -101,7 +94,7 @@ upload_max_filesize = 1M
 
 ### B6 — Strong `kernel.secret` entropy + rotation procedure
 
-**This is the most important of the three.** Every channel connector's settings (mail, Mattermost, Slack — stored centrally as module config values since MYO-300, see **Channels**) and, since the H4 fix, every LLM provider API key saved in the **Providers** tab are encrypted at rest with sodium `secretbox` (`Service/Channel/ChannelSettingsEncryptor` — key derived from Symfony's `kernel.secret`). A default or low-entropy `kernel.secret` (e.g. a fresh Symfony skeleton's placeholder value, never regenerated) makes that encryption decorative: anyone who can read the codebase's default can derive the same key.
+**This is the most important of the three.** Every channel connector's settings (mail, Mattermost, Slack — stored centrally as module config values, see **Channels**) are encrypted at rest with sodium `secretbox` (`Service/Channel/ChannelSettingsEncryptor` — key derived from Symfony's `kernel.secret`). A default or low-entropy `kernel.secret` (e.g. a fresh Symfony skeleton's placeholder value, never regenerated) makes that encryption decorative: anyone who can read the codebase's default can derive the same key.
 
 **Generate a strong value:**
 
@@ -116,12 +109,10 @@ Set it as `APP_SECRET` in `.env.local` (never commit this file) and confirm `ker
 1. Generate a new value with the command above.
 2. **Before overwriting `APP_SECRET`**, run `bin/console commerce-agents:rotate-secrets --old-secret=<current value> --new-secret=<new value>` (add `--dry-run` first to preview). This re-encrypts every connector's Channels settings in place, in the database, using the old secret to decrypt and the new one to re-encrypt — both secrets are passed explicitly on the command line because the running container is only ever compiled against one of them. A row that fails to decrypt with `--old-secret` (already rotated, corrupted, or a pre-encryption legacy plaintext row) is reported and left untouched rather than silently dropped.
 3. Only then update `APP_SECRET` in `.env.local` to the new value and clear the cache (`bin/console cache:clear`; also clear `var/propel/<env>` if Propel's cached DSN needs to pick up an unrelated database change at the same time). Doing this before step 2 would compile the kernel against the new secret while the rows are still encrypted with the old one, and the rotation command would then have neither secret available from `%kernel.secret%` to decrypt with.
-4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels**. The provider keys are not the module's business any more: the AI layer of Thelia stores them. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this remains the fallback for anything the command can't decrypt — it is no longer the primary path).
+4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels**. Provider keys are not the module's business: the AI layer of Thelia stores them. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this is the fallback for anything the command can't decrypt).
 5. Rotate on suspected compromise of the secret or the database at minimum; the module does not enforce or track a fixed rotation schedule.
 
-**Verified by execution, 2026-09-15 (MYO-407):** the procedure above was run end-to-end in an isolated worktree + dedicated database (never against the shared dev database, following the safe-install.sh guardrail) — `commerce-agents:rotate-secrets` did not exist beforehand (the previous revision of this section documented manual re-entry as "the supported path" because no bulk command existed; it was built for this drill and is now the documented default). A synthetic provider API key and a synthetic mail-connector setting were seeded, `kernel.secret` was rotated, and both rows were confirmed to decrypt correctly to their original values under the new secret — and confirmed to *no longer* decrypt under the old one, proving the rotation is real and one-way as described above.
-
-**Entropy audit, 2026-09-15 (MYO-407):** this workspace's `APP_SECRET` was audited (length, distinct-character count, character-class mix, longest contiguous readable run, repeated substrings) without ever recording the value itself. Verdict: **not acceptable for production** — 32 characters but only 13 distinct (lowercase + digits only), including a 9-character contiguous run of plain lowercase letters and a repeated 3-character substring. That profile is consistent with a hand-typed placeholder, not `bin2hex(random_bytes(32))` output (which would show close to the full hex alphabet spread evenly, no long readable run, and no repeats over a 32-character sample beyond coincidence). Any install carrying a secret with this profile should rotate it via the procedure above before going live. Consequently, this workspace's own `APP_SECRET` was rotated too (after `scripts/backup-secrets.sh` + `scripts/backup-database.sh`): no `channel_connector_*_settings` row existed yet on this install, and its one stored provider API key predates the encryption fix (plain text, unaffected by `kernel.secret`), so the rotation had nothing encrypted left to migrate here — it only replaced the weak secret with a freshly generated one.
+Before going live, check that `APP_SECRET` is a random value (for example the output of the command above) and not a hand-typed placeholder: the encryption is only as strong as that secret.
 
 ## Configuration
 
@@ -343,20 +334,12 @@ Key points:
 
 ### Schema migrations
 
-`Config/update/*.sql` are applied by `CommerceAgents::update()` when `bin/console module:refresh` (or module activation) detects a version bump. **`module.version` in the database is not sufficient proof that the schema is actually up to date** — do not use it as evidence in an incident, a deploy check, or a CI gate without also checking `information_schema`. Two independent ways it can go stale, both observed in production (see [MYO-378](../../../../MYO/issues/MYO-378)):
+`Config/update/*.sql` are applied by `CommerceAgents::update()` when `bin/console module:refresh` (or module activation) detects a version bump. **`module.version` in the database is not sufficient proof that the schema is actually up to date** — do not use it as evidence in an incident, a deploy check, or a CI gate without also checking `information_schema`. Two independent ways it can go stale, both observed in production:
 
 1. **Implicit commit inside `ModuleManagement::updateModule()`.** That core Thelia method calls `$module->setVersion($newVersion)->save($con)` *before* `$instance->update($currentVersion, $newVersion, $con)`, all inside one Propel transaction. MySQL/MariaDB implicitly commit the current transaction as soon as a DDL statement (`CREATE TABLE`, `ALTER TABLE`) runs — so the first DDL statement in `update()` permanently commits the version bump too, regardless of whether a later statement in the same run then fails. `$con->rollBack()` in the `catch` block cannot undo it. Mitigation here: every `Config/update/*.sql` file is written to be idempotent/replayable (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `ADD INDEX IF NOT EXISTS`, and a guarded `information_schema` check for foreign keys, which have no `IF NOT EXISTS` form in MariaDB). `update()` replays *all* of them on every call instead of trusting `$currentVersion` to skip files, so the schema converges to what the current code describes even if the recorded version is wrong or several versions behind.
-2. **Stale vendor copy — fixed, see below.** `ModuleManagement::updateModules()` scans both `local/modules/` and `vendor/thelia/modules/` for `module.xml`, and this module used to be tracked as two *independent* copies (two separate `.git` checkouts of the same repo, `local/modules/CommerceAgents` on `myorg`, `vendor/thelia/modules/CommerceAgents` stuck on `main`, several commits behind). If the vendor copy fell behind — an older declared `<version>`, missing `Config/update/*.sql` files — a `module:refresh` run could process the vendor copy *after* the local one and write that older version number back into `module.version`, even though the schema and the local copy were already current. This was a distinct, real bug from #1 above (not fixed by SQL idempotency); found live while verifying that fix, tracked and resolved in [MYO-384](../../../../MYO/issues/MYO-384).
+2. **Stale vendor copy.** `ModuleManagement::updateModules()` scans both `local/modules/` and `vendor/thelia/modules/` for `module.xml`. If the module exists in both places and the `vendor/` copy is older (an older declared `<version>`, missing `Config/update/*.sql` files), a `module:refresh` run can process it after the current one and write the older version number back into `module.version`, even though the schema is already current. Keep a single copy of the module on disk: when it must be reachable from both directories, make one a symlink to the other.
 
 If you ever need to *prove* the schema matches the code (not just trust the version column), compare `information_schema.columns` / `information_schema.tables` for the tables in the table above against what a fresh replay of every `Config/update/*.sql` file produces.
-
-### Keeping `vendor/thelia/modules/CommerceAgents` in sync (MYO-384)
-
-Nothing in this repo (`composer.json`, `bin/install`, DDEV provisioning) actually populates or refreshes `vendor/thelia/modules/CommerceAgents` — it isn't a composer dependency (no `path` repository declares it) and it is entirely `.gitignore`d, like `local/modules/`. On this shared machine it existed only because someone had, at some point, manually cloned the module a second time into `vendor/thelia/modules/`, and nothing ever kept that second clone in sync with `local/modules/CommerceAgents` afterwards — which is exactly how it silently drifted to a `module.xml` several versions behind.
-
-Since there is no install-time process that recreates this directory, the fix is not a "resync as part of a release checklist" step (there is no such step to hook into, and adding a manual one would just recreate the same class of drift the next time someone forgets it). Instead, **`vendor/thelia/modules/CommerceAgents` is now a symlink to `local/modules/CommerceAgents`**, so there is exactly one copy of the module's code, `module.xml`, and `Config/update/*.sql` on disk — the vendor-side scan in `ModuleManagement::updateModules()` reads the exact same `module.xml` as the local-side scan, so it can never disagree with it again. This was verified with `Symfony\Component\Finder\Finder` (which the core scan uses) actually following the symlink, and with a real `module:refresh` run in an isolated DDEV project: starting from `module.version = 0.3.1`, a single `module:refresh` correctly catches the schema up to `0.3.8`, and two further consecutive `module:refresh` runs leave `module.version` at `0.3.8` (previously, the second — vendor — scan would silently write it back down).
-
-If this directory ever shows up again as a real directory instead of a symlink (e.g. after a manual `git clone` for some ad hoc reason), replace it with `ln -s ../../../local/modules/CommerceAgents vendor/thelia/modules/CommerceAgents` from the project root — do not leave a second physical copy in place.
 
 ### Security
 
@@ -385,9 +368,9 @@ Adding a tool:
 
 ## Known limitations
 
-- UI and prompts ship in English, French, Spanish and Italian (`I18n/`) — narrower than the back-office theme's 21-locale set (`templates/backOffice/default-twig/translations/`). **Fallback verified 2026-09-16 (MYO-419):** real HTTP checks (admin session locale forced via `/admin/...?lang=<locale>`, not code reading) on 3 uncovered locales (`de_DE`, `cs_CZ`, `nl_NL`) against the **Agents IA** list screen and the module configuration screen show clean, readable English — no raw translation keys, no blank strings, no errors — while the surrounding back-office chrome stays correctly localized in the target language. One related bug was found and fixed in the same pass: the Slack/Mattermost webhook URL and the e-mail channel's recipient field descriptions were hardcoded French strings that bypassed the translation domain entirely (they showed French even under `en_US`); they now go through `trans(..., CommerceAgents::DOMAIN_NAME)` like the rest of the module.
+- UI and prompts ship in English, French, Spanish and Italian (`I18n/`) — narrower than the back-office theme's 21-locale set (`templates/backOffice/default-twig/translations/`). On the locales it does not cover (for example `de_DE`, `cs_CZ`, `nl_NL`) the screens fall back to readable English, with no raw translation keys; the Slack/Mattermost webhook URL and e-mail recipient field descriptions go through the translation domain like the rest of the module.
 
-See `CHANGELOG.md` for the full feature list (V1 and post-V1) and `docs/guide-exploitation.md` (French) for a short day-to-day operator guide.
+See `CHANGELOG.md` for the release notes and `docs/guide-exploitation.md` (French) for a short day-to-day operator guide.
 
 ## License
 

@@ -1,6 +1,4 @@
-/* MYO-485 -- agent notification center (topbar BO). Classes and layout lifted
-   from the UX maquette (docs/design/myo-482-notifications-topbar.html,
-   MYO-482): only the custom bits Bootstrap 5.3 utilities don't already cover
+/* Agent notification center (topbar BO). Only the custom bits Bootstrap 5.3 utilities don't already cover
    (badge positioning, panel sizing, item line-clamp). Everything else reuses
    Bootstrap tokens (--bs-*) already defined by the theme, not hardcoded
    colors -- see the maquette's own note on reusing _variables.scss. */

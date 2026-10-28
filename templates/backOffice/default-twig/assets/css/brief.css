@@ -134,8 +134,7 @@
     font-weight: 600;
 }
 
-/* Guided settings modal (MYO-519, AC2/AC4 of MYO-508): mockup
-   docs/design/myo-508-edition-guidee-skill.html, ported as-is onto the BO
+/* Guided settings modal, ported onto the BO
    theme's real Bootstrap tokens (same convention as the rest of this file). */
 
 .segmented {
