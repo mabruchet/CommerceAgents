@@ -67,7 +67,7 @@ class GetCategoriesToolTest extends TestCase
     {
         $schema = (new GetCategoriesTool(new FakeCategoryGateway()))->inputSchema();
 
-        $this->assertSame([], $schema['required']);
+        $this->assertArrayNotHasKey('required', $schema);
         $this->assertInstanceOf(\stdClass::class, $schema['properties']);
     }
 }

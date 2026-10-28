@@ -29,7 +29,7 @@ final readonly class GetCategoriesTool implements AiReadToolInterface
 
     public function inputSchema(): array
     {
-        return ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass(), 'required' => []];
+        return ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass()];
     }
 
     public function execute(array $arguments, AiToolContext $context): array
