@@ -158,6 +158,7 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->set(Service\ModelCatalog::class)->autowire(true)->autoconfigure(true)->public();
         $servicesConfigurator->set(Service\AgentConfigService::class)->autowire(true)->autoconfigure(true)->public();
         $servicesConfigurator->set(Service\AgentDefinitionSeeder::class)->autowire(true)->autoconfigure(true)->public();
+        $servicesConfigurator->set(Service\Migration\LegacyAiSettingsMigrator::class)->autowire(true)->autoconfigure(true)->public();
 
         $configServiceRef = str_replace('\\', '\\\\', Service\AgentConfigService::class);
         $servicesConfigurator->set(Tool\Shopping\AddToCartTool::class)
