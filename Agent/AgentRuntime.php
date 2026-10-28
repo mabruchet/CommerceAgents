@@ -4,111 +4,208 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Agent;
 
-use CommerceAgents\Agent\Llm\LlmClientInterface;
-use CommerceAgents\Agent\Llm\LlmConfig;
-use CommerceAgents\Agent\Llm\LlmEvent;
+use CommerceAgents\Agent\Ai\AiFailure;
+use CommerceAgents\Agent\Ai\AiMessageConverter;
 use CommerceAgents\Agent\Llm\LlmMessage;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Agent\Tool\ToolException;
 use CommerceAgents\Agent\Tool\ToolRegistry;
 use Psr\Log\LoggerInterface;
+use Thelia\Domain\Ai\AiActor;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\AiCapability;
+use Thelia\Domain\Ai\AiFinishReason;
+use Thelia\Domain\Ai\AiGatewayInterface;
+use Thelia\Domain\Ai\AiMessage;
+use Thelia\Domain\Ai\AiRequest;
+use Thelia\Domain\Ai\AiTier;
+use Thelia\Domain\Ai\AiToolCall;
+use Thelia\Domain\Ai\AiToolDefinition;
+use Thelia\Domain\Ai\AiTransparency;
+use Thelia\Domain\Ai\AsAiUsage;
+use Thelia\Domain\Ai\Exception\AiExceptionInterface;
+use Thelia\Domain\Ai\Guardrail\GuardrailMode;
+use Thelia\Domain\Ai\Stream\StreamCompleted;
+use Thelia\Domain\Ai\Stream\TextDelta;
 
+/**
+ * The one caller of the AI gateway: the chat of the visitors, the chat of the
+ * merchant and the runs of the agents all stream a turn through here, each
+ * under its own usage so the merchant can budget, limit or switch them off
+ * separately. The public usage stays inactive until the merchant gives it a
+ * budget.
+ */
+#[AsAiUsage(
+    id: self::SHOPPING_USAGE,
+    purpose: 'Answers the questions of the visitors of the shop about the catalogue, their cart and their orders.',
+    audience: AiAudience::Public,
+    tier: AiTier::Fast,
+    capabilities: [AiCapability::Tools, AiCapability::Streaming],
+    transparency: AiTransparency::Interactive,
+    guardrails: ['mistral_moderation' => GuardrailMode::Block],
+)]
+#[AsAiUsage(
+    id: self::MERCHANT_USAGE,
+    purpose: 'Helps the administrators of the shop read their data and prepare changes, in a chat of the back office.',
+    audience: AiAudience::Admin,
+    tier: AiTier::Standard,
+    capabilities: [AiCapability::Tools, AiCapability::Streaming],
+    transparency: AiTransparency::Interactive,
+)]
+#[AsAiUsage(
+    id: self::RUN_USAGE,
+    purpose: 'Carries out the missions of the scheduled and triggered agents of the shop, without anybody in front of the screen.',
+    audience: AiAudience::System,
+    tier: AiTier::Standard,
+    capabilities: [AiCapability::Tools, AiCapability::Streaming],
+)]
 final readonly class AgentRuntime
 {
+    public const SHOPPING_USAGE = 'commerceagents.shopping_assistant';
+    public const MERCHANT_USAGE = 'commerceagents.merchant_assistant';
+    public const RUN_USAGE = 'commerceagents.agent_run';
+
     public const DEFAULT_MAX_ITERATIONS = 5;
+    public const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
 
     public function __construct(
-        private LlmClientInterface $llmClient,
+        private AiGatewayInterface $gateway,
         private ToolRegistry $toolRegistry,
-        private int $maxIterations = self::DEFAULT_MAX_ITERATIONS,
         private ?LoggerInterface $logger = null,
     ) {
     }
 
     /**
-     * Runs one full conversation turn: calls the LLM, executes requested
-     * tools and feeds results back until the model ends its turn.
+     * Runs one full conversation turn: streams the answer of the gateway,
+     * executes requested tools and feeds results back until the model ends
+     * its turn. A refusal of the gateway ends the turn with one generic
+     * error event; the detail stays in the AI usage log of the core.
      *
-     * @param LlmMessage[] $messages
+     * @param LlmMessage[] $history the stored conversation, ending on the message to answer
+     * @param string       $usageId one of the *_USAGE constants
      *
      * @return \Generator<AgentEvent>
      */
-    public function runTurn(array $messages, string $system, ToolContext $ctx, LlmConfig $config): \Generator
-    {
-        $toolSpecs = $this->toolRegistry->getToolSpecs($ctx);
+    public function runTurn(
+        array $history,
+        string $system,
+        ToolContext $ctx,
+        string $usageId,
+        ?string $correlationId = null,
+        ?AiActor $actor = null,
+        int $maxIterations = self::DEFAULT_MAX_ITERATIONS,
+        int $maxOutputTokens = self::DEFAULT_MAX_OUTPUT_TOKENS,
+    ): \Generator {
+        $tools = array_map(
+            static fn (array $spec): AiToolDefinition => new AiToolDefinition($spec['name'], $spec['description'], $spec['input_schema']),
+            $this->toolRegistry->getToolSpecs($ctx),
+        );
+        $messages = AiMessageConverter::fromHistory($history);
 
-        for ($iteration = 0; $iteration < $this->maxIterations; ++$iteration) {
-            $assistantText = '';
-            $toolCalls = [];
-            $stopReason = null;
-            $inputTokens = 0;
-            $outputTokens = 0;
+        for ($iteration = 0; $iteration < $maxIterations; ++$iteration) {
+            $request = new AiRequest(
+                usageId: $usageId,
+                messages: $messages,
+                system: $system,
+                tools: $tools,
+                maxOutputTokens: $maxOutputTokens,
+                correlationId: $correlationId,
+                actor: $actor,
+            );
 
-            foreach ($this->llmClient->streamChat($messages, $toolSpecs, $system, $config) as $event) {
-                switch ($event->type) {
-                    case LlmEvent::TEXT_DELTA:
-                        $assistantText .= $event->text;
+            $response = null;
+
+            try {
+                foreach ($this->gateway->stream($request) as $event) {
+                    if ($event instanceof TextDelta) {
                         yield AgentEvent::textDelta($event->text);
-                        break;
-
-                    case LlmEvent::TOOL_CALL:
-                        $toolCalls[] = $event->toolCall;
-                        break;
-
-                    case LlmEvent::TURN_END:
-                        $stopReason = $event->stopReason;
-                        $inputTokens = $event->inputTokens;
-                        $outputTokens = $event->outputTokens;
-                        break;
-
-                    case LlmEvent::ERROR:
-                        yield AgentEvent::error($event->text);
-
-                        return;
+                    } elseif ($event instanceof StreamCompleted) {
+                        $response = $event->response;
+                    }
+                    // Any other event is one a later 3.x adds: ignored.
                 }
+            } catch (AiExceptionInterface $exception) {
+                $failure = AiFailure::fromGatewayException($exception);
+                if ($failure === null) {
+                    throw $exception;
+                }
+
+                $this->logger?->info('[commerce-agents] the AI gateway refused the call', [
+                    'usage' => $usageId,
+                    'reason' => $failure->reason,
+                    'exception' => $exception::class,
+                    'detail' => $exception->getMessage(),
+                ]);
+
+                yield $failure->toEvent();
+
+                return;
             }
 
-            if ($inputTokens > 0 || $outputTokens > 0) {
-                yield AgentEvent::usage($inputTokens, $outputTokens);
+            if ($response === null) {
+                $this->logger?->warning('[commerce-agents] the AI stream ended without its completion', ['usage' => $usageId]);
+
+                yield AiFailure::unexpected()->toEvent();
+
+                return;
             }
 
-            if ($stopReason !== 'tool_use' || $toolCalls === []) {
+            yield AgentEvent::usage(
+                $response->tokenUsage->inputTokens,
+                $response->tokenUsage->outputTokens,
+                $response->model,
+                $response->cost,
+                $response->logId,
+            );
+
+            // The completion carries the calls the model asked for: the
+            // ToolCallReceived events announced them, they need no second list.
+            $toolCalls = $response->toolCalls;
+            if ($response->finishReason !== AiFinishReason::ToolCalls || $toolCalls === []) {
                 yield AgentEvent::done();
 
                 return;
             }
 
-            $messages[] = LlmMessage::assistant($assistantText, $toolCalls);
+            $messages[] = AiMessage::fromResponse($response);
 
             foreach ($toolCalls as $toolCall) {
                 yield AgentEvent::toolCall($toolCall);
 
-                try {
-                    $result = $this->toolRegistry->execute($toolCall->name, $toolCall->arguments, $ctx);
-                } catch (ToolException $exception) {
-                    $result = ['error' => $exception->getMessage()];
-                } catch (\Throwable $exception) {
-                    // MYO-382: a generic exception (e.g. a Thelia core service
-                    // implicitly depending on a current HTTP request, absent
-                    // in a pure-CLI cron run) used to propagate all the way up
-                    // and fail the whole run instead of just this tool call.
-                    // Recovered the same way as a ToolException so the LLM can
-                    // react to it, with the original stacktrace logged since
-                    // this is not an expected/typed failure.
-                    $this->logger?->error(\sprintf('[commerce-agents] tool "%s" crashed with an unexpected exception', $toolCall->name), [
-                        'tool' => $toolCall->name,
-                        'exception' => $exception::class,
-                        'trace' => $exception->getTraceAsString(),
-                    ]);
-                    $result = ['error' => $exception->getMessage()];
-                }
+                $result = $this->executeTool($toolCall, $ctx);
 
                 yield AgentEvent::toolResult($toolCall->id, $toolCall->name, $result);
 
-                $messages[] = LlmMessage::toolResult($toolCall->id, $result);
+                $messages[] = AiMessage::toolResult($toolCall->id, $result);
             }
         }
 
-        yield AgentEvent::error(\sprintf('Agent stopped after %d tool iterations', $this->maxIterations));
+        yield AgentEvent::error(\sprintf('Agent stopped after %d tool iterations', $maxIterations));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function executeTool(AiToolCall $toolCall, ToolContext $ctx): array
+    {
+        try {
+            return $this->toolRegistry->execute($toolCall->name, $toolCall->arguments, $ctx);
+        } catch (ToolException $exception) {
+            return ['error' => $exception->getMessage()];
+        } catch (\Throwable $exception) {
+            // MYO-382: a generic exception (e.g. a Thelia core service
+            // implicitly depending on a current HTTP request, absent in a
+            // pure-CLI cron run) must fail this tool call, not the whole run.
+            // Its message can hold a path or a query: the model only learns
+            // that the tool failed, the detail goes to the log.
+            $this->logger?->error(\sprintf('[commerce-agents] tool "%s" crashed with an unexpected exception', $toolCall->name), [
+                'tool' => $toolCall->name,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+                'trace' => $exception->getTraceAsString(),
+            ]);
+
+            return ['error' => 'The tool failed unexpectedly.'];
+        }
     }
 }

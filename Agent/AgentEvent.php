@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Agent;
 
-use CommerceAgents\Agent\Llm\LlmToolCall;
+use CommerceAgents\Agent\Ai\AiFailure;
+use Thelia\Domain\Ai\AiToolCall;
 
 final readonly class AgentEvent
 {
@@ -26,7 +27,7 @@ final readonly class AgentEvent
         return new self(type: self::TEXT_DELTA, payload: ['text' => $text]);
     }
 
-    public static function toolCall(LlmToolCall $toolCall): self
+    public static function toolCall(AiToolCall $toolCall): self
     {
         return new self(type: self::TOOL_CALL, payload: [
             'id' => $toolCall->id,
@@ -44,11 +45,19 @@ final readonly class AgentEvent
         ]);
     }
 
-    public static function usage(int $inputTokens, int $outputTokens): self
+    /**
+     * Usage of one gateway call. Never sent to the browser: the cost belongs
+     * to the AI usage log of the core, the copy kept here only feeds the
+     * message rows.
+     */
+    public static function usage(int $inputTokens, int $outputTokens, ?string $model = null, ?string $cost = null, ?int $logId = null): self
     {
         return new self(type: self::USAGE, payload: [
             'input_tokens' => $inputTokens,
             'output_tokens' => $outputTokens,
+            'model' => $model,
+            'cost' => $cost,
+            'log_id' => $logId,
         ]);
     }
 
@@ -57,8 +66,12 @@ final readonly class AgentEvent
         return new self(type: self::DONE);
     }
 
-    public static function error(string $message): self
+    /**
+     * @param string $reason one of AiFailure::REASON_*, lets a caller tell a switched-off assistant from a crash
+     * @param array<string, mixed> $extra for example retry_after
+     */
+    public static function error(string $message, string $reason = AiFailure::REASON_ERROR, array $extra = []): self
     {
-        return new self(type: self::ERROR, payload: ['message' => $message]);
+        return new self(type: self::ERROR, payload: ['message' => $message, 'reason' => $reason, ...$extra]);
     }
 }
