@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service\Channel;
 
 use CommerceAgents\Channel\Connector\MailChannelConnector;
+use CommerceAgents\Tests\Support\EmailFooterFactory;
 use CommerceAgents\Channel\Connector\MattermostChannelConnector;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use Thelia\Domain\Webhook\WebhookUrlValidator;
@@ -23,7 +24,7 @@ class ChannelConnectorConfigServiceTest extends TestCase
 
     private function mailSchema(): array
     {
-        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
     public function testSecretPropertiesFlagsOnlyUriFormattedFields(): void

@@ -790,7 +790,7 @@ test('the server response ({scenario, text, card}, not {message}) is what actual
 
     await widget.triggerHesitation(42);
 
-    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 5 en stock.', card: null });
+    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 5 en stock.', notice: null, card: null });
 });
 
 test('triggerFirstVisit sends the first_visit signal once per session (MYO-470, F1 welcome coupon)', async () => {
@@ -971,8 +971,19 @@ test('a proactive message shows as a floating card when the widget is closed', (
 
     widget.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.');
 
-    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 3 en stock.', card: null });
+    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 3 en stock.', notice: null, card: null });
     assert.equal(widget.messages.length, 0);
+});
+
+test('the AI notice of the server travels with the proactive message, floating or in the thread', () => {
+    const floating = component({ locale: 'fr_FR' });
+    floating.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.', null, 'Vous échangez avec un assistant IA.');
+    assert.equal(floating.proactive.notice, 'Vous échangez avec un assistant IA.');
+
+    const open = component({ locale: 'fr_FR' });
+    open.state = 'open';
+    open.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.', null, 'Vous échangez avec un assistant IA.');
+    assert.equal(open.messages[0].notice, 'Vous échangez avec un assistant IA.');
 });
 
 test('a proactive message with a card (scenario 4 relaunch, once a coupon exists) carries it through', () => {

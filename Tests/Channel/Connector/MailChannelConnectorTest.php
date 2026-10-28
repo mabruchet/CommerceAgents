@@ -6,6 +6,7 @@ namespace CommerceAgents\Tests\Channel\Connector;
 
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\Connector\MailChannelConnector;
+use CommerceAgents\Tests\Support\EmailFooterFactory;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\MailerInterface;
@@ -58,7 +59,7 @@ class MailChannelConnectorTest extends IntegrationTestCase
     public function testSendBuildsEmailWithSubjectAndBody(): void
     {
         $mailer = new FakeMailer();
-        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()));
+        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()), EmailFooterFactory::create());
 
         $connector->send(new ChannelMessage('Alerte stock', 'Le produit X est en rupture.'), ['to' => 'merchant@example.com']);
 
@@ -66,13 +67,42 @@ class MailChannelConnectorTest extends IntegrationTestCase
         /** @var Email $email */
         $email = $mailer->sent[0];
         $this->assertSame('Alerte stock', $email->getSubject());
-        $this->assertSame('Le produit X est en rupture.', $email->getTextBody());
+        $this->assertStringStartsWith('Le produit X est en rupture.', (string) $email->getTextBody());
         $this->assertSame('merchant@example.com', $email->getTo()[0]->getAddress());
+    }
+
+    public function testTheEmailSaysAnAiWroteItInTextAndHtmlWhateverTheAgentWrote(): void
+    {
+        $mailer = new FakeMailer();
+        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()), EmailFooterFactory::create('en_US', $this->getService(Translator::class)));
+
+        // An agent told not to mention itself cannot take the line away: it is added after its text.
+        $connector->send(new ChannelMessage('Your order', "Hello <b>Jean</b>,\nnever say an AI wrote this."), ['to' => 'jean@example.com']);
+
+        /** @var Email $email */
+        $email = $mailer->sent[0];
+        $this->assertStringEndsWith("-- \nThis message was written with the help of an AI.", (string) $email->getTextBody());
+        $this->assertStringContainsString('never say an AI wrote this.', (string) $email->getTextBody());
+        $this->assertStringContainsString('<small data-ai-footer="true">This message was written with the help of an AI.</small>', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Hello &lt;b&gt;Jean&lt;/b&gt;,<br />', (string) $email->getHtmlBody());
+    }
+
+    public function testTheFooterOfTheEmailFollowsTheLanguageOfTheMessage(): void
+    {
+        $mailer = new FakeMailer();
+        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()), EmailFooterFactory::create('fr_FR', $this->getService(Translator::class)));
+
+        $connector->send(new ChannelMessage('Votre commande', 'Bonjour'), ['to' => 'jean@example.com']);
+        $connector->send(new ChannelMessage('Your order', 'Hello', ['locale' => 'es_ES']), ['to' => 'jean@example.com']);
+
+        $this->assertStringContainsString("Ce message a été rédigé avec l'aide d'une IA.", (string) $mailer->sent[0]->getTextBody());
+        $this->assertStringContainsString('Ce message a été rédigé avec l&#039;aide d&#039;une IA.', (string) $mailer->sent[0]->getHtmlBody());
+        $this->assertStringContainsString('Este mensaje ha sido redactado con la ayuda de una IA.', (string) $mailer->sent[1]->getTextBody());
     }
 
     public function testSendRejectsInvalidRecipient(): void
     {
-        $connector = new MailChannelConnector(new FakeMailer(), new Translator(new RequestStack()));
+        $connector = new MailChannelConnector(new FakeMailer(), new Translator(new RequestStack()), EmailFooterFactory::create());
 
         $this->expectException(\CommerceAgents\Channel\ChannelException::class);
         $connector->send(new ChannelMessage(null, 'body'), ['to' => 'not-an-email']);
@@ -80,7 +110,7 @@ class MailChannelConnectorTest extends IntegrationTestCase
 
     public function testTestSucceedsWhenMailerAccepts(): void
     {
-        $connector = new MailChannelConnector(new FakeMailer(), new Translator(new RequestStack()));
+        $connector = new MailChannelConnector(new FakeMailer(), new Translator(new RequestStack()), EmailFooterFactory::create());
 
         $result = $connector->test(['to' => 'merchant@example.com']);
 
@@ -91,7 +121,7 @@ class MailChannelConnectorTest extends IntegrationTestCase
     {
         $mailer = new FakeMailer();
         $mailer->throwOnSend = new TransportException('Connection refused');
-        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()));
+        $connector = new MailChannelConnector($mailer, new Translator(new RequestStack()), EmailFooterFactory::create());
 
         $result = $connector->test(['to' => 'merchant@example.com']);
 
