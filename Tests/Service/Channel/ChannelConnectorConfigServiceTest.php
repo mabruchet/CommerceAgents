@@ -7,7 +7,7 @@ namespace CommerceAgents\Tests\Service\Channel;
 use CommerceAgents\Channel\Connector\MailChannelConnector;
 use CommerceAgents\Channel\Connector\MattermostChannelConnector;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
-use CommerceAgents\Tests\Channel\Connector\FakeOutboundUrlValidator;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -18,7 +18,7 @@ class ChannelConnectorConfigServiceTest extends TestCase
 {
     private function mattermostSchema(): array
     {
-        return (new MattermostChannelConnector(new MockHttpClient(), new FakeOutboundUrlValidator(), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack())))->getSettingsSchema();
     }
 
     private function mailSchema(): array

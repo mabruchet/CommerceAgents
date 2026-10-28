@@ -12,12 +12,13 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 class SlackChannelConnectorTest extends TestCase
 {
     public function testCodeAndLabelAreDistinctFromMattermost(): void
     {
-        $connector = new SlackChannelConnector(new MockHttpClient(), new FakeOutboundUrlValidator(), new Translator(new RequestStack()));
+        $connector = new SlackChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()));
 
         $this->assertSame('slack', $connector->getCode());
         $this->assertSame('Slack', $connector->getLabel());
@@ -26,7 +27,7 @@ class SlackChannelConnectorTest extends TestCase
     public function testSendWithoutSubjectSendsBodyOnly(): void
     {
         $http = new MockHttpClient(static fn () => new MockResponse('ok', ['http_code' => 200]));
-        $connector = new SlackChannelConnector($http, new FakeOutboundUrlValidator(), new Translator(new RequestStack()));
+        $connector = new SlackChannelConnector($http, new WebhookUrlValidator(), new Translator(new RequestStack()));
 
         $connector->send(new ChannelMessage(null, 'Ping'), ['url' => 'https://hooks.slack.example/local-fake']);
 
@@ -36,7 +37,7 @@ class SlackChannelConnectorTest extends TestCase
     public function testTestAgainstLocalFakeEndpointReportsSuccess(): void
     {
         $http = new MockHttpClient(static fn () => new MockResponse('ok', ['http_code' => 200]));
-        $connector = new SlackChannelConnector($http, new FakeOutboundUrlValidator(), new Translator(new RequestStack()));
+        $connector = new SlackChannelConnector($http, new WebhookUrlValidator(), new Translator(new RequestStack()));
 
         $result = $connector->test(['url' => 'https://hooks.slack.example/local-fake']);
 
@@ -45,7 +46,7 @@ class SlackChannelConnectorTest extends TestCase
 
     public function testGetSettingsSchemaMentionsSlackInDescription(): void
     {
-        $connector = new SlackChannelConnector(new MockHttpClient(), new FakeOutboundUrlValidator(), new Translator(new RequestStack()));
+        $connector = new SlackChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()));
 
         $schema = $connector->getSettingsSchema();
 

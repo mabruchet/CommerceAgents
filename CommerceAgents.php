@@ -118,7 +118,6 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->alias(Service\ModuleAvailabilityInterface::class, Service\ModuleAvailability::class);
         $servicesConfigurator->alias(Tool\Channel\Gateway\ChannelGatewayInterface::class, Service\Channel\TheliaChannelGateway::class);
         $servicesConfigurator->alias(Service\Locale\SiteDefaultLocaleProviderInterface::class, Service\Locale\TheliaSiteDefaultLocaleProvider::class);
-        $servicesConfigurator->alias(Service\Security\OutboundUrlValidatorInterface::class, Service\Security\OutboundUrlValidator::class);
         $servicesConfigurator->alias(Agent\Tool\AgentActionLoggerInterface::class, Service\Audit\TheliaAgentActionLogger::class);
         $servicesConfigurator->alias(Agent\Tool\AgentOutboundMessageLoggerInterface::class, Service\Audit\TheliaAgentOutboundMessageLogger::class);
 

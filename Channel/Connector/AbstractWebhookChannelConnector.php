@@ -9,10 +9,12 @@ use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\ConnectorTestResult;
 use CommerceAgents\CommerceAgents;
-use CommerceAgents\Service\Security\OutboundUrlValidatorInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Webhook\Exception\InvalidWebhookUrlException;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 /**
  * Incoming-webhook send/test logic shared by every provider that accepts a
@@ -26,8 +28,9 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
     protected const TIMEOUT_SECONDS = 10;
 
     public function __construct(
+        #[Autowire(service: 'thelia.webhook.http_client')]
         private HttpClientInterface $httpClient,
-        private OutboundUrlValidatorInterface $urlValidator,
+        private WebhookUrlValidator $urlValidator,
         private Translator $translator,
     ) {
     }
@@ -68,10 +71,14 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         if ($url === '' || filter_var($url, \FILTER_VALIDATE_URL) === false) {
             throw new ChannelException('Le paramètre "url" doit être une URL valide');
         }
-        // MYO-276: a webhook URL is an SSRF vector (internal services, cloud
-        // metadata endpoint) -- https only, no private/loopback/link-local
-        // target.
-        if (!$this->urlValidator->isAllowed($url)) {
+        // A webhook URL is an SSRF vector (internal services, cloud metadata
+        // endpoint): the validator of the core refuses an address that is not
+        // public as written, and the HTTP client of the core refuses, on every
+        // connection, an address that resolves to a private network (DNS
+        // rebinding included).
+        try {
+            $this->urlValidator->validate($url);
+        } catch (InvalidWebhookUrlException) {
             throw new ChannelException('Le paramètre "url" doit être une URL HTTPS publique (pas d\'adresse privée/locale)');
         }
 
@@ -83,11 +90,10 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
             $response = $this->httpClient->request('POST', $url, [
                 'json' => ['text' => $text],
                 'timeout' => self::TIMEOUT_SECONDS,
-                'max_redirects' => 0,
             ]);
             $status = $response->getStatusCode();
         } catch (HttpClientExceptionInterface $exception) {
-            throw new ChannelException('Envoi webhook impossible : '.$exception->getMessage(), previous: $exception);
+            throw new ChannelException('Envoi webhook impossible : le serveur distant est injoignable ou a refusé la connexion', previous: $exception);
         }
 
         if ($status < 200 || $status >= 300) {
