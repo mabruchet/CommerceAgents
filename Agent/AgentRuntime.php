@@ -80,8 +80,7 @@ final readonly class AgentRuntime
 
     /**
      * @param ToolRegistry $localTools the tools that act with the session of the visitor (cart, newsletter, own
-     *                                 orders) and the write tools waiting to move to the approval of the core: neither is
-     *                                 in the registry of the core, so neither reaches the MCP server
+     *                                 orders): they are not in the registry of the core, so they do not reach the MCP server
      */
     public function __construct(
         private AiGatewayInterface $gateway,
@@ -116,10 +115,15 @@ final readonly class AgentRuntime
         // The registry offers what the audience of the usage and the rights of the actor allow, read now; the
         // capabilities of the agent definition only narrow that offer.
         $actor ??= $this->actors->resolve(self::AUDIENCES[$usageId] ?? null);
-        $offer = $this->registryTools->offer(
-            new AiToolContext($actor, $usageId, $correlationId, $ctx->locale),
-            RegistryToolCapabilities::namesFor($ctx->capabilities),
-        );
+        $only = RegistryToolCapabilities::namesFor($ctx->capabilities);
+        if (null === $only && self::MERCHANT_USAGE === $usageId && null === $ctx->agentDefinitionId) {
+            // The merchant chat has no agent definition, so no channel to send to: its offer leaves those tools out.
+            $only = array_values(array_filter(
+                array_map(static fn ($descriptor): string => $descriptor->name, $this->registryTools->describe()),
+                static fn (string $name): bool => !\in_array($name, RegistryToolCapabilities::AGENT_ONLY, true),
+            ));
+        }
+        $offer = $this->registryTools->offer(new AiToolContext($actor, $usageId, $correlationId, $ctx->locale), $only);
         $tools = [
             ...$offer->definitions,
             ...array_map(

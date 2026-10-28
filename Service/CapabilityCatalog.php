@@ -30,7 +30,7 @@ final readonly class CapabilityCatalog
         Capability::INVENTORY_WRITE => ['label' => 'Change stock levels', 'group' => self::GROUP_WRITE, 'stagedChange' => true],
         Capability::CART_WRITE => ['label' => 'Modify visitor carts', 'group' => self::GROUP_WRITE, 'stagedChange' => true],
         Capability::CHECKOUT_WRITE => ['label' => 'Place orders on behalf of a visitor', 'group' => self::GROUP_WRITE, 'stagedChange' => true],
-        Capability::CHANNELS_SEND => ['label' => 'Send messages on its channels', 'group' => self::GROUP_WRITE, 'stagedChange' => false],
+        Capability::CHANNELS_SEND => ['label' => 'Send messages on its channels', 'group' => self::GROUP_WRITE, 'stagedChange' => true],
         Capability::ORDERS_WRITE => ['label' => 'Apply an existing coupon to an order', 'group' => self::GROUP_WRITE, 'stagedChange' => true],
         Capability::REVIEWS_READ => ['label' => 'Read product reviews', 'group' => self::GROUP_READ, 'stagedChange' => false],
         Capability::REVIEWS_WRITE => ['label' => 'Draft a reply to a product review', 'group' => self::GROUP_WRITE, 'stagedChange' => true],

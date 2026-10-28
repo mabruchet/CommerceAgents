@@ -6,74 +6,30 @@ namespace CommerceAgents\Tests\Tool;
 
 use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\RegistryToolCapabilities;
-use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolException;
-use CommerceAgents\Agent\Tool\ToolRegistry;
-use CommerceAgents\Tests\Tool\Admin\FakeStagingGateway;
-use CommerceAgents\Tool\Admin\ApplyCouponTool;
-use CommerceAgents\Tool\Admin\UpdatePriceTool;
 use PHPUnit\Framework\TestCase;
 use Thelia\Domain\Ai\Tool\AsAiTool;
 
 /**
- * An agent definition only ever gets the tools whose capability it was granted (plan MYO-226 §3.4): the local
- * tools through the registry of the module, the tools of the registry of the core through the names the runtime
- * passes as the only ones to offer.
+ * An agent definition only ever gets the tools whose capability it was granted (plan MYO-226 §3.4): the tools of
+ * the registry of the core through the names the runtime passes as the only ones to offer.
  */
 class CapabilityFilteringTest extends TestCase
 {
-    private function localRegistry(): ToolRegistry
+    public function testAnAgentGrantedNothingIsOfferedNothing(): void
     {
-        return new ToolRegistry([
-            new UpdatePriceTool(new FakeStagingGateway()),
-            new ApplyCouponTool(new FakeStagingGateway()),
-        ]);
-    }
-
-    private function agentContext(array $capabilities): ToolContext
-    {
-        return new ToolContext(isAdmin: true, agentDefinitionId: 7, capabilities: $capabilities);
-    }
-
-    public function testAgentOnlySeesLocalToolsOfItsGrantedCapabilities(): void
-    {
-        $specs = $this->localRegistry()->getToolSpecs($this->agentContext([Capability::PRICING_WRITE]));
-
-        $this->assertSame(['update_price'], array_column($specs, 'name'));
-    }
-
-    public function testAgentWithoutCapabilitiesSeesNothing(): void
-    {
-        $this->assertSame([], $this->localRegistry()->getToolSpecs($this->agentContext([])));
         $this->assertSame([], RegistryToolCapabilities::namesFor([]));
-    }
-
-    public function testExecutingANonGrantedLocalToolIsDenied(): void
-    {
-        $this->expectException(ToolException::class);
-        $this->expectExceptionMessage('not allowed');
-
-        $this->localRegistry()->execute('update_price', ['pse_id' => 1, 'new_price' => 10.0], $this->agentContext([Capability::ORDERS_READ]));
-    }
-
-    public function testApplyCouponRequiresOrdersWriteAndIsDeniedWithoutIt(): void
-    {
-        $this->expectException(ToolException::class);
-        $this->expectExceptionMessage('not allowed');
-
-        $this->localRegistry()->execute(
-            'apply_coupon_to_order',
-            ['order_id' => 1, 'coupon_code' => 'PROMO10'],
-            $this->agentContext([Capability::ORDERS_READ, Capability::CUSTOMER_PROFILE_READ]),
-        );
     }
 
     public function testCapabilitiesNarrowTheOfferOfTheRegistryToTheirTools(): void
     {
         $this->assertSame(['commerceagents_get_analytics', 'commerceagents_get_sales_velocity', 'commerceagents_get_campaigns'], RegistryToolCapabilities::namesFor([Capability::ANALYTICS_READ]));
-        $this->assertSame(['commerceagents_get_customer_profile'], RegistryToolCapabilities::namesFor([Capability::CUSTOMER_PROFILE_READ]));
+        $this->assertSame(['commerceagents_get_customer_profile', 'commerceagents_send_email_to_customer'], RegistryToolCapabilities::namesFor([Capability::CUSTOMER_PROFILE_READ]));
         $this->assertSame(['commerceagents_get_customer_orders'], RegistryToolCapabilities::namesFor([Capability::ORDERS_READ]));
-        $this->assertSame([], RegistryToolCapabilities::namesFor([Capability::PRICING_WRITE]), 'a write capability opens no tool of the registry');
+        $this->assertSame(['commerceagents_update_price'], RegistryToolCapabilities::namesFor([Capability::PRICING_WRITE]));
+        $this->assertSame(['commerceagents_update_stock', 'commerceagents_propose_restock'], RegistryToolCapabilities::namesFor([Capability::INVENTORY_WRITE]));
+        $this->assertSame(['commerceagents_apply_coupon_to_order'], RegistryToolCapabilities::namesFor([Capability::ORDERS_WRITE]));
+        $this->assertSame(['commerceagents_draft_review_reply'], RegistryToolCapabilities::namesFor([Capability::REVIEWS_WRITE]));
+        $this->assertSame(['commerceagents_send_to_channel'], RegistryToolCapabilities::namesFor([Capability::CHANNELS_SEND]));
     }
 
     public function testNoCapabilityListMeansNoNarrowing(): void

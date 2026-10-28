@@ -29,6 +29,8 @@ use Thelia\Test\IntegrationTestCase;
 final class ModuleToolsRegistryTest extends IntegrationTestCase
 {
     private const ADMIN_TOOLS = [
+        'commerceagents_apply_coupon_to_order',
+        'commerceagents_draft_review_reply',
         'commerceagents_get_admin_pages',
         'commerceagents_get_analytics',
         'commerceagents_get_campaigns',
@@ -40,6 +42,11 @@ final class ModuleToolsRegistryTest extends IntegrationTestCase
         'commerceagents_get_product_reviews',
         'commerceagents_get_sales_velocity',
         'commerceagents_open_admin_page',
+        'commerceagents_propose_restock',
+        'commerceagents_send_email_to_customer',
+        'commerceagents_send_to_channel',
+        'commerceagents_update_price',
+        'commerceagents_update_stock',
     ];
 
     private const PUBLIC_TOOLS = [
@@ -103,7 +110,8 @@ final class ModuleToolsRegistryTest extends IntegrationTestCase
 
         self::assertFalse($mcp['commerceagents_open_page']);
         self::assertFalse($mcp['commerceagents_open_admin_page']);
-        self::assertSame([], array_keys(array_filter($mcp, static fn (bool $exposed, string $name): bool => !$exposed && !\in_array($name, ['commerceagents_open_page', 'commerceagents_open_admin_page'], true), \ARRAY_FILTER_USE_BOTH)));
+        self::assertFalse($mcp['commerceagents_send_to_channel'], 'it needs the run of an agent: an external client has none');
+        self::assertSame([], array_keys(array_filter($mcp, static fn (bool $exposed, string $name): bool => !$exposed && !\in_array($name, ['commerceagents_open_page', 'commerceagents_open_admin_page', 'commerceagents_send_to_channel'], true), \ARRAY_FILTER_USE_BOTH)));
     }
 
     public function testASuperAdministratorOnTheMerchantUsageIsOfferedTheAdministratorToolsOnly(): void

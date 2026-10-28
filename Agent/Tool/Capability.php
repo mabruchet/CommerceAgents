@@ -32,8 +32,8 @@ final class Capability
 
     /**
      * Applying an existing coupon to an existing order (MYO-286 item 3).
-     * A write capability, so every grant of it is a StagedChange, never a
-     * direct write.
+     * A write capability, so every grant of it is an approval of the core,
+     * never a direct write.
      */
     public const ORDERS_WRITE = 'orders.write';
 
@@ -46,14 +46,14 @@ final class Capability
 
     /**
      * Drafting a reply to a product review (MYO-301 preset). A write
-     * capability: the reply is always a StagedChange proposal, never
-     * published directly.
+     * capability: the reply is always a proposal waiting for
+     * approval, never published directly.
      */
     public const REVIEWS_WRITE = 'reviews.write';
 
     /**
      * Subscribing a visitor's own e-mail to the newsletter (MYO-471/MYO-475
-     * opt-in-for-coupon scenario). A direct write, not a StagedChange: a
+     * opt-in-for-coupon scenario). A direct write, not a proposal: a
      * visitor consenting for themselves needs no merchant approval, unlike
      * the admin-side write capabilities above.
      */

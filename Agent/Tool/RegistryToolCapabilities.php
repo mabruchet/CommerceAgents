@@ -29,7 +29,17 @@ final class RegistryToolCapabilities
         'commerceagents_get_site_pages' => Capability::CONTENT_READ,
         'commerceagents_get_product_details' => Capability::CATALOG_READ,
         'commerceagents_open_page' => Capability::CONTENT_READ,
+        'commerceagents_update_price' => Capability::PRICING_WRITE,
+        'commerceagents_update_stock' => Capability::INVENTORY_WRITE,
+        'commerceagents_propose_restock' => Capability::INVENTORY_WRITE,
+        'commerceagents_apply_coupon_to_order' => Capability::ORDERS_WRITE,
+        'commerceagents_draft_review_reply' => Capability::REVIEWS_WRITE,
+        'commerceagents_send_email_to_customer' => Capability::CUSTOMER_PROFILE_READ,
+        'commerceagents_send_to_channel' => Capability::CHANNELS_SEND,
     ];
+
+    /** Offered to the scheduled and triggered agents only: the channels are the ones of an agent definition. */
+    public const AGENT_ONLY = ['commerceagents_send_to_channel'];
 
     private function __construct()
     {
