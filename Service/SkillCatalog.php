@@ -9,12 +9,12 @@ use CommerceAgents\Model\AgentChannelQuery;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentStagedChangeQuery;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Model\AgentTrigger;
 use CommerceAgents\Model\AgentTriggerQuery;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
 use CommerceAgents\Service\Run\TriggerConditions;
-use CommerceAgents\StagedChange\StagedChangeData;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -61,6 +61,7 @@ final readonly class SkillCatalog
         private AgentDefinitionManager $definitionManager,
         private UrlGeneratorInterface $urlGenerator,
         private CapabilityCatalog $capabilityCatalog,
+        private ToolApprovals $approvals,
     ) {
     }
 
@@ -499,8 +500,10 @@ final readonly class SkillCatalog
     }
 
     /**
-     * Real acceptance rate (MYO-506 AC3): applied vs rejected `agent_staged_change`
-     * rows across every `agent_definition` this skill has ever had. `null`
+     * Real acceptance rate (MYO-506 AC3): applied vs rejected decisions across every
+     * `agent_definition` this skill has ever had: the approvals of the core, plus the
+     * decided rows of the retired `agent_staged_change` history (the ones closed by
+     * the migration to the approvals are not decisions and do not count). `null`
      * when neither ever happened -- never a made-up number.
      *
      * @param list<int> $agentDefinitionIds
@@ -513,19 +516,23 @@ final readonly class SkillCatalog
 
         $rows = AgentStagedChangeQuery::create()
             ->filterByAgentDefinitionId($agentDefinitionIds)
-            ->filterByStatus([StagedChangeData::STATUS_APPLIED, StagedChangeData::STATUS_REJECTED], Criteria::IN)
+            ->filterByStatus(['applied', 'rejected'], Criteria::IN)
+            ->condition('noError', 'agent_staged_change.error IS NULL')
+            ->condition('notMigrated', 'agent_staged_change.error <> ?', 'migrated')
+            ->where(['noError', 'notMigrated'], Criteria::LOGICAL_OR)
             ->groupByStatus()
             ->select(['Status'])
             ->withColumn('COUNT(id)', 'Cnt')
             ->find();
 
-        $applied = 0;
-        $rejected = 0;
+        $decisions = $this->approvals->decisions($agentDefinitionIds);
+        $applied = $decisions['applied'];
+        $rejected = $decisions['rejected'];
         foreach ($rows as $row) {
-            if ($row['Status'] === StagedChangeData::STATUS_APPLIED) {
-                $applied = (int) $row['Cnt'];
-            } elseif ($row['Status'] === StagedChangeData::STATUS_REJECTED) {
-                $rejected = (int) $row['Cnt'];
+            if ($row['Status'] === 'applied') {
+                $applied += (int) $row['Cnt'];
+            } elseif ($row['Status'] === 'rejected') {
+                $rejected += (int) $row['Cnt'];
             }
         }
 

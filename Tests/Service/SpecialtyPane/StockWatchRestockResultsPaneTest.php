@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Service\SpecialtyPane;
 
-use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChange;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\SpecialtyPane\StockWatchRestockResultsPane;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Service\Approval\ToolApprovals;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
@@ -32,26 +32,19 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
 
     private function stagedChange(
         ?AgentDefinition $definition,
-        string $targetType,
+        string $toolName,
         array $payloadBefore,
         array $payloadAfter,
-        string $status = StagedChangeData::STATUS_PENDING,
-    ): AgentStagedChange {
-        $conversation = (new AgentConversation())->setType('merchant');
-        $conversation->save();
+        string $status = 'pending',
+    ): AiToolApproval {
+        $correlation = null;
+        if (null !== $definition) {
+            $run = (new AgentRun())->setAgentDefinitionId($definition->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+            $run->save();
+            $correlation = ToolApprovals::runCorrelation($run->getId());
+        }
 
-        $change = (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($definition?->getId())
-            ->setAdminId(1)
-            ->setTargetType($targetType)
-            ->setTargetId(random_int(1, 1_000_000))
-            ->setPayloadBefore(json_encode($payloadBefore, \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode($payloadAfter, \JSON_THROW_ON_ERROR))
-            ->setStatus($status);
-        $change->save();
-
-        return $change;
+        return ApprovalRows::create($toolName, 'product_sale_elements:'.random_int(1, 1_000_000), $payloadBefore, $payloadAfter, $status, $correlation);
     }
 
     public function testProposalIncludesTheStockChangeAndStatus(): void
@@ -59,10 +52,10 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
         $definition = $this->definition();
         $change = $this->stagedChange(
             $definition,
-            'pse_stock',
+            'commerceagents_update_stock',
             ['pseRef' => 'SKU-42', 'quantity' => 3],
             ['quantity' => 25],
-            StagedChangeData::STATUS_APPLIED,
+            'applied',
         );
 
         $data = (new StockWatchRestockResultsPane())->getViewData($definition);
@@ -113,7 +106,7 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
     public function testMissingPayloadKeysFallBackToNullRatherThanCrashing(): void
     {
         $definition = $this->definition();
-        $this->stagedChange($definition, 'pse_stock', [], []);
+        $this->stagedChange($definition, 'commerceagents_update_stock', [], []);
 
         $data = (new StockWatchRestockResultsPane())->getViewData($definition);
 
@@ -127,17 +120,17 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
     {
         $definition = $this->definition();
         $otherDefinition = $this->definition();
-        $this->stagedChange($otherDefinition, 'pse_stock', ['pseRef' => 'SKU-1', 'quantity' => 0], ['quantity' => 10]);
+        $this->stagedChange($otherDefinition, 'commerceagents_update_stock', ['pseRef' => 'SKU-1', 'quantity' => 0], ['quantity' => 10]);
 
         $data = (new StockWatchRestockResultsPane())->getViewData($definition);
 
         $this->assertSame([], $data['proposals']);
     }
 
-    public function testIgnoresChangesOfAnotherTargetType(): void
+    public function testIgnoresChangesOfAnotherTool(): void
     {
         $definition = $this->definition();
-        $this->stagedChange($definition, 'pse_price', ['price' => 10], ['price' => 12]);
+        $this->stagedChange($definition, 'commerceagents_update_price', ['price' => 10], ['price' => 12]);
 
         $data = (new StockWatchRestockResultsPane())->getViewData($definition);
 
@@ -148,7 +141,7 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
     {
         $definition = $this->definition();
         for ($i = 0; $i < 21; ++$i) {
-            $this->stagedChange($definition, 'pse_stock', ['pseRef' => 'SKU-'.$i, 'quantity' => $i], ['quantity' => $i + 1]);
+            $this->stagedChange($definition, 'commerceagents_update_stock', ['pseRef' => 'SKU-'.$i, 'quantity' => $i], ['quantity' => $i + 1]);
         }
 
         $data = (new StockWatchRestockResultsPane())->getViewData($definition);

@@ -7,17 +7,17 @@ namespace CommerceAgents\Service\SpecialtyPane;
 use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRunQuery;
-use CommerceAgents\Model\AgentStagedChange;
-use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Service\AgentPresets;
-use Propel\Runtime\ActiveQuery\Criteria;
+use CommerceAgents\Service\Approval\ToolApprovalEntry;
+use CommerceAgents\Service\Approval\ToolApprovals;
+use CommerceAgents\Service\Merchant\VariantChanges;
 
 /**
  * Real "Results" tab for the stock-watch-restock specialty (MYO-336 lot 2,
  * MYO-338): a read-only "Propositions à valider" feed built from
- * agent_staged_change rows (target_type = pse_stock) for the current agent,
- * newest first. This pane never approves/rejects a change itself -- it links
- * to the existing commerceagents_changes console for that (StagedChangesController).
+ * approvals of the core (stock and restock tools) for the current agent,
+ * newest first. This pane never approves/rejects a change itself: the
+ * administrator decides in the approval console of the core.
  *
  * `hasEverRun` (MYO-338 scope amendment, CTO arbitration on MYO-336 triage):
  * an agent that ran and found nothing to propose must not look identical to
@@ -27,8 +27,13 @@ use Propel\Runtime\ActiveQuery\Criteria;
  */
 final readonly class StockWatchRestockResultsPane implements SpecificSpecialtyResultsPaneInterface
 {
-    private const TARGET_TYPE = 'pse_stock';
+    private const TOOLS = ['commerceagents_update_stock', 'commerceagents_propose_restock'];
     private const MAX_PROPOSALS = 20;
+
+    public function __construct(
+        private ToolApprovals $approvals = new ToolApprovals(),
+    ) {
+    }
 
     public function supports(?string $presetCode, array $capabilities): bool
     {
@@ -43,22 +48,10 @@ final readonly class StockWatchRestockResultsPane implements SpecificSpecialtyRe
 
     public function getViewData(AgentDefinition $definition): array
     {
-        $totalCount = AgentStagedChangeQuery::create()
-            ->filterByAgentDefinitionId($definition->getId())
-            ->filterByTargetType(self::TARGET_TYPE)
-            ->count();
-
-        $changes = AgentStagedChangeQuery::create()
-            ->filterByAgentDefinitionId($definition->getId())
-            ->filterByTargetType(self::TARGET_TYPE)
-            ->orderByCreatedAt(Criteria::DESC)
-            ->limit(self::MAX_PROPOSALS)
-            ->find();
-
         return [
             'agentId' => $definition->getId(),
-            'proposals' => array_map($this->toProposal(...), $changes->getData()),
-            'totalCount' => $totalCount,
+            'proposals' => array_map($this->toProposal(...), $this->approvals->forAgent($definition->getId(), self::TOOLS, self::MAX_PROPOSALS)),
+            'totalCount' => $this->approvals->countForAgent($definition->getId(), self::TOOLS),
             'maxProposals' => self::MAX_PROPOSALS,
             'hasEverRun' => AgentRunQuery::create()->filterByAgentDefinitionId($definition->getId())->exists(),
         ];
@@ -67,19 +60,16 @@ final readonly class StockWatchRestockResultsPane implements SpecificSpecialtyRe
     /**
      * @return array{id: int, pseId: int, createdAt: ?\DateTimeInterface, status: string, pseRef: ?string, quantityBefore: mixed, quantityAfter: mixed}
      */
-    private function toProposal(AgentStagedChange $change): array
+    private function toProposal(ToolApprovalEntry $entry): array
     {
-        $before = json_decode((string) $change->getPayloadBefore(), true) ?? [];
-        $after = json_decode((string) $change->getPayloadAfter(), true) ?? [];
-
         return [
-            'id' => $change->getId(),
-            'pseId' => $change->getTargetId(),
-            'createdAt' => $change->getCreatedAt(),
-            'status' => $change->getStatus(),
-            'pseRef' => $before['pseRef'] ?? null,
-            'quantityBefore' => $before['quantity'] ?? null,
-            'quantityAfter' => $after['quantity'] ?? null,
+            'id' => $entry->id,
+            'pseId' => VariantChanges::pseIdOf($entry->target),
+            'createdAt' => $entry->createdAt,
+            'status' => $entry->status,
+            'pseRef' => $entry->before['pseRef'] ?? null,
+            'quantityBefore' => $entry->before['quantity'] ?? null,
+            'quantityAfter' => $entry->after['quantity'] ?? null,
         ];
     }
 }

@@ -103,7 +103,7 @@
                         <tr>
                             <td>{{ change.createdAt|date('d/m/Y H:i') }}</td>
                             <td><span class="badge text-bg-secondary">{{ change.targetType }}</span></td>
-                            <td>#{{ change.targetId }}</td>
+                            <td>{{ change.targetId }}</td>
                             <td><code>{{ change.payloadBefore|json_encode(constant('JSON_UNESCAPED_UNICODE')) }}</code></td>
                             <td><code>{{ change.payloadAfter|json_encode(constant('JSON_UNESCAPED_UNICODE')) }}</code></td>
                             <td>

@@ -10,8 +10,8 @@ use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
-use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
@@ -49,6 +49,7 @@ final readonly class AgentRunsController
         private TriggerCatalog $triggerCatalog,
         private Translator $translator,
         private Environment $twig,
+        private ToolApprovals $approvals,
     ) {
     }
 
@@ -114,19 +115,14 @@ final readonly class AgentRunsController
         }
 
         $actionLogs = [];
-        $stagedChanges = [];
         if ($run->getConversationId() !== null) {
             $actionLogs = AgentActionLogQuery::create()
                 ->filterByConversationId($run->getConversationId())
                 ->orderById(Criteria::ASC)
                 ->find()
                 ->getData();
-            $stagedChanges = AgentStagedChangeQuery::create()
-                ->filterByConversationId($run->getConversationId())
-                ->orderById(Criteria::ASC)
-                ->find()
-                ->getData();
         }
+        $approvals = $this->approvals->forRun($run->getId());
 
         $definition = $run->getAgentDefinition();
 
@@ -153,16 +149,16 @@ final readonly class AgentRunsController
                 'error' => $log->getError(),
                 'createdAt' => $log->getCreatedAt(),
             ], $actionLogs),
-            'stagedChanges' => array_map(static fn ($change): array => [
-                'id' => $change->getId(),
-                'targetType' => $change->getTargetType(),
-                'targetId' => $change->getTargetId(),
-                'payloadBefore' => json_decode((string) $change->getPayloadBefore(), true) ?? [],
-                'payloadAfter' => json_decode((string) $change->getPayloadAfter(), true) ?? [],
-                'status' => $change->getStatus(),
-                'error' => $change->getError(),
-                'createdAt' => $change->getCreatedAt(),
-            ], $stagedChanges),
+            'stagedChanges' => array_map(static fn ($approval): array => [
+                'id' => $approval->id,
+                'targetType' => $approval->toolName,
+                'targetId' => $approval->target,
+                'payloadBefore' => $approval->before,
+                'payloadAfter' => $approval->after,
+                'status' => $approval->status,
+                'error' => $approval->error,
+                'createdAt' => $approval->createdAt,
+            ], $approvals),
             'listUrl' => $this->urlGenerator->generate('commerceagents_agents_runs'),
         ]));
     }

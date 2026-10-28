@@ -186,7 +186,6 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         (new AgentChannel())
             ->setAgentDefinitionId($definition->getId())
             ->setConnectorCode('mail')
-            ->setMode('direct')
             ->setEnabled(1)
             ->save($this->getPropelConnection());
 
@@ -197,12 +196,22 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         self::assertSame('mail', $channels[0]['connectorCode']);
         self::assertSame(['to' => 'merchant@example.com'], $channels[0]['settings'], 'the agent must see the centrally-configured settings, not an empty per-agent row');
 
+        $run = (new \CommerceAgents\Model\AgentRun())->setAgentDefinitionId($definition->getId())->setStatus(\CommerceAgents\Service\Run\AgentRunQueue::STATUS_RUNNING);
+        $run->save($this->getPropelConnection());
+
         $tool = $this->getService(SendToChannelTool::class);
-        $context = new ToolContext(isAdmin: true, adminId: 1, conversationId: null, agentDefinitionId: $definition->getId(), capabilities: ['channels.send']);
+        $proposal = $tool->propose(
+            ['message' => 'Rapport de test MYO-300'],
+            new \Thelia\Domain\Ai\Tool\AiToolContext(\Thelia\Domain\Ai\AiActor::admin(1), 'commerceagents.agent_run', \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()), 'en_US'),
+        );
 
-        $result = $tool->execute(['message' => 'Rapport de test MYO-300'], $context);
+        // The approval of the core sends it: here the approved change is handed to the tool as the core does.
+        $approval = \CommerceAgents\Tests\Support\ApprovalRows::create('commerceagents_send_to_channel', $proposal->target, $proposal->before, $proposal->after, correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()));
+        $tool->apply(new \Thelia\Domain\Ai\Tool\AiApprovedChange($approval->getId(), 'commerceagents_send_to_channel', $proposal->target, [], $proposal->before, $proposal->after, 1, \Thelia\Domain\Ai\AiActorType::Admin));
 
-        self::assertSame('sent', $result['results'][0]['status'] ?? null, (string) json_encode($result));
+        $sent = \CommerceAgents\Model\AgentOutboundMessageQuery::create()->filterByAgentRunId($run->getId())->findOne();
+        self::assertNotNull($sent);
+        self::assertSame('sent', $sent->getStatus());
     }
 
     private function csrfToken(): string

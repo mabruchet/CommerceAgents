@@ -8,9 +8,10 @@ use CommerceAgents\Model\AgentActionLog;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChange;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
@@ -142,14 +143,23 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
             ->setArguments(json_encode(['customerId' => 42], \JSON_THROW_ON_ERROR))
             ->save($this->getPropelConnection());
 
-        (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('pse_stock')
-            ->setTargetId(7)
-            ->setPayloadBefore(json_encode(['quantity' => 3], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['quantity' => 10], \JSON_THROW_ON_ERROR))
+        (new AiToolApproval())
+            ->setToolName('commerceagents_update_stock')
+            ->setModule('commerceagents')
+            ->setAclResource('admin.product')
+            ->setAclAccess('update')
+            ->setTarget('product_sale_elements:7')
+            ->setSummary('Stock of PSE 7')
+            ->setOriginalArguments('{}')
+            ->setArguments('{}')
+            ->setBeforeState(json_encode(['quantity' => 3], \JSON_THROW_ON_ERROR))
+            ->setAfterState(json_encode(['quantity' => 10], \JSON_THROW_ON_ERROR))
+            ->setStatus('pending')
+            ->setChannel('gateway')
+            ->setCorrelationId(ToolApprovals::runCorrelation($run->getId()))
+            ->setProposedByType('system')
+            ->setProposedByHash(str_repeat('a', 64))
+            ->setExpiresAt(new \DateTime('+1 day'))
             ->save($this->getPropelConnection());
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
@@ -159,7 +169,8 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         self::assertStringContainsString('data-testid="commerceagents-run-action-logs"', $html);
         self::assertStringContainsString('commerceagents_get_customer_orders', $html);
         self::assertStringContainsString('data-testid="commerceagents-run-staged-changes"', $html);
-        self::assertStringContainsString('pse_stock', $html);
+        self::assertStringContainsString('commerceagents_update_stock', $html);
+        self::assertStringContainsString('product_sale_elements:7', $html);
     }
 
     private function createAgentDefinition(string $title): AgentDefinition

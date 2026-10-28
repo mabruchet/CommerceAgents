@@ -12,6 +12,7 @@ use CommerceAgents\Model\AgentStagedChange;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentPresets;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\CapabilityCatalog;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
@@ -20,7 +21,7 @@ use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Service\ScopeCatalog;
 use CommerceAgents\Service\SkillCatalog;
 use CommerceAgents\Service\TriggerCatalog;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Tests\Support\ApprovalRows;
 use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -61,7 +62,7 @@ class SkillCatalogTest extends IntegrationTestCase
             static fn (string $name, array $params = []): string => '/'.$name.'/'.($params['id'] ?? ''),
         );
 
-        $this->catalog = new SkillCatalog($definitionManager, $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())));
+        $this->catalog = new SkillCatalog($definitionManager, $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())), new ToolApprovals());
     }
 
     public function testSoonSkillIsNeverActivable(): void
@@ -133,7 +134,7 @@ class SkillCatalogTest extends IntegrationTestCase
         self::assertSame('inactive', self::findRow($this->catalog->all(), $code)['state']);
     }
 
-    public function testAcceptanceRateAggregatesRealAppliedAndRejectedStagedChanges(): void
+    public function testAcceptanceRateAggregatesRealDecisionsOfTheApprovalsAndTheRetiredHistory(): void
     {
         $code = AgentPresets::CART_ABANDONED;
         $this->catalog->activate($code);
@@ -142,11 +143,19 @@ class SkillCatalogTest extends IntegrationTestCase
         $conversation = (new AgentConversation())->setType('run');
         $conversation->save();
 
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_REJECTED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_PENDING); // must not count
+        // Retired history: two accepted, one refused, one pending and one closed by the migration (none of the last two counts).
+        self::stageChange($conversation->getId(), $definitionId, 'applied');
+        self::stageChange($conversation->getId(), $definitionId, 'applied');
+        self::stageChange($conversation->getId(), $definitionId, 'rejected');
+        self::stageChange($conversation->getId(), $definitionId, 'pending');
+        self::stageChange($conversation->getId(), $definitionId, 'rejected', 'migrated');
+
+        // Approvals of the core: one accepted by the agent's run, one still pending, one of another agent's run.
+        $run = (new AgentRun())->setAgentDefinitionId($definitionId)->setStatus('done');
+        $run->save();
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:1', status: 'applied', correlationId: ToolApprovals::runCorrelation($run->getId()));
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:2', status: 'pending', correlationId: ToolApprovals::runCorrelation($run->getId()));
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:3', status: 'rejected', correlationId: ToolApprovals::runCorrelation(987654321));
 
         $row = self::findRow($this->catalog->all(), $code);
         self::assertSame(0.75, $row['acceptanceRate']);
@@ -368,14 +377,15 @@ class SkillCatalogTest extends IntegrationTestCase
         self::fail(\sprintf('No skill row for code "%s"', $code));
     }
 
-    private static function stageChange(int $conversationId, int $agentDefinitionId, string $status): void
+    private static function stageChange(int $conversationId, int $agentDefinitionId, string $status, ?string $error = null): void
     {
         $change = (new AgentStagedChange())
             ->setConversationId($conversationId)
             ->setAgentDefinitionId($agentDefinitionId)
             ->setTargetType('customer_email')
             ->setTargetId(1)
-            ->setStatus($status);
+            ->setStatus($status)
+            ->setError($error);
         $change->save();
     }
 }

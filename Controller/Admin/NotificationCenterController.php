@@ -23,7 +23,7 @@ use Thelia\Core\Security\SecurityContext;
 final readonly class NotificationCenterController
 {
     private const VALID_SOURCE_TYPES = [
-        NotificationCenterService::TYPE_STAGED_CHANGE,
+        NotificationCenterService::TYPE_TOOL_APPROVAL,
         NotificationCenterService::TYPE_OUTBOUND_MESSAGE,
     ];
 

@@ -103,12 +103,9 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-284 B4: the "apply automatically, without review" checkbox was
-     * persisted but never read by StagedChangeManager/AgentRunner -- a
-     * security-looking control that did nothing. Removed rather than wired
-     * up, since auto-applying agent proposals would contradict the
-     * maker-checker model MYO-276 (H2/H3) just put in place. Posting the old
-     * field name must have no effect any more.
+     * MYO-284 B4: the "apply automatically, without review" checkbox did nothing,
+     * and the column is dropped now that every write waits for the approval of
+     * the core. Posting the old field name must have no effect.
      */
     public function testSavingWithAutoApplyPostedHasNoEffect(): void
     {
@@ -125,8 +122,8 @@ final class AgentsControllerTest extends WebIntegrationTestCase
 
         self::assertSame(302, $this->client->getResponse()->getStatusCode());
 
-        $reloaded = AgentDefinitionQuery::create()->findPk($agent->getId());
-        self::assertFalse((bool) $reloaded->getAutoApply(), 'auto_apply must never be settable from the form any more');
+        self::assertFalse(\CommerceAgents\Model\Map\AgentDefinitionTableMap::getTableMap()->hasColumn('auto_apply'), 'there is no column left for an agent to apply by itself');
+        self::assertSame('Test agent', AgentDefinitionQuery::create()->findPk($agent->getId())->getTitle());
     }
 
     /**
@@ -233,19 +230,15 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         $agent = $this->createAgentDefinition();
         $agent->setPresetCode(AgentPresets::STOCK_WATCH_RESTOCK)->save($this->getPropelConnection());
 
-        $conversation = (new \CommerceAgents\Model\AgentConversation())->setType('merchant');
-        $conversation->save($this->getPropelConnection());
-        $change = new \CommerceAgents\Model\AgentStagedChange();
-        $change
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('pse_stock')
-            ->setTargetId(1)
-            ->setPayloadBefore(json_encode(['pseRef' => 'SKU-42', 'quantity' => 2], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['quantity' => 30], \JSON_THROW_ON_ERROR))
-            ->setStatus(\CommerceAgents\StagedChange\StagedChangeData::STATUS_PENDING)
-            ->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        $change = \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_update_stock',
+            'product_sale_elements:1',
+            ['pseRef' => 'SKU-42', 'quantity' => 2],
+            ['quantity' => 30],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        );
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
 
@@ -306,19 +299,15 @@ final class AgentsControllerTest extends WebIntegrationTestCase
             ->setStatus(\Comment\Model\Comment::ACCEPTED)
             ->save($this->getPropelConnection());
 
-        $conversation = (new \CommerceAgents\Model\AgentConversation())->setType('merchant');
-        $conversation->save($this->getPropelConnection());
-        $change = new \CommerceAgents\Model\AgentStagedChange();
-        $change
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('review_reply')
-            ->setTargetId($comment->getId())
-            ->setPayloadBefore(json_encode(['content' => $comment->getContent(), 'rating' => 4], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['reply' => 'Merci pour votre retour !'], \JSON_THROW_ON_ERROR))
-            ->setStatus(\CommerceAgents\StagedChange\StagedChangeData::STATUS_PENDING)
-            ->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        $change = \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_draft_review_reply',
+            'review:'.$comment->getId(),
+            ['content' => $comment->getContent(), 'rating' => 4],
+            ['reply' => 'Merci pour votre retour !'],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        );
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
 

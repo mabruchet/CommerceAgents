@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Service\Notification;
 
-use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentNotificationAckQuery;
 use CommerceAgents\Model\AgentOutboundMessage;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChange;
 use CommerceAgents\Service\Notification\NotificationCenterService;
 use CommerceAgents\Service\Run\AgentRunQueue;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
  * MYO-484 AC2: aggregation across the notification center's three groups
- * (staged_change / outbound_message / brief), and the ack/isolation contract
+ * (tool_approval / outbound_message / brief), and the ack/isolation contract
  * `agent_notification_ack` exists to satisfy.
  */
 final class NotificationCenterServiceTest extends IntegrationTestCase
@@ -31,21 +30,9 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
         $this->service = $this->getService(NotificationCenterService::class);
     }
 
-    private function stagedChange(string $targetType, array $payloadBefore = []): AgentStagedChange
+    private function stagedChange(string $toolName, array $payloadBefore = []): AiToolApproval
     {
-        $conversation = (new AgentConversation())->setType('merchant');
-        $conversation->save();
-
-        $change = (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setTargetType($targetType)
-            ->setTargetId(random_int(1, 999999))
-            ->setPayloadBefore(json_encode($payloadBefore, \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode([], \JSON_THROW_ON_ERROR))
-            ->setStatus(StagedChangeData::STATUS_PENDING);
-        $change->save();
-
-        return $change;
+        return ApprovalRows::create($toolName, 'target:'.random_int(1, 999999), $payloadBefore);
     }
 
     private function outboundMessage(): AgentOutboundMessage
@@ -83,10 +70,10 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testCountsReflectAMixOfTheThreeGroups(): void
     {
-        // pse_stock is always "now" (BriefUrgencyClassifier).
-        $this->stagedChange('pse_stock');
-        // pse_price is always "watch".
-        $this->stagedChange('pse_price');
+        // commerceagents_update_stock is always "now" (BriefUrgencyClassifier).
+        $this->stagedChange('commerceagents_update_stock');
+        // commerceagents_update_price is always "watch".
+        $this->stagedChange('commerceagents_update_price');
         $this->outboundMessage();
 
         $summary = $this->service->summaryForAdmin(1);
@@ -101,7 +88,7 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testAReviewReplyWithALowRatingCountsAsBrief(): void
     {
-        $this->stagedChange('review_reply', ['rating' => 1]);
+        $this->stagedChange('commerceagents_draft_review_reply', ['rating' => 1]);
 
         $summary = $this->service->summaryForAdmin(1);
 
@@ -111,9 +98,9 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testAnAckedItemDisappearsFromTheCount(): void
     {
-        $change = $this->stagedChange('pse_stock');
+        $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_STAGED_CHANGE, $change->getId());
+        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
         $summary = $this->service->summaryForAdmin(1);
 
         $this->assertSame(0, $summary['counts']['stagedChange']);
@@ -123,7 +110,7 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testAckingAnOutboundMessageDoesNotAffectStagedChangeCounts(): void
     {
-        $this->stagedChange('pse_stock');
+        $this->stagedChange('commerceagents_update_stock');
         $message = $this->outboundMessage();
 
         $this->service->ack(1, NotificationCenterService::TYPE_OUTBOUND_MESSAGE, $message->getId());
@@ -135,16 +122,16 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testAckIsIdempotent(): void
     {
-        $change = $this->stagedChange('pse_stock');
+        $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_STAGED_CHANGE, $change->getId());
-        $this->service->ack(1, NotificationCenterService::TYPE_STAGED_CHANGE, $change->getId());
+        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
+        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
 
         $this->assertSame(
             1,
             AgentNotificationAckQuery::create()
                 ->filterByAdminId(1)
-                ->filterBySourceType(NotificationCenterService::TYPE_STAGED_CHANGE)
+                ->filterBySourceType(NotificationCenterService::TYPE_TOOL_APPROVAL)
                 ->filterBySourceId($change->getId())
                 ->count(),
         );
@@ -155,9 +142,9 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testAckByOneAdminDoesNotExtinguishAnotherAdminsBadge(): void
     {
-        $change = $this->stagedChange('pse_stock');
+        $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_STAGED_CHANGE, $change->getId());
+        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
 
         $summaryForOtherAdmin = $this->service->summaryForAdmin(2);
 

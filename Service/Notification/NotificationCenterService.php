@@ -8,32 +8,30 @@ use CommerceAgents\Model\AgentNotificationAck;
 use CommerceAgents\Model\AgentNotificationAckQuery;
 use CommerceAgents\Model\AgentOutboundMessage;
 use CommerceAgents\Model\AgentOutboundMessageQuery;
-use CommerceAgents\Model\AgentStagedChange;
-use CommerceAgents\Model\AgentStagedChangeQuery;
-use CommerceAgents\StagedChange\BriefUrgencyClassifier;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Service\Approval\BriefUrgencyClassifier;
+use CommerceAgents\Service\Approval\ToolApprovalEntry;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Thelia\Core\Translation\Translator;
 
 /**
  * Aggregates the notification center topbar's three sources (MYO-481/483,
- * data layer MYO-484): pending `agent_staged_change` rows, their "Brief now"
+ * data layer MYO-484): pending approvals of the core (proposals of the tools of the module), their "Brief now"
  * subset (via {@see BriefUrgencyClassifier} -- not a 4th table, see the
  * parent issue), and `agent_outbound_message` rows. "Unread" is derived from
  * the absence of a matching `agent_notification_ack` row for the requesting
  * admin: two admins never extinguish each other's badge, and acking a Brief
- * "now" item acks the same staged_change row backing it -- there is no
+ * "now" item acks the same approval backing it -- there is no
  * separate ack per visual group.
  */
 final readonly class NotificationCenterService
 {
-    public const TYPE_STAGED_CHANGE = 'staged_change';
+    public const TYPE_TOOL_APPROVAL = 'tool_approval';
     public const TYPE_OUTBOUND_MESSAGE = 'outbound_message';
 
     public function __construct(
         private UrlGeneratorInterface $urlGenerator,
-        private Translator $translator,
+        private ToolApprovals $approvals,
     ) {
     }
 
@@ -45,13 +43,13 @@ final readonly class NotificationCenterService
      */
     public function summaryForAdmin(int $adminId): array
     {
-        $ackedStagedChangeIds = $this->ackedSourceIds($adminId, self::TYPE_STAGED_CHANGE);
+        $ackedStagedChangeIds = $this->ackedSourceIds($adminId, self::TYPE_TOOL_APPROVAL);
         $ackedOutboundMessageIds = $this->ackedSourceIds($adminId, self::TYPE_OUTBOUND_MESSAGE);
 
         $stagedChangeItems = [];
         $briefCount = 0;
-        foreach ($this->pendingStagedChanges() as $change) {
-            if (\in_array($change->getId(), $ackedStagedChangeIds, true)) {
+        foreach ($this->approvals->pending() as $change) {
+            if (\in_array($change->id, $ackedStagedChangeIds, true)) {
                 continue;
             }
 
@@ -124,18 +122,6 @@ final readonly class NotificationCenterService
     }
 
     /**
-     * @return AgentStagedChange[]
-     */
-    private function pendingStagedChanges(): array
-    {
-        return AgentStagedChangeQuery::create()
-            ->filterByStatus(StagedChangeData::STATUS_PENDING)
-            ->orderById(Criteria::DESC)
-            ->find()
-            ->getData();
-    }
-
-    /**
      * @return AgentOutboundMessage[]
      */
     private function outboundMessages(): array
@@ -146,51 +132,28 @@ final readonly class NotificationCenterService
             ->getData();
     }
 
-    /**
-     * `agent_staged_change` has no urgency column (see BriefUrgencyClassifier);
-     * the review rating it needs for `review_reply` is read from the
-     * snapshot already stored in `payload_before` at staging time (same
-     * value TheliaStagingGateway writes), so this never needs to re-fetch
-     * the live review.
-     */
-    private function classifyUrgency(AgentStagedChange $change): string
+    private function classifyUrgency(ToolApprovalEntry $change): string
     {
-        $rating = null;
-        if ($change->getTargetType() === 'review_reply') {
-            $before = json_decode((string) $change->getPayloadBefore(), true) ?? [];
-            $rating = \is_numeric($before['rating'] ?? null) ? (int) $before['rating'] : null;
-        }
+        $rating = \is_numeric($change->before['rating'] ?? null) ? (int) $change->before['rating'] : null;
 
-        return BriefUrgencyClassifier::classify($change->getTargetType(), $rating);
+        return BriefUrgencyClassifier::classify($change->toolName, $rating);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function stagedChangeItem(AgentStagedChange $change, string $urgency): array
+    private function stagedChangeItem(ToolApprovalEntry $change, string $urgency): array
     {
         return [
-            'sourceType' => self::TYPE_STAGED_CHANGE,
-            'sourceId' => $change->getId(),
-            'targetType' => $change->getTargetType(),
-            'targetId' => $change->getTargetId(),
-            'label' => $this->stagedChangeLabel($change),
+            'sourceType' => self::TYPE_TOOL_APPROVAL,
+            'sourceId' => $change->id,
+            'targetType' => $change->toolName,
+            'targetId' => $change->target,
+            'label' => $change->summary,
             'urgency' => $urgency,
-            'createdAt' => $change->getCreatedAt()?->format(\DATE_ATOM),
+            'createdAt' => $change->createdAt?->format(\DATE_ATOM),
             'url' => $this->urlGenerator->generate('commerceagents_changes'),
         ];
-    }
-
-    private function stagedChangeLabel(AgentStagedChange $change): string
-    {
-        $before = json_decode((string) $change->getPayloadBefore(), true) ?? [];
-        $ref = $before['pseRef'] ?? ('#'.$change->getTargetId());
-
-        return match ($change->getTargetType()) {
-            'pse_price' => $this->translator->trans('Price adjustment proposed for %ref%', ['%ref%' => $ref], 'commerceagents'),
-            'pse_stock' => $this->translator->trans('Stock correction needed for %ref%', ['%ref%' => $ref], 'commerceagents'),
-            default => $this->translator->trans('Item #%id%', ['%id%' => $change->getTargetId()], 'commerceagents'),
-        };
     }
 
     /**

@@ -6,26 +6,31 @@ namespace CommerceAgents\Command;
 
 use Comment\Model\Comment;
 use Comment\Model\CommentQuery;
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Agent\AgentRuntime;
+use CommerceAgents\Service\Merchant\OrderCoupons;
+use CommerceAgents\Service\Merchant\VariantChanges;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
-use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentPresets;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
 use CommerceAgents\Service\TriggerCatalog;
-use CommerceAgents\StagedChange\StagedChangeData;
-use CommerceAgents\Tool\Admin\Gateway\StagingGatewayInterface;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Thelia\Domain\Ai\AiActor;
+use Thelia\Domain\Ai\AiToolCall;
+use Thelia\Domain\Ai\Tool\AiToolCallStatus;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiToolRegistryInterface;
 use Thelia\Condition\ConditionCollection;
 use Thelia\Condition\ConditionFactory;
 use Thelia\Condition\Implementation\MatchForTotalAmount;
@@ -68,7 +73,7 @@ use Symfony\Component\Routing\RouterInterface;
  * Populates the CommerceAgents demo environment (MYO-468) on top of a fresh
  * `bin/install --with-demo`: credible product reviews (AC3), a low-stock
  * active promo campaign with a sales-velocity trail (AC4), and a queue of
- * already-approved-quality staged changes (AC6) so the client demo never
+ * already-approved-quality proposals (AC6) so the client demo never
  * depends on a live LLM call. Everything here is additive to the core
  * `thelia:demo:import` catalog/customers/orders — never re-implements them
  * (orders blocked >24h/>48h already come out of core's OrdersImporter, see
@@ -80,7 +85,7 @@ use Symfony\Component\Routing\RouterInterface;
  */
 #[AsCommand(
     name: 'commerce-agents:demo-seed',
-    description: 'Seeds credible demo data for CommerceAgents: reviews, a low-stock promo campaign, and pending staged changes (MYO-468)',
+    description: 'Seeds credible demo data for CommerceAgents: reviews, a low-stock promo campaign, and pending proposals waiting for approval (MYO-468)',
 )]
 final class DemoSeedCommand extends Command
 {
@@ -104,7 +109,8 @@ final class DemoSeedCommand extends Command
         private readonly ModuleAvailabilityInterface $moduleAvailability,
         private readonly AgentDefinitionManager $agentManager,
         private readonly ConversationService $conversationService,
-        private readonly StagingGatewayInterface $stagingGateway,
+        private readonly AiToolRegistryInterface $toolRegistry,
+        private readonly ToolApprovals $approvals,
         private readonly RouterInterface $router,
         private readonly ConditionFactory $conditionFactory,
         private readonly CouponFacadeInterface $couponFacade,
@@ -139,12 +145,12 @@ final class DemoSeedCommand extends Command
 
         $reviewCount = $this->seedReviews($output);
         [$heroProduct, $heroPse] = $this->seedHeroCampaign($output);
-        $stagedCount = $this->seedStagedChanges($output, $adminId, $heroPse);
+        $stagedCount = $this->seedProposals($output, $adminId, $heroPse);
         $this->seedCouponScenarios($output);
 
         $output->writeln('');
         $output->writeln(\sprintf(
-            '<info>Demo seed complete:</info> %d review(s) present, hero product "%s" at %.0f unit(s) with an active campaign, %d pending staged change(s).',
+            '<info>Demo seed complete:</info> %d review(s) present, hero product "%s" at %.0f unit(s) with an active campaign, %d pending proposal(s).',
             $reviewCount,
             $heroProduct?->setLocale('fr_FR')->getTitle() ?? self::HERO_PRODUCT_REF,
             $heroPse?->getQuantity() ?? 0.0,
@@ -499,11 +505,17 @@ final class DemoSeedCommand extends Command
     }
 
     // ------------------------------------------------------------------
-    // AC5 documentation helper — AC6: agents + pending staged changes
+    // AC5 documentation helper — AC6: agents + pending proposals
     // ------------------------------------------------------------------
 
-    private function seedStagedChanges(OutputInterface $output, ?int $adminId, ?ProductSaleElements $heroPse): int
+    private function seedProposals(OutputInterface $output, ?int $adminId, ?ProductSaleElements $heroPse): int
     {
+        if (null === $adminId) {
+            $output->writeln('<comment>No administrator found for --admin-login: the proposals go through the registry of the core on behalf of an administrator, none was seeded.</comment>');
+
+            return \count($this->approvals->pending());
+        }
+
         $reviewsAgent = $this->ensurePresetAgent(AgentPresets::CUSTOMER_REVIEWS_REPLY);
         $stockAgent = $this->ensurePresetAgent(AgentPresets::STOCK_WATCH_RESTOCK);
         $blockedOrdersAgent = $this->ensureBlockedOrdersAgent();
@@ -511,45 +523,36 @@ final class DemoSeedCommand extends Command
         $created = 0;
 
         if ($reviewsAgent !== null) {
-            $reviewTargets = $this->selectReviewTargets(3);
-            $ctx = $this->contextFor($reviewsAgent, $adminId, 'reviews');
-            foreach ($reviewTargets as $comment) {
-                if ($this->hasPendingChange('review_reply', $comment->getId())) {
-                    continue;
-                }
-                $reply = $this->draftReviewReply($comment);
-                $result = $this->stagingGateway->stageReviewReply($comment->getId(), $reply, $ctx);
-                if (!isset($result['error'])) {
-                    ++$created;
-                }
+            $run = $this->ensureSeedRun($reviewsAgent, 'reviews', 'Démo — brouillons de réponses aux avis clients générés');
+            foreach ($this->selectReviewTargets(3) as $comment) {
+                $created += $this->propose($adminId, $run, 'commerceagents_draft_review_reply', 'review:'.$comment->getId(), [
+                    'review_id' => $comment->getId(),
+                    'reply' => $this->draftReviewReply($comment),
+                ]);
             }
-            $this->ensureSeedRun($reviewsAgent, $ctx, 'Démo — brouillons de réponses aux avis clients générés');
         }
 
         if ($stockAgent !== null && $heroPse !== null) {
-            $ctx = $this->contextFor($stockAgent, $adminId, 'stock');
-            if (!$this->hasPendingChange('pse_stock', $heroPse->getId())) {
-                $result = $this->stagingGateway->stageStockUpdate($heroPse->getId(), self::HERO_RESTOCK_QTY, $ctx);
-                if (!isset($result['error'])) {
-                    ++$created;
-                }
-            }
-            $this->ensureSeedRun($stockAgent, $ctx, 'Démo — proposition de réassort sur produit en rupture imminente');
+            $run = $this->ensureSeedRun($stockAgent, 'stock', 'Démo — proposition de réassort sur produit en rupture imminente');
+            $created += $this->propose($adminId, $run, 'commerceagents_update_stock', VariantChanges::target($heroPse->getId()), [
+                'pse_id' => $heroPse->getId(),
+                'new_quantity' => self::HERO_RESTOCK_QTY,
+            ]);
         }
 
         if ($blockedOrdersAgent !== null) {
-            $ctx = $this->contextFor($blockedOrdersAgent, $adminId, 'blocked_orders');
+            $run = $this->ensureSeedRun($blockedOrdersAgent, 'blocked_orders', 'Démo — alertes commandes bloquées (paiement en attente / expédition en retard)');
 
             $notPaidOrder = OrderQuery::create()
                 ->useOrderStatusQuery()->filterByCode(OrderStatus::CODE_NOT_PAID)->endUse()
                 ->filterByCreatedAt(new \DateTime('-24 hours'), Criteria::LESS_THAN)
                 ->orderByCreatedAt(Criteria::DESC)
                 ->findOne();
-            if ($notPaidOrder !== null && !$this->hasPendingChange('order_coupon', $notPaidOrder->getId())) {
-                $result = $this->stagingGateway->stageCouponApplication($notPaidOrder->getId(), 'THANKYOU5', $ctx);
-                if (!isset($result['error'])) {
-                    ++$created;
-                }
+            if ($notPaidOrder !== null) {
+                $created += $this->propose($adminId, $run, 'commerceagents_apply_coupon_to_order', OrderCoupons::target($notPaidOrder->getId()), [
+                    'order_id' => $notPaidOrder->getId(),
+                    'coupon_code' => 'THANKYOU5',
+                ]);
             }
 
             $processingOrder = OrderQuery::create()
@@ -557,7 +560,7 @@ final class DemoSeedCommand extends Command
                 ->filterByCreatedAt(new \DateTime('-48 hours'), Criteria::LESS_THAN)
                 ->orderByCreatedAt(Criteria::DESC)
                 ->findOne();
-            if ($processingOrder !== null && !$this->hasPendingChange('customer_email', $processingOrder->getCustomerId())) {
+            if ($processingOrder !== null) {
                 $customer = $processingOrder->getCustomer();
                 $body = \sprintf(
                     "Bonjour %s,\n\nVotre commande %s n'a pas encore été expédiée alors qu'elle a été passée il y a plus de 48 heures. "
@@ -566,24 +569,37 @@ final class DemoSeedCommand extends Command
                     $customer->getFirstname(),
                     $processingOrder->getRef(),
                 );
-                $result = $this->stagingGateway->stageCustomerEmail(
-                    (int) $customer->getId(),
-                    (string) $customer->getEmail(),
-                    \sprintf('Votre commande %s est en cours de préparation', $processingOrder->getRef()),
-                    $body,
-                    $ctx,
-                );
-                if (!isset($result['error'])) {
-                    ++$created;
-                }
+                $created += $this->propose($adminId, $run, 'commerceagents_send_email_to_customer', 'customer:'.$customer->getId(), [
+                    'customer_id' => (int) $customer->getId(),
+                    'subject' => \sprintf('Votre commande %s est en cours de préparation', $processingOrder->getRef()),
+                    'body' => $body,
+                ]);
             }
-
-            $this->ensureSeedRun($blockedOrdersAgent, $ctx, 'Démo — alertes commandes bloquées (paiement en attente / expédition en retard)');
         }
 
-        $output->writeln(\sprintf('Staged changes: %d newly created.', $created));
+        $output->writeln(\sprintf('Proposals: %d newly created.', $created));
 
-        return AgentStagedChangeQuery::create()->filterByStatus(StagedChangeData::STATUS_PENDING)->count();
+        return \count($this->approvals->pending());
+    }
+
+    /**
+     * One proposal through the registry of the core, as the administrator would get it from an agent run: the same
+     * rights, the same validation, the same row waiting in the approval console. Returns 1 when a proposal was
+     * created, 0 when one is already waiting for that target or the tool refused.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function propose(int $adminId, AgentRun $run, string $toolName, string $target, array $arguments): int
+    {
+        if ($this->approvals->hasPending($toolName, $target)) {
+            return 0;
+        }
+
+        $context = new AiToolContext(AiActor::admin($adminId), AgentRuntime::RUN_USAGE, ToolApprovals::runCorrelation($run->getId()), 'fr_FR');
+        $offer = $this->toolRegistry->offer($context, [$toolName]);
+        $result = $this->toolRegistry->call(new AiToolCall('demo_seed_'.uniqid(), $toolName, $arguments), $offer->context);
+
+        return AiToolCallStatus::PendingApproval === $result->status ? 1 : 0;
     }
 
     /**
@@ -715,47 +731,27 @@ final class DemoSeedCommand extends Command
         return TriggerCatalogMapping::technicalFor($trigger['type']) + ['conditions' => $conditions];
     }
 
-    private function contextFor(\CommerceAgents\Model\AgentDefinition $definition, ?int $adminId, string $suffix): ToolContext
+    private function ensureSeedRun(\CommerceAgents\Model\AgentDefinition $definition, string $suffix, string $summary): AgentRun
     {
-        $conversation = $this->conversationService->getOrCreate('agent', 'demo_seed:'.$suffix, null, 'fr_FR', $adminId);
-
-        return new ToolContext(
-            isAdmin: true,
-            adminId: $adminId,
-            conversationId: $conversation->getId(),
-            sessionId: 'demo_seed:'.$suffix,
-            locale: 'fr_FR',
-            agentDefinitionId: $definition->getId(),
-            channel: ToolContext::CHANNEL_RUN,
-        );
-    }
-
-    private function hasPendingChange(string $targetType, int $targetId): bool
-    {
-        return AgentStagedChangeQuery::create()
-            ->filterByTargetType($targetType)
-            ->filterByTargetId($targetId)
-            ->filterByStatus(StagedChangeData::STATUS_PENDING)
-            ->exists();
-    }
-
-    private function ensureSeedRun(\CommerceAgents\Model\AgentDefinition $definition, ToolContext $ctx, string $summary): void
-    {
-        if (AgentRunQuery::create()->filterByAgentDefinitionId($definition->getId())->filterByDedupKey(self::RUN_DEDUP_KEY)->exists()) {
-            return;
+        $existing = AgentRunQuery::create()->filterByAgentDefinitionId($definition->getId())->filterByDedupKey(self::RUN_DEDUP_KEY)->findOne();
+        if ($existing !== null) {
+            return $existing;
         }
 
+        $conversation = $this->conversationService->getOrCreate('agent', 'demo_seed:'.$suffix, null, 'fr_FR', null);
         $now = new \DateTime();
-        (new AgentRun())
+        $run = (new AgentRun())
             ->setAgentDefinitionId($definition->getId())
-            ->setConversationId($ctx->conversationId)
+            ->setConversationId($conversation->getId())
             ->setStatus(AgentRunQueue::STATUS_DONE)
             ->setDedupKey(self::RUN_DEDUP_KEY)
             ->setContext(json_encode(['seed' => 'myo468'], \JSON_THROW_ON_ERROR))
             ->setSummary($summary)
             ->setStartedAt($now)
-            ->setFinishedAt($now)
-            ->save();
+            ->setFinishedAt($now);
+        $run->save();
+
+        return $run;
     }
 
     // ------------------------------------------------------------------

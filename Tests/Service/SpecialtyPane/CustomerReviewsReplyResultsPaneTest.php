@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service\SpecialtyPane;
 
 use Comment\Model\Comment;
-use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChange;
 use CommerceAgents\Service\Merchant\TheliaReviewsGateway;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\SpecialtyPane\CustomerReviewsReplyResultsPane;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Service\Approval\ToolApprovals;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
@@ -59,27 +59,20 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
 
     private function stagedChange(
         ?AgentDefinition $definition,
-        string $targetType,
+        string $toolName,
         int $targetId,
         array $payloadBefore,
         array $payloadAfter,
-        string $status = StagedChangeData::STATUS_PENDING,
-    ): AgentStagedChange {
-        $conversation = (new AgentConversation())->setType('merchant');
-        $conversation->save();
+        string $status = 'pending',
+    ): AiToolApproval {
+        $correlation = null;
+        if (null !== $definition) {
+            $run = (new AgentRun())->setAgentDefinitionId($definition->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+            $run->save();
+            $correlation = ToolApprovals::runCorrelation($run->getId());
+        }
 
-        $change = (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($definition?->getId())
-            ->setAdminId(1)
-            ->setTargetType($targetType)
-            ->setTargetId($targetId)
-            ->setPayloadBefore(json_encode($payloadBefore, \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode($payloadAfter, \JSON_THROW_ON_ERROR))
-            ->setStatus($status);
-        $change->save();
-
-        return $change;
+        return ApprovalRows::create($toolName, 'review:'.$targetId, $payloadBefore, $payloadAfter, $status, $correlation);
     }
 
     public function testProposalIncludesTheOriginalReviewAndTheDraftReply(): void
@@ -88,11 +81,11 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
         $comment = $this->review();
         $change = $this->stagedChange(
             $definition,
-            'review_reply',
+            'commerceagents_draft_review_reply',
             $comment->getId(),
             ['content' => $comment->getContent(), 'rating' => 4],
             ['reply' => 'Merci pour votre retour !'],
-            StagedChangeData::STATUS_PENDING,
+            'pending',
         );
 
         $data = $this->pane()->getViewData($definition);
@@ -112,7 +105,7 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
         $definition = $this->definition();
         $change = $this->stagedChange(
             $definition,
-            'review_reply',
+            'commerceagents_draft_review_reply',
             999_999_999,
             ['content' => 'gone'],
             ['reply' => 'Merci !'],
@@ -122,7 +115,7 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
 
         $this->assertCount(1, $data['proposals']);
         $this->assertNull($data['proposals'][0]['review']);
-        $this->assertSame($change->getTargetId(), $data['proposals'][0]['targetId']);
+        $this->assertSame(999_999_999, $data['proposals'][0]['targetId']);
         $this->assertSame('Merci !', $data['proposals'][0]['reply']);
     }
 
@@ -164,7 +157,7 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
     {
         $definition = $this->definition();
         $comment = $this->review();
-        $this->stagedChange($definition, 'review_reply', $comment->getId(), ['content' => $comment->getContent()], []);
+        $this->stagedChange($definition, 'commerceagents_draft_review_reply', $comment->getId(), ['content' => $comment->getContent()], []);
 
         $data = $this->pane()->getViewData($definition);
 
@@ -177,17 +170,17 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
         $definition = $this->definition();
         $otherDefinition = $this->definition();
         $comment = $this->review();
-        $this->stagedChange($otherDefinition, 'review_reply', $comment->getId(), [], ['reply' => 'Other agent reply']);
+        $this->stagedChange($otherDefinition, 'commerceagents_draft_review_reply', $comment->getId(), [], ['reply' => 'Other agent reply']);
 
         $data = $this->pane()->getViewData($definition);
 
         $this->assertSame([], $data['proposals']);
     }
 
-    public function testIgnoresChangesOfAnotherTargetType(): void
+    public function testIgnoresChangesOfAnotherTool(): void
     {
         $definition = $this->definition();
-        $this->stagedChange($definition, 'pse_stock', 1, ['quantity' => 0], ['quantity' => 10]);
+        $this->stagedChange($definition, 'commerceagents_update_stock', 1, ['quantity' => 0], ['quantity' => 10]);
 
         $data = $this->pane()->getViewData($definition);
 
@@ -199,7 +192,7 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
         $definition = $this->definition();
         $comment = $this->review();
         for ($i = 0; $i < 21; ++$i) {
-            $this->stagedChange($definition, 'review_reply', $comment->getId(), [], ['reply' => 'Reply '.$i]);
+            $this->stagedChange($definition, 'commerceagents_draft_review_reply', $comment->getId(), [], ['reply' => 'Reply '.$i]);
         }
 
         $data = $this->pane()->getViewData($definition);
