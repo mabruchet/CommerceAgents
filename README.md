@@ -182,6 +182,12 @@ The untrusted input is the visitor's message, which is always present. Product, 
 
 No tool of the visitor chat sends a message, a mail or a request out of the shop, so the third leg is never complete. A new tool that does so must either be removed from the public chat or wait for a click of the visitor.
 
+### AI notice (AI Act, article 50(1))
+
+Every place where a person reads the assistant says it is an AI: the dock, the closed bubble of the cart page, the collapsed card, the open panel (so the first message, an error and a lost connection all show it), every proactive bubble (floating or in the thread, and the `notice` field of the `proactive-check` answer), the merchant chat page, the chat of one agent and the merchant popup of the back office. The e-mails an agent writes end with a line saying an AI helped write them, in text and in HTML, added by the code after the agent's text.
+
+The core lets the merchant turn the notice off for each AI use. This module does not follow that choice, on purpose: the notice is a legal duty of the shop towards the person who reads, and a setting that removes it would leave the shop in breach with no sign on the screen. The wording is the one of the core when it gives one, and the module's own translation otherwise (English, French, Spanish, Italian). No setting of the module removes it, and an agent cannot remove the e-mail line through what it writes. This is a technical measure, not legal advice: check the wording against the text of the regulation for your shop.
+
 ### Proactive assistant
 
 Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor behaviour in `sessionStorage` and calls `POST /agent/chat/proactive-check` to surface an unprompted bubble for one of seven scenarios, each a `ProactiveScenarioResolverInterface` implementation registered under `commerce_agents.proactive_scenario_resolver`:
