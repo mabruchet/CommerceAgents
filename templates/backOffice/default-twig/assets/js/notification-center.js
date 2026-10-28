@@ -62,10 +62,14 @@ function commerceAgentsBootNotificationCenter() {
     var pollTimer = null;
     var justAcked = false;
 
+    // The rows are HTML strings with attributes: the quotes are escaped as well as the angle brackets.
     function esc(s) {
-        var d = document.createElement('div');
-        d.textContent = s == null ? '' : String(s);
-        return d.innerHTML;
+        return (s == null ? '' : String(s))
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function formatTime(iso) {
