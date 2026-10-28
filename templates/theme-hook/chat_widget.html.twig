@@ -138,7 +138,8 @@
                 <button type="submit" class="caw-dock-send" aria-label="{{ i18n.send }}">➤</button>
             </div>
         </form>
-        <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
+        {# A card above the dock carries its own notice: one is enough, and the bar keeps the height the cards clear. #}
+        <p class="caw-notice" data-ai-notice x-show="!proactive && !isCollapsed">{{ aiNotice }}</p>
     </div>
 
     {# ---------- Dock (bulle repliée, MYO-479/480/493) : uniquement sur /panier,
@@ -161,7 +162,7 @@
             <span class="caw-dock-bubble-label" aria-hidden="true">{{ i18n.openAssistant }}</span>
         </button>
         <span class="caw-sr-only" aria-live="polite" x-show="proactive" x-text="i18n.newSuggestionAvailable"></span>
-        <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
+        <p class="caw-notice" data-ai-notice x-show="!proactive && !isCollapsed">{{ aiNotice }}</p>
     </div>
 
     {# ---------- Collapsed: the running conversation, page still readable ---------- #}

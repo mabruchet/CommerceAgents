@@ -33,10 +33,21 @@ body.caw-body-locked {
     --caw-status-success: #1a7f37;
     --caw-status-warning: #92400e;
     --caw-status-danger: #b42318;
+    /* Height of a bar the theme pins to the bottom of the screen; every anchored surface clears it. */
+    --caw-bottom-bar: 0px;
 
     font-size: 0.9375rem;
     line-height: 1.45;
     color: var(--caw-ink);
+}
+
+/* Flexy pins its navigation bar (.HeaderNav) to the bottom below its md breakpoint (48rem) and
+   publishes its height, home-indicator strip included, as --header-nav-height. The checkout layout
+   has no such bar, and other themes define neither. */
+@media (max-width: 767px) {
+    body:has(.HeaderNav) #commerce-agents-widget {
+        --caw-bottom-bar: var(--header-nav-height, 0px);
+    }
 }
 
 #commerce-agents-widget *,
@@ -87,7 +98,7 @@ body.caw-body-locked {
 #commerce-agents-widget .caw-dock {
     position: fixed;
     left: 50%;
-    bottom: 1.25rem;
+    bottom: calc(1.25rem + var(--caw-bottom-bar));
     transform: translateX(-50%);
     width: min(620px, calc(100vw - 2rem));
     z-index: 1050;
@@ -165,7 +176,7 @@ body.caw-body-locked {
     position: fixed;
     left: 50%;
     /* Clears the 3.4rem bar plus its 1.25rem offset, with room to breathe. */
-    bottom: 5.25rem;
+    bottom: calc(5.25rem + var(--caw-bottom-bar));
     transform: translateX(-50%);
     width: min(620px, calc(100vw - 2rem));
     z-index: 1049;
@@ -268,7 +279,7 @@ body.caw-body-locked {
 #commerce-agents-widget .caw-dock-cartpage {
     position: fixed;
     left: 1.25rem;
-    bottom: 1.25rem;
+    bottom: calc(1.25rem + var(--caw-bottom-bar));
     z-index: 1050;
 }
 
@@ -1469,7 +1480,7 @@ body.caw-body-locked {
     #commerce-agents-widget .caw-dock {
         left: 0.75rem;
         right: 0.75rem;
-        bottom: 0.75rem;
+        bottom: calc(0.75rem + var(--caw-bottom-bar));
         width: auto;
         transform: none;
     }
@@ -1478,7 +1489,7 @@ body.caw-body-locked {
         left: 0.75rem;
         right: 0.75rem;
         /* Clears the bar, which sits 0.75rem from the bottom and is 3.4rem tall. */
-        bottom: 4.75rem;
+        bottom: calc(4.75rem + var(--caw-bottom-bar));
         width: auto;
         transform: none;
     }
@@ -1492,7 +1503,7 @@ body.caw-body-locked {
        plafonnée pour ne jamais chevaucher la bulle elle-même (spec §3.2). */
     #commerce-agents-widget .caw-dock-cartpage {
         left: 0.75rem;
-        bottom: 0.75rem;
+        bottom: calc(0.75rem + var(--caw-bottom-bar));
     }
 
     #commerce-agents-widget .caw-collapsed.caw-collapsed--cart,
@@ -1555,7 +1566,7 @@ body.caw-body-locked {
 #commerce-agents-widget .caw-proactive {
     position: fixed;
     left: 50%;
-    bottom: 5.25rem; /* même offset que .caw-collapsed : au-dessus de la barre dock */
+    bottom: calc(5.25rem + var(--caw-bottom-bar)); /* même offset que .caw-collapsed : au-dessus de la barre dock */
     transform: translateX(-50%);
     width: min(400px, calc(100vw - 2rem));
     z-index: 1049;
@@ -1864,4 +1875,23 @@ body.caw-body-locked {
 #commerce-agents-widget .caw-dock-cartpage .caw-notice,
 #commerce-agents-widget .caw-collapsed-card .caw-notice {
     text-align: left;
+}
+
+/* Under the dock and the bubble the notice floats over the page: it takes the widget surface to stay readable. */
+#commerce-agents-widget .caw-dock > .caw-notice,
+#commerce-agents-widget .caw-dock-cartpage > .caw-notice {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.2rem 0.6rem;
+    border-radius: 0.5rem;
+    background: var(--caw-surface);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+#commerce-agents-widget .caw-dock > .caw-notice {
+    margin-inline: auto;
+}
+
+#commerce-agents-widget .caw-dock-cartpage > .caw-notice {
+    margin-inline: 0;
 }
