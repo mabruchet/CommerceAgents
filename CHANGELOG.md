@@ -10,7 +10,7 @@ Release notes of the `CommerceAgents` module. `README.md` describes how the modu
 - Read tools (11 administrator tools, 6 public tools) are declared to the tool registry of Thelia with `#[AsAiTool]`, named `commerceagents_*`. The offer depends on the audience of the usage and the rights of the actor, checked on every call; the capabilities of an agent only narrow it. The visitor tools (cart, profile, orders) stay in the module, outside the registry and outside MCP.
 - Writes (price, stock, restock, coupon on an order, review reply, e-mail to a customer, message on a channel) are approved write tools of the registry (`AiWriteToolInterface`). A tool only proposes; the approval of the core applies, comparing the current state to the one of the proposal (on a mismatch the approval fails and nothing is written). A second decision on the same request is refused. The native right of the tool is checked again at approval.
 - The module no longer has an approval screen. "Le Brief" is a read-only summary of the pending proposals plus the skills library; the agent page, the run detail, the notification center and the acceptance rate of skills read the approvals table of the core.
-- An agent acts for an administrator (`agent_definition.acting_admin_id`, set to the logged-in administrator who creates or saves the agent). The tool offer is the rights of that administrator intersected with the capabilities of the agent. Without an administrator the actor is `system`, with no registry tool.
+- An agent acts for an administrator (`agent_definition.acting_admin_id`, set to the logged-in administrator who last changes what the agent does or where its output goes: saving it, its memory, enabling or disabling it or its skill, the settings of a channel it sends to). The tool offer is the rights of that administrator intersected with the capabilities of the agent, and each tool keeps its own rules. Without an administrator the actor is `system`, with no tool.
 - `send_to_channel`: one message per approval, to the channels enabled on the agent; if the channels changed, the approval fails. The tool exists only inside an agent run.
 - `RotateSecretsCommand` only handles channel settings.
 
@@ -23,6 +23,8 @@ Release notes of the `CommerceAgents` module. `README.md` describes how the modu
 ### Security
 
 - The merchant chat (page and two POST routes) requires the update right on the module.
+- A proposal (summary, before and after) is shown on "Le Brief", the run detail, the agent page and the notification center only to an administrator who holds the right of the tool that made it.
+- The Mistral moderation of the public chat is declared in annotate mode, so a shop without a Mistral connection keeps a working chat; the merchant can switch it to block in the usages of the AI settings.
 - A failure of the AI layer reaches a visitor as a generic sentence and a reason code; an administrator gets the sentence of the core. A tool that crashes or an iteration limit no longer returns internal detail to the model.
 - The public routes bound what they read: `context` of a proactive check (20 keys, 3 levels, 2 KB), coupon `code` (64 characters), e-mail (254), message (2000).
 - Slack and Mattermost webhooks go through the SSRF-protected HTTP client of the core.
