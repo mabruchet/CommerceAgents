@@ -19,7 +19,7 @@ Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/comme
 
 ## Installation
 
-> **⚠️ Production warning.** Never expose `/agent/chat*` on the public internet without an upstream rate-limit. The module's own daily-message limit is per conversation, not per IP — a bare `curl` loop that opens a new conversation on every request bypasses it entirely and burns LLM budget. See [Production deployment prerequisites](#production-deployment-prerequisites) below before going live.
+> **⚠️ Production warning.** Never expose `/agent/chat*` on the public internet without an upstream rate-limit. The limit of the AI layer is per actor, and the actor of a visitor is the session: a bare `curl` loop that drops its cookie on every request gets a fresh window and burns LLM budget. See [Production deployment prerequisites](#production-deployment-prerequisites) below before going live.
 
 > **⚠️ Comment is a hard prerequisite.** `Hook\Admin\ReviewsTabHook` reads the core `Comment` module's back-office presenter to add the product "Reviews" tab. Activate `Comment` **before** `CommerceAgents` — on a fresh `bin/install`, `Comment` is not among the modules the core installer activates, so this is always a manual step. If Comment ends up inactive anyway, the container still compiles (the dependency is wired with `nullOnInvalid()`) and the tab simply doesn't render — but the "Customer reviews replies" configurable agent preset stays unavailable too (see `ModuleAvailability`).
 
