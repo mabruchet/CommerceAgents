@@ -9,10 +9,10 @@ use CommerceAgents\Agent\Proactive\Scenario\HesitationScenarioResolver;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
-use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 final class FakeHesitationCatalogGateway implements CatalogGatewayInterface

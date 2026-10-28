@@ -7,8 +7,8 @@ namespace CommerceAgents\Tests\Service\Proactive;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Proactive\CrossSellPromoScenarioResolver;
-use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tests\Support\ModuleCatalogues;
+use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use PHPUnit\Framework\TestCase;
 
 final class FakeCrossSellCatalogGateway implements CatalogGatewayInterface

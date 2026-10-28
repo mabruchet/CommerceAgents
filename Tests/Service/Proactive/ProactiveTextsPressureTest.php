@@ -88,7 +88,7 @@ final class ProactiveTextsPressureTest extends TestCase
 
     public function testTheFormulaListCatchesKnownPressureWording(): void
     {
-        foreach (['Dépêchez-vous !', 'Dernière chance', 'Hurry, only 2 left today', 'Ultima occasione', 'Solo quedan 2', "Plus que 3 en stock"] as $text) {
+        foreach (['Dépêchez-vous !', 'Dernière chance', 'Hurry, only 2 left today', 'Ultima occasione', 'Solo quedan 2', 'Plus que 3 en stock'] as $text) {
             $caught = false;
             foreach (self::PRESSURE as $pattern) {
                 $caught = $caught || preg_match($pattern, $text) === 1;
