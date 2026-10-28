@@ -30,8 +30,8 @@ final readonly class BriefController
     /** The token the skills library forms post, kept from the former "Proposed changes" console. */
     public const CSRF_TOKEN_ID = 'commerceagents_changes';
 
-    /** Route of the approval console of the core, when the installed core ships one. */
-    public const CORE_APPROVALS_ROUTE = 'admin.ai.approvals';
+    /** Route of the approval console of the back office (default-twig), when the installed theme ships one. */
+    public const CORE_APPROVALS_ROUTE = 'admin.configuration.ai.approvals.default';
 
     private const PENDING_LIMIT = 100;
 
