@@ -6,13 +6,13 @@ namespace CommerceAgents;
 
 use Comment\Service\BackOffice\CommentListPresenter;
 use Propel\Runtime\Connection\ConnectionInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Finder\Finder;
 use Thelia\Core\Install\Database;
 use Thelia\Module\BaseModule;
-
-use function Symfony\Component\DependencyInjection\Loader\Configurator\expr;
-use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 class CommerceAgents extends BaseModule
 {
@@ -133,16 +133,16 @@ class CommerceAgents extends BaseModule
         $configServiceRef = str_replace('\\', '\\\\', Service\AgentConfigService::class);
         $servicesConfigurator->set(Tool\Shopping\AddToCartTool::class)
             ->autowire(true)->autoconfigure(true)
-            ->arg('$cartEnabled', expr(\sprintf("service('%s').isCartEnabled()", $configServiceRef)));
+            ->arg('$cartEnabled', new Expression(\sprintf("service('%s').isCartEnabled()", $configServiceRef)));
         $servicesConfigurator->set(Tool\Shopping\PrepareCheckoutTool::class)
             ->autowire(true)->autoconfigure(true)
-            ->arg('$checkoutEnabled', expr(\sprintf("service('%s').isCheckoutEnabled()", $configServiceRef)));
+            ->arg('$checkoutEnabled', new Expression(\sprintf("service('%s').isCheckoutEnabled()", $configServiceRef)));
         $servicesConfigurator->set(Tool\Shopping\GetOrdersTool::class)
             ->autowire(true)->autoconfigure(true)
-            ->arg('$ordersEnabled', expr(\sprintf("service('%s').areOrdersEnabled()", $configServiceRef)));
+            ->arg('$ordersEnabled', new Expression(\sprintf("service('%s').areOrdersEnabled()", $configServiceRef)));
         $servicesConfigurator->set(Service\Proactive\LowStockScenarioResolver::class)
             ->autowire(true)->autoconfigure(true)
-            ->arg('$lowStockThreshold', expr(\sprintf("service('%s').getLowStockThreshold()", $configServiceRef)));
+            ->arg('$lowStockThreshold', new Expression(\sprintf("service('%s').getLowStockThreshold()", $configServiceRef)));
 
         // MYO-379: Comment is not part of the core `bin/install` module set, so a
         // freshly installed site can have CommerceAgents active without Comment.
@@ -151,6 +151,6 @@ class CommerceAgents extends BaseModule
         // itself no-ops when the injected presenter is null.
         $servicesConfigurator->set(Hook\Admin\ReviewsTabHook::class)
             ->autowire(true)->autoconfigure(true)
-            ->arg('$commentListPresenter', service(CommentListPresenter::class)->nullOnInvalid());
+            ->arg('$commentListPresenter', new Reference(CommentListPresenter::class, ContainerInterface::NULL_ON_INVALID_REFERENCE));
     }
 }
