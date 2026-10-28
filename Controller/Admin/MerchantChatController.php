@@ -65,7 +65,7 @@ final readonly class MerchantChatController
 
         return new Response($this->twig->render('@CommerceAgentsModule/backOffice/default-twig/merchant-chat/page.html.twig', [
             'assistantName' => $this->configService->getAssistantName(),
-            'apiKeyConfigured' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
+            'assistantActive' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'csrfToken' => $this->csrfTokenManager->getToken(self::CSRF_TOKEN_ID)->getValue(),
         ]));
     }

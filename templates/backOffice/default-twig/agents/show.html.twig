@@ -29,9 +29,9 @@
             <a class="btn btn-outline-secondary flex-shrink-0" href="{{ editUrl }}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{{ 'Settings'|trans({}, 'commerceagents') }}</a>
         </div>
 
-        {% if not apiKeyConfigured %}
+        {% if not assistantActive %}
             <div class="alert alert-warning">
-                {{ 'No LLM API key configured yet. Set one in the module configuration.'|trans({}, 'commerceagents') }}
+                {{ 'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.'|trans({}, 'commerceagents') }}
                 <a href="{{ path('admin.module.configure', {module_code: 'CommerceAgents'}) }}">{{ 'Configure'|trans({}, 'commerceagents') }}</a>
             </div>
         {% endif %}

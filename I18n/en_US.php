@@ -576,4 +576,5 @@ return [
     'Settings of the former AI layer (keys, budgets) have not been moved to the AI settings of Thelia yet. Run:' => 'Settings of the former AI layer (keys, budgets) have not been moved to the AI settings of Thelia yet. Run:',
     'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.' => 'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.',
     'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.' => 'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.',
+    'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.' => 'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.',
 ];

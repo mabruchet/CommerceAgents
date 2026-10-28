@@ -124,7 +124,7 @@ final readonly class AgentsController
                 'title' => $definition->getTitle(),
                 'description' => $definition->getDescription(),
             ],
-            'apiKeyConfigured' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
+            'assistantActive' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'chatEndpoint' => $this->urlGenerator->generate('commerceagents_agents_chat', ['id' => $id]),
             'csrfToken' => $this->csrfTokenManager->getToken(MerchantChatController::CSRF_TOKEN_ID)->getValue(),
             'editUrl' => $this->urlGenerator->generate('commerceagents_agents_edit', ['id' => $id]),
