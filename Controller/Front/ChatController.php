@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Front;
 
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolRegistry;
 use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
@@ -64,8 +62,6 @@ final class ChatController extends BaseFrontController
         private readonly AgentConfigService $configService,
         private readonly BudgetGuard $budgetGuard,
         private readonly ConversationService $conversationService,
-        private readonly LlmClientFactory $llmClientFactory,
-        private readonly ToolRegistry $toolRegistry,
         private readonly ChatStreamer $chatStreamer,
         private readonly SystemPromptFactory $systemPromptFactory,
         private readonly AgentDefinitionManager $agentDefinitionManager,
@@ -102,14 +98,6 @@ final class ChatController extends BaseFrontController
             return new JsonResponse(['error' => \sprintf('Message exceeds %d characters', self::MAX_MESSAGE_LENGTH)], Response::HTTP_BAD_REQUEST);
         }
 
-        $llmConfig = $this->configService->getLlmConfig();
-        if ($llmConfig->apiKey === '') {
-            return new JsonResponse(['error' => 'LLM provider is not configured'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-        if ($this->budgetGuard->status()->isBlocked()) {
-            return new JsonResponse(['error' => 'Monthly LLM budget reached'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -124,11 +112,6 @@ final class ChatController extends BaseFrontController
 
         $conversation = $this->conversationService->getOrCreate('shopping', $session->getId(), $customerId, $locale);
 
-        $dailyLimit = $this->configService->getDailyMessageLimit();
-        if ($dailyLimit > 0 && $this->conversationService->countUserMessagesToday($conversation->getId()) >= $dailyLimit) {
-            return new JsonResponse(['error' => 'Daily message limit reached'], Response::HTTP_TOO_MANY_REQUESTS);
-        }
-
         $this->conversationService->appendMessage($conversation->getId(), 'user', $userMessage);
         // The system prompt alone loses against the language the visitor writes
         // in; the directive has to ride on the last user turn.
@@ -141,8 +124,6 @@ final class ChatController extends BaseFrontController
         // once the stream starts the session is frozen (see SessionFreezer) and
         // a cart created mid-stream would never be attached to the visitor.
         $this->cartFacade->getOrCreateFromSession();
-
-        $runtime = new AgentRuntime($this->llmClientFactory->create($llmConfig->provider), $this->toolRegistry);
 
         $assistant = $this->agentDefinitionManager->findByCode(AgentDefinitionSeeder::SHOPPING_CODE);
         // MYO-282 §3: the first name only ever comes from the profile, never
@@ -160,7 +141,11 @@ final class ChatController extends BaseFrontController
             $customerFirstName !== '' ? $customerFirstName : null,
         );
 
-        return $this->chatStreamer->stream($runtime, $history, $system, $toolContext, $llmConfig, $conversation, $userMessage);
+        // The pace of a visitor, the budget and the switch-off of the assistant
+        // belong to the AI gateway of the core: a refusal reaches the widget as
+        // an `error` event of the stream (see ChatStreamer), after the usage
+        // was admitted, never as a pre-check of this module.
+        return $this->chatStreamer->stream($history, $system, $toolContext, AgentRuntime::SHOPPING_USAGE, $conversation, $userMessage);
     }
 
     /**

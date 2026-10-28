@@ -101,20 +101,6 @@ final readonly class ConversationService
     }
 
     /**
-     * Count of visitor-authored messages posted to this conversation since
-     * midnight, used to enforce AgentConfigService::getDailyMessageLimit()
-     * (MYO-276: unauthenticated /agent/chat had no throttle at all).
-     */
-    public function countUserMessagesToday(int $conversationId, \DateTimeImmutable $now = new \DateTimeImmutable()): int
-    {
-        return AgentMessageQuery::create()
-            ->filterByConversationId($conversationId)
-            ->filterByRole('user')
-            ->filterByCreatedAt(['min' => $now->setTime(0, 0)])
-            ->count();
-    }
-
-    /**
      * @return LlmMessage[]
      */
     public function getHistory(int $conversationId, int $limit = 40): array

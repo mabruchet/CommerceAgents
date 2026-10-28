@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
+use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Hook\Admin\AdminHookManager;
 use CommerceAgents\Model\AgentDefinition;
@@ -43,6 +44,7 @@ use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
 use Thelia\Domain\Order\Service\OrderStatusCatalog;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Twig\Environment;
 
 /**
@@ -70,6 +72,7 @@ final readonly class AgentsController
         private ModuleAvailabilityInterface $moduleAvailability,
         private SpecialtyResultsPaneRegistry $specialtyPaneRegistry,
         private ReportResendService $reportResendService,
+        private AiUsageRegistryInterface $usageRegistry,
     ) {
     }
 
@@ -125,7 +128,7 @@ final readonly class AgentsController
                 'title' => $definition->getTitle(),
                 'description' => $definition->getDescription(),
             ],
-            'apiKeyConfigured' => $this->configService->getLlmConfig()->apiKey !== '',
+            'apiKeyConfigured' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'chatEndpoint' => $this->urlGenerator->generate('commerceagents_agents_chat', ['id' => $id]),
             'csrfToken' => $this->csrfTokenManager->getToken(MerchantChatController::CSRF_TOKEN_ID)->getValue(),
             'editUrl' => $this->urlGenerator->generate('commerceagents_agents_edit', ['id' => $id]),

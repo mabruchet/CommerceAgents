@@ -71,20 +71,6 @@ class ConversationServiceTest extends IntegrationTestCase
         self::assertNotSame($adminA->getId(), $adminB->getId());
     }
 
-    public function testCountUserMessagesTodayIgnoresOtherRolesAndOtherConversations(): void
-    {
-        $sessionRef = 'session-'.uniqid('', true);
-        $conversation = $this->service->getOrCreate('shopping', $sessionRef, 404, 'fr_FR');
-        $otherConversation = $this->service->getOrCreate('shopping', 'session-'.uniqid('', true), 405, 'fr_FR');
-
-        $this->service->appendMessage($conversation->getId(), 'user', 'Bonjour');
-        $this->service->appendMessage($conversation->getId(), 'assistant', 'Bonjour, comment puis-je vous aider ?');
-        $this->service->appendMessage($conversation->getId(), 'user', 'Avez-vous ce produit en stock ?');
-        $this->service->appendMessage($otherConversation->getId(), 'user', 'Message d\'une autre conversation');
-
-        self::assertSame(2, $this->service->countUserMessagesToday($conversation->getId()));
-    }
-
     protected function tearDown(): void
     {
         AgentConversationQuery::create()->filterBySessionRef('session-%', \Propel\Runtime\ActiveQuery\Criteria::LIKE)->delete();
