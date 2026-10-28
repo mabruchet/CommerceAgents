@@ -167,6 +167,25 @@ final class LegacyAiSettingsMigratorTest extends IntegrationTestCase
         $second->delete();
     }
 
+    public function testTheReportSaysTheMerchantUsageHasNoBudget(): void
+    {
+        CommerceAgents::setConfigValue('monthly_budget_usd', '12.5');
+
+        $lines = implode("\n", $this->migrator()->migrate()->lines());
+
+        self::assertStringContainsString('The usage commerceagents.merchant_assistant gets no budget from this migration', $lines);
+        self::assertStringNotContainsString('stays inactive', $lines, 'the public chat got the former budget');
+    }
+
+    public function testTheReportSaysAFormerUnlimitedBudgetLeavesThePublicChatInactive(): void
+    {
+        CommerceAgents::setConfigValue('monthly_budget_usd', '0');
+
+        $lines = implode("\n", $this->migrator()->migrate()->lines());
+
+        self::assertStringContainsString('The former monthly budget was 0, which meant unlimited: the usage commerceagents.shopping_assistant has no budget, so the public chat stays inactive', $lines);
+    }
+
     public function testTheCommandRunsTheMigrationAndFailsWhenAKeyIsLeftBehind(): void
     {
         CommerceAgents::setConfigValue('api_key_mistral', $this->encryptor->encryptString(self::PLAIN_KEY));

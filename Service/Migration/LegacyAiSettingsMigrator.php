@@ -82,6 +82,7 @@ final readonly class LegacyAiSettingsMigrator
         }
 
         $allMoved = $this->migrateBudgets($rows, $agentBudgets, $dryRun, $prefix, $report) && $allMoved;
+        $this->noteUsagesWithoutBudget($rows, $report);
 
         if (!$dryRun && $allMoved) {
             foreach ([...self::BARE_KEYS, ...self::BUDGET_KEYS] as $name) {
@@ -199,6 +200,23 @@ final readonly class LegacyAiSettingsMigrator
         }
 
         return $moved;
+    }
+
+    /**
+     * The former layer had one budget, 0 meaning unlimited; the core has one per usage, and a public usage without
+     * a budget is inactive. The merchant reads here what the migration leaves without a cap or without a chat.
+     *
+     * @param array<string, string> $rows
+     */
+    private function noteUsagesWithoutBudget(array $rows, LegacyAiMigrationReport $report): void
+    {
+        $report->note(\sprintf('The usage %s gets no budget from this migration: its spending is not capped until you give it one in the AI settings of the back office.', AgentRuntime::MERCHANT_USAGE));
+
+        $shopping = AiUsageSettingQuery::create()->findOneByUsageId(AgentRuntime::SHOPPING_USAGE);
+        $shoppingHasBudget = null !== $shopping && (float) $shopping->getMonthlyBudget() > 0;
+        if ((float) ($rows['monthly_budget_usd'] ?? 0) <= 0 && !$shoppingHasBudget) {
+            $report->note(\sprintf('The former monthly budget was 0, which meant unlimited: the usage %s has no budget, so the public chat stays inactive until you give it one in the AI settings of the back office.', AgentRuntime::SHOPPING_USAGE));
+        }
     }
 
     private function carryBudget(string $usageId, float $amountUsd, string $label, bool $dryRun, string $prefix, LegacyAiMigrationReport $report): bool
