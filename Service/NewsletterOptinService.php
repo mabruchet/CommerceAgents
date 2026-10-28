@@ -29,9 +29,9 @@ use Thelia\Model\ConfigQuery;
  * Thelia\Domain\Marketing\Service\NewsletterSubscriber for the anonymous
  * (no Customer) case.
  *
- * Shared by SubscribeToNewsletterTool (conversational tool call) and
- * ChatController::proactiveSubscribeNewsletter (the opt-in card's own
- * endpoint) so both paths validate and send identically.
+ * Called by ChatController::proactiveSubscribeNewsletter only (the opt-in
+ * card's own endpoint): the subscription is never a tool of the chat model,
+ * it happens after the click of the visitor.
  */
 final readonly class NewsletterOptinService
 {
