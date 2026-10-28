@@ -3,7 +3,7 @@
 AI assistants for a Thelia 3 store, powered by LLM agents with tool calling:
 
 - **Shopping assistant** (front office): a chat widget that searches the catalog, explains products, fills the cart, points to the checkout, tracks the customer's orders and answers policy questions.
-- **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that a human approves before anything is written.
+- **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that an administrator approves, in the approval console of Thelia, before anything is written.
 - **MCP**: the read tools of the module are declared to the AI tool registry of Thelia, so the MCP server of the core offers them to Claude Desktop, Claude Code or any Model Context Protocol client, with the rights of the administrator who created the token.
 
 Models and keys: the module has no LLM client of its own. It reaches the models through the AI layer of Thelia (connections, ranges, budgets and the call journal are set in the AI settings of Thelia), under three usages: `commerceagents.shopping_assistant` (visitors), `commerceagents.merchant_assistant` (back office) and `commerceagents.agent_run` (scheduled and triggered agents). Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
@@ -141,6 +141,7 @@ Version 0.5.0 removes the module's own LLM layer (provider clients, model catalo
 1. Provider keys, models and budgets are set in the AI settings of Thelia, not in the module any more. Run once, after the update, to move what is already stored: `php bin/console commerceagents:migrate-ai-settings` (add `--dry-run` to preview). It creates one connection per provider key (the key goes through the key vault of Thelia and is never printed), carries the monthly budget over to the shopping assistant and the sum of the per-agent budgets to the scheduled agents, then deletes the old rows. Run again, it does nothing and says so.
 2. After the command, give the "fast" and "standard" ranges a model in the AI settings of Thelia: the command moves keys, it does not choose models.
 3. Dropped, with no replacement: the model chosen per agent (the range of the usage decides), the daily message limit per visitor (the AI layer of Thelia limits the rate), the budget warning threshold and the hard-pause switch, the per-agent monthly cap (the budget is per usage), and the cost and token columns of stored messages (the call journal of Thelia keeps them).
+4. Every write now waits for the approval of the core: the "apply automatically" option (`agent_definition.auto_apply`) is dropped, the proposals still pending in `agent_staged_change` are closed (`rejected`, error `migrated`: ask the agents again) and the approval screen of the module is replaced by the approval console of Thelia. Each agent gets an acting administrator when it is next saved from the back office (see [Who an agent acts for](#who-an-agent-acts-for)).
 4. The staging of changes is unchanged in this version; the MCP server is the one of the core.
 
 ## Shopping assistant (front office)
@@ -179,7 +180,7 @@ Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor 
 
 ## Merchant assistant (back office)
 
-Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the `commerceagents` module permission (view to chat, update to approve proposals).
+Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the `commerceagents` module permission (view to chat). Each write tool also asks for the native right of what it changes (products, customers, orders), checked again when the change is approved.
 
 | Tool | Role |
 |---|---|
@@ -189,16 +190,19 @@ Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat avail
 | `get_pricing` | prices and promo per variant |
 | `get_campaigns` | coupons and catalog sales |
 | `get_admin_pages`, `open_admin_page` | find back-office screens and navigate to them |
-| `update_price`, `update_stock` | **create a pending proposal**, nothing is written |
+| `update_price`, `update_stock`, `propose_restock` | **create a pending proposal**, nothing is written |
+| `apply_coupon_to_order`, `draft_review_reply` | **create a pending proposal** to attach an existing coupon to an order, or to store a reply to a review |
 | `send_email_to_customer` | **create a pending proposal** to e-mail a customer, resolved by `customer_id` only — the model never supplies an address, so it can never reach a hallucinated or copied one |
 
 ### Proposed changes
 
-Every write lands in `agent_staged_change` with the before/after payload and the proposing administrator. The **Proposed changes** console (`/admin/merchant-agent/changes`) lists them; approving applies the change through the standard Thelia event (`PRODUCT_UPDATE_PRODUCT_SALE_ELEMENT`), so caches, hooks and listeners run as if the change came from the product form. Rejections and application errors are kept for audit.
+Every write is a tool of the registry of the core that implements `AiWriteToolInterface` (`commerceagents_update_price`, `_update_stock`, `_propose_restock`, `_apply_coupon_to_order`, `_draft_review_reply`, `_send_email_to_customer`, `_send_to_channel`). A call only **proposes**: the core stores it in its approval table (`ai_tool_approval`) with the before and after state the tool wrote. Nothing changes in the shop until an administrator who holds the right of the tool approves it in the approval console of Thelia; the module has no approval screen of its own.
 
-Adding a new kind of write: one tool that stages a change, plus one `ChangeApplierInterface` implementation for its `target_type`. Both are auto-registered.
+At approval the core calls the tool again (`apply()`), which compares the current state with the state the proposal saw and refuses with a stale-change error when they differ (price or promotion changed, stock moved, coupon already attached, customer address changed, channels reconfigured). A second decision on the same proposal is refused by the core, so a change is never applied twice. A failed application keeps its reason in the approval row.
 
-`GET /admin/merchant-agent/changes/agent/{agentDefinitionId}/suggestions` returns pending changes for one configurable agent as pre-formatted JSON (`{"suggestions": [{id, targetType, icon, accent, title, body, ctaLabel, createdAt}, ...]}`) — no business logic ships to the client. This is the data contract the back-office dashboard's "AI agents" card and suggestions popup (`default-twig` theme, outside this module) consume. `POST /admin/merchant-agent/changes/{id}/approve|reject` accept the same AJAX call the popup makes, returning HTTP 409 (`already_handled`) for a double-click and 422 for a real error, so the popup can stay non-blocking.
+**The Brief** (`/admin/merchant-agent/changes`, route `commerceagents_changes`) is a read-only digest of the proposals waiting, by urgency, with the skills library tab. The agent page and the run detail list the proposals of that agent or run, read from the approval table through `Service/Approval/ToolApprovals`.
+
+Adding a new kind of write: one tool class with `#[AsAiTool]` and `AiWriteToolInterface`, plus its entry in `Agent/Tool/RegistryToolCapabilities`. It is discovered by the container.
 
 ## Configurable agents
 
@@ -217,7 +221,7 @@ Creating one starts from either a blank form or one of six presets (`Service/Age
 
 Each preset gets its own results view on the agent's page (`Service/SpecialtyPane/`): `DailySalesSummaryResultsPane`, `CartAbandonedResultsPane`, `WelcomeNewCustomerResultsPane`, `StockWatchRestockResultsPane`, `CustomerReviewsReplyResultsPane`, and a `GenericResultsPane` fallback for "start from scratch" agents or a preset the registry can't resolve unambiguously.
 
-Capabilities (`agent_capability`, catalog in `Service/CapabilityCatalog`) are grouped **read** (catalog, content, customers, orders, analytics — no approval needed) and **write** (prices, stock, cart, checkout — every write still lands as a pending `agent_staged_change`, same approval flow as the merchant chat). `channels.send` is its own capability, ungrouped.
+Capabilities (`agent_capability`, catalog in `Service/CapabilityCatalog`) are grouped **read** (catalog, content, customers, orders, analytics — no approval needed) and **write** (prices, stock, coupons, review replies, cart, checkout — every write waits for the approval of the core, same flow as the merchant chat). `channels.send` is its own capability, ungrouped.
 
 The card list shows each agent's last run with a status badge: queued (hourglass), running (spinner), done (green check), failed or skipped for budget (red warning), or "never run yet". **Run now** executes an agent immediately, bypassing its triggers, from the same card.
 
@@ -244,26 +248,27 @@ Without one, a **pseudo-cron fallback** drains the queue from back-office traffi
 
 ### Execution history
 
-A dedicated screen (`/admin/module/CommerceAgents/agents/runs`) lists every `agent_run`, paginated and filterable by agent and status. Each run's detail page (`/admin/module/CommerceAgents/agents/runs/{id}`) shows its trigger, duration, the tool calls it made (`agent_action_log`) and the staged changes it produced. Each agent's own page (`/admin/module/CommerceAgents/agents/{id}`) shows a compact preview of its last 5 runs with a link into this screen; the card list's "Last run" badge stays the quick-glance summary.
+A dedicated screen (`/admin/module/CommerceAgents/agents/runs`) lists every `agent_run`, paginated and filterable by agent and status. Each run's detail page (`/admin/module/CommerceAgents/agents/runs/{id}`) shows its trigger, duration, the tool calls it made (`agent_action_log`) and the proposals it produced. Each agent's own page (`/admin/module/CommerceAgents/agents/{id}`) shows a compact preview of its last 5 runs with a link into this screen; the card list's "Last run" badge stays the quick-glance summary.
 
 ### Guardrails on automated runs
 
-Runs enqueued by a trigger (`event`, `cron`, `abandoned_cart`, `low_stock`) never carry an administrator id — only a manual "Run now" does. `admin_id` is nullable throughout the staging and channel gateways for that reason; it is distinct from `approved_by`, which is always set by the human who approves a proposal. Self-approval is not blocked: a staged change is always proposed by an agent, never by the approving administrator, so there is nothing to self-approve. If a tool call is refused (missing capability) or fails mid-run, the agent is instructed to stop that part of its mission and report exactly which tool was refused and why — never to guess the value the tool would have returned and reuse it in a further write call.
+### Who an agent acts for
+
+An agent definition carries an **acting administrator** (`agent_definition.acting_admin_id`): the connected administrator who created or last saved it. A manual "Run now" acts for the administrator who clicks; a scheduled or event run acts for the acting administrator of the definition. The tools offered to a run are the rights of that administrator **intersected** with the capabilities granted to the agent: a super administrator does not give every tool, and an agent without capability gets none. The agent page shows "Acts for <login>". An agent whose administrator was deleted (the column becomes `NULL`) or that was never saved from the back office acts as `system`: it gets no tool of the registry and the agent page warns about it. The column is `NULL` after the upgrade to 0.5.0, so open and save each existing agent once.
+
+If a tool call is refused (missing capability, missing right) or fails mid-run, the agent is instructed to stop that part of its mission and report exactly which tool was refused and why — never to guess the value the tool would have returned and reuse it in a further write call. The proposals of a run are linked to it through the correlation id `commerceagents.run.<id>`.
 
 ## Channels
 
 A configurable agent can push a message out through `send_to_channel`, the single channel tool exposed to the model (capability `channels.send`), or, for customer-facing replies (e.g. review responses), `send_email_to_customer`. The channel — mail, Mattermost, Slack, or a third-party connector — is picked by the agent's `agent_channel` configuration, never by the model.
 
-| `agent_channel.mode` | Behaviour |
-|---|---|
-| `draft` (default) | The message becomes a pending `agent_staged_change` (`target_type = channel_message`). Nothing leaves until an administrator approves it in **Proposed changes**; approval runs the same connector as `direct` would have. |
-| `direct` | The connector sends the message immediately. |
+`send_to_channel` is a write tool: it only proposes the message, and nothing leaves until an administrator approves it in the approval console. One approval is one message to every channel enabled on the agent; if the channels changed between the proposal and the approval, the approval fails instead of sending elsewhere. The tool exists only inside a scheduled or triggered run (it is not offered in the chat and not exposed to MCP clients). The former `agent_channel.mode` (`draft`/`direct`) is no longer read: a message always waits for approval, and the "Resend this report" action of the run history, a decision of the administrator who clicks, sends at once.
 
 Built-in connectors, each its own class under `Channel/Connector/`: `MailChannelConnector` (Thelia's mailer), `MattermostChannelConnector` and `SlackChannelConnector` (dedicated incoming-webhook integrations, sharing a common `AbstractWebhookChannelConnector` base rather than one generic webhook POST).
 
-Connector settings (mail from-address, Mattermost/Slack webhook URLs, tokens…) are configured **once for the whole store**, not per agent, in the module configuration's **Channels** tab (`Controller/Admin/ChannelsConfigController.php`, routes `commerceagents_channels_test` and `commerceagents_channels_save`): pick a connector, fill its settings form, test the connection, save. The agent wizard's Channels step only checks which connectors an agent is allowed to use; it links to this panel for the actual settings. Everything is encrypted with sodium `secretbox` before it reaches the database (`ChannelSettingsEncryptor`, key derived from `kernel.secret`); the gateways decrypt it transparently when a tool or applier needs it. The mail connector requires an explicit sender address (`store_email`) — sending without one raises a `ChannelException` rather than falling back to a transport default, both when sending for real and when testing the connection from the Channels tab.
+Connector settings (mail from-address, Mattermost/Slack webhook URLs, tokens…) are configured **once for the whole store**, not per agent, in the module configuration's **Channels** tab (`Controller/Admin/ChannelsConfigController.php`, routes `commerceagents_channels_test` and `commerceagents_channels_save`): pick a connector, fill its settings form, test the connection, save. The agent wizard's Channels step only checks which connectors an agent is allowed to use; it links to this panel for the actual settings. Everything is encrypted with sodium `secretbox` before it reaches the database (`ChannelSettingsEncryptor`, key derived from `kernel.secret`); the gateways decrypt it transparently when a tool needs it. The mail connector requires an explicit sender address (`store_email`) — sending without one raises a `ChannelException` rather than falling back to a transport default, both when sending for real and when testing the connection from the Channels tab.
 
-Registering a connector from any module: implement `Channel\ChannelConnectorInterface` under an autowired/autoconfigured service — the `commerce_agents.channel_connector` tag is applied automatically to every implementation, exactly like `ToolInterface` and `ChangeApplierInterface`, so `ChannelConnectorRegistry` picks it up with no further wiring.
+Registering a connector from any module: implement `Channel\ChannelConnectorInterface` under an autowired/autoconfigured service — the `commerce_agents.channel_connector` tag is applied automatically to every implementation, exactly like `ToolInterface`, so `ChannelConnectorRegistry` picks it up with no further wiring.
 
 ## MCP
 
@@ -277,10 +282,9 @@ Tool/           Shopping/*, Admin/* and Channel/* tools; each depends on a gatew
 Channel/        ChannelConnectorInterface, registry, Connector/ (mail, Mattermost, Slack)
 Service/        Thelia gateways (Propel, DataAccessService, events), config, conversations, streaming,
                  configurable agents (AgentDefinitionManager, presets, capability/trigger catalogs, run queue),
-                 SpecialtyPane/ (per-preset results views + registry), channel connector config service,
+                 Approval/ (read side of the approvals of the core), SpecialtyPane/ (per-preset results views + registry), channel connector config service,
                  proactive guard/session and the remaining scenario resolvers (Proactive/, plus two at the Service/ root)
-StagedChange/   proposal manager, appliers, repository contract
-Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, proposals console, channels config, configuration actions
+Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, the Brief, channels config, configuration actions
 Hook/           Back-office hooks (menu, popup chat, configuration page) and the front theme hook
 Command/        commerceagents:migrate-ai-settings, commerce-agents:run-due
 Config/         module.xml, Propel schema, SQL
@@ -303,12 +307,12 @@ Key points:
 |---|---|
 | `agent_conversation` | type (`shopping` / `merchant`), customer or admin id, session reference, locale, proactive bubble state |
 | `agent_message` | role, content, tool calls |
-| `agent_staged_change` | conversation or agent definition, admin, target type and id, before/after payloads, status, approver, error |
-| `agent_definition` | title, role prompt, auto-apply, enabled — a configurable agent |
+| `agent_staged_change` | read-only history of the proposals of the former approval screen; the pending ones were closed (`rejected`, error `migrated`) by the upgrade to 0.5.0 |
+| `agent_definition` | title, role prompt, acting administrator, enabled — a configurable agent |
 | `agent_capability` | agent definition, capability code (read/write) |
 | `agent_trigger` | agent definition, type (`event`/`cron`/`abandoned_cart`/`low_stock`), cron expression, `conditions` JSON |
 | `agent_run` | agent definition, trigger, status (`queued`/`running`/`done`/`failed`/`skipped_budget`), `dedup_key`, timestamps |
-| `agent_channel` | agent definition, connector code, encrypted settings, mode (`draft`/`direct`), enabled |
+| `agent_channel` | agent definition, connector code, encrypted settings, enabled (the `mode` column is kept but no longer read) |
 | `agent_outbound_message` | agent run, agent definition, channel, recipient, status, business reference, body excerpt, error, sent-at — one row per outbound message, feeding the execution history and the specialty result panes |
 
 ### Schema migrations
