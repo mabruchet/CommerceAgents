@@ -6,7 +6,6 @@ namespace CommerceAgents\Tests\Channel\Connector;
 
 use CommerceAgents\Channel\ChannelMessage;
 use CommerceAgents\Channel\Connector\MailChannelConnector;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\MailerInterface;
@@ -14,6 +13,8 @@ use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Translation\Translator;
+use Thelia\Model\ConfigQuery;
+use Thelia\Test\IntegrationTestCase;
 
 class FakeMailer implements MailerInterface
 {
@@ -31,8 +32,29 @@ class FakeMailer implements MailerInterface
     }
 }
 
-class MailChannelConnectorTest extends TestCase
+/**
+ * The connector reads the e-mail of the store: the test sets it itself and puts it back. Left to the state of the
+ * database, it passed or failed with the tests that ran before (a booted Propel connection, an empty store e-mail).
+ */
+class MailChannelConnectorTest extends IntegrationTestCase
 {
+    private ?string $originalStoreEmail = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->originalStoreEmail = ConfigQuery::read('store_email');
+        ConfigQuery::write('store_email', 'shop@example.com');
+    }
+
+    protected function tearDown(): void
+    {
+        ConfigQuery::write('store_email', $this->originalStoreEmail ?? '');
+
+        parent::tearDown();
+    }
+
     public function testSendBuildsEmailWithSubjectAndBody(): void
     {
         $mailer = new FakeMailer();
