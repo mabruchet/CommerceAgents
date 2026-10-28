@@ -9,16 +9,14 @@ use CommerceAgents\Model\AgentChannel;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Channel\ChannelSettingsEncryptor;
 use CommerceAgents\Service\Channel\TheliaChannelGateway;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\ReportResendService;
-use CommerceAgents\StagedChange\StagedChangeData;
-use CommerceAgents\Tests\Tool\Channel\FakeChannelGateway;
-use CommerceAgents\Tests\Tool\Channel\FakeDirectConnector;
-use CommerceAgents\Tests\Tool\Channel\FakeOutboundMessageLogger;
+use CommerceAgents\Tests\Support\FakeChannelGateway;
+use CommerceAgents\Tests\Support\FakeDirectConnector;
+use CommerceAgents\Tests\Support\FakeOutboundMessageLogger;
 use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 use Thelia\Test\IntegrationTestCase;
 
@@ -53,7 +51,7 @@ final class ReportResendServiceTest extends IntegrationTestCase
         $registry = new ChannelConnectorRegistry();
         $registry->register($connector);
         $gateway = new FakeChannelGateway([
-            ['id' => 1, 'connectorCode' => 'webhook', 'mode' => 'direct', 'settings' => ['url' => 'https://hooks.example/x']],
+            ['id' => 1, 'connectorCode' => 'webhook', 'settings' => ['url' => 'https://hooks.example/x']],
         ]);
         $outboundLogger = new FakeOutboundMessageLogger();
         $service = new ReportResendService(new ChannelBroadcaster($gateway, $registry, $outboundLogger));
@@ -76,14 +74,10 @@ final class ReportResendServiceTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-345: a "draft" (staged/approval) channel -- e.g. mail -- goes
-     * through TheliaChannelGateway::stageMessage() instead of a direct
-     * connector. Before the fix, ReportResendService's ToolContext carried
-     * neither conversationId nor adminId, so the gateway refused every
-     * resend with "No conversation context" and the report was logged
-     * 'failed' even though the run itself succeeded.
+     * MYO-345: a run with no administrator (scheduled, event) can be resent through the real gateway: the message
+     * leaves at once on the channels enabled on the agent, whatever the legacy `mode` column holds.
      */
-    public function testResendThroughAStagedChannelSucceedsForARunWithNoAdmin(): void
+    public function testResendThroughTheRealGatewaySucceedsForARunWithNoAdmin(): void
     {
         $conversation = (new AgentConversation())
             ->setType('automatic')
@@ -91,8 +85,8 @@ final class ReportResendServiceTest extends IntegrationTestCase
         $conversation->save();
 
         $definition = (new AgentDefinition())
-            ->setCode('resend-staged-test-'.uniqid('', true))
-            ->setTitle('Resend staged test agent');
+            ->setCode('resend-real-gateway-test-'.uniqid('', true))
+            ->setTitle('Resend real gateway test agent');
         $definition->save();
 
         $run = (new AgentRun())
@@ -103,26 +97,23 @@ final class ReportResendServiceTest extends IntegrationTestCase
             ->setFinishedAt(new \DateTime());
         $run->save();
 
-        $channel = (new AgentChannel())
+        (new AgentChannel())
             ->setAgentDefinitionId($definition->getId())
             ->setConnectorCode('webhook')
             ->setMode('draft')
-            ->setEnabled(1);
-        $channel->save();
+            ->setEnabled(1)
+            ->save();
 
+        $connector = new FakeDirectConnector();
         $registry = new ChannelConnectorRegistry();
-        $registry->register(new FakeDirectConnector());
+        $registry->register($connector);
         $gateway = new TheliaChannelGateway(new ChannelConnectorConfigService(new ChannelSettingsEncryptor('test-secret')));
         $service = new ReportResendService(new ChannelBroadcaster($gateway, $registry));
 
         $outcome = $service->resend($run);
 
-        $this->assertArrayNotHasKey('error', $outcome['results'][0] ?? [], 'Resend must not fail with "No conversation context" once conversationId flows from the run');
-        $this->assertSame(StagedChangeData::STATUS_PENDING, $outcome['results'][0]['status']);
-
-        $change = AgentStagedChangeQuery::create()->findPk($outcome['results'][0]['changeId']);
-        $this->assertNotNull($change);
-        $this->assertSame($conversation->getId(), $change->getConversationId());
-        $this->assertNull($change->getAdminId());
+        $this->assertSame('sent', $outcome['results'][0]['status']);
+        $this->assertCount(1, $connector->sent);
+        $this->assertSame('CA du jour : 999€', $connector->sent[0]->body);
     }
 }
