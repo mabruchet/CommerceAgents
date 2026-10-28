@@ -26,10 +26,6 @@
         <column name="role" required="true" size="20" type="VARCHAR"/>
         <column name="content" type="CLOB"/>
         <column name="tool_calls" type="CLOB"/>
-        <column name="tokens_in" type="INTEGER"/>
-        <column name="tokens_out" type="INTEGER"/>
-        <column name="model" size="120" type="VARCHAR"/>
-        <column name="cost" scale="8" size="14" type="DECIMAL"/>
         <foreign-key foreignTable="agent_conversation" name="fk_agent_message_conversation" onDelete="CASCADE">
             <reference foreign="id" local="conversation_id"/>
         </foreign-key>
@@ -74,8 +70,6 @@
         <column name="description" type="CLOB"/>
         <column defaultValue="0" name="enabled" required="true" type="TINYINT"/>
         <column name="role_prompt" type="CLOB"/>
-        <column name="provider" size="40" type="VARCHAR"/>
-        <column name="model" size="120" type="VARCHAR"/>
         <column defaultValue="fr_FR" name="locale" size="10" type="VARCHAR"/>
         <column defaultValue="5" name="max_iterations" required="true" type="INTEGER"/>
         <column name="monthly_budget_usd" scale="4" size="12" type="DECIMAL"/>
@@ -203,27 +197,6 @@
         <behavior name="timestampable">
             <parameter name="disable_updated_at" value="true"/>
         </behavior>
-    </table>
-
-    <table name="agent_model" namespace="CommerceAgents\Model">
-        <column autoIncrement="true" name="id" primaryKey="true" required="true" type="INTEGER"/>
-        <column name="provider" required="true" size="40" type="VARCHAR"/>
-        <column name="model_id" required="true" size="120" type="VARCHAR"/>
-        <column name="name" size="150" type="VARCHAR"/>
-        <column name="price_input" scale="6" size="12" type="DECIMAL"/>
-        <column name="price_output" scale="6" size="12" type="DECIMAL"/>
-        <column name="context_window" type="INTEGER"/>
-        <column name="tier" size="20" type="VARCHAR"/>
-        <column name="currency" size="3" type="VARCHAR"/>
-        <column defaultValue="1" name="enabled" required="true" type="TINYINT"/>
-        <column defaultValue="catalog" name="source" required="true" size="20" type="VARCHAR"/>
-        <column name="priced_at" type="DATE"/>
-        <column name="last_seen_at" type="TIMESTAMP"/>
-        <unique name="uq_agent_model_provider_model">
-            <unique-column name="provider"/>
-            <unique-column name="model_id"/>
-        </unique>
-        <behavior name="timestampable"/>
     </table>
 
     <table name="agent_review_reply" namespace="CommerceAgents\Model">

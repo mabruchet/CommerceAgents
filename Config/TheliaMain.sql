@@ -40,10 +40,6 @@ CREATE TABLE `agent_message`
     `role` VARCHAR(20) NOT NULL,
     `content` LONGTEXT,
     `tool_calls` LONGTEXT,
-    `tokens_in` INTEGER,
-    `tokens_out` INTEGER,
-    `model` VARCHAR(120),
-    `cost` DECIMAL(14,8),
     `created_at` TIMESTAMP NULL,
     PRIMARY KEY (`id`),
     INDEX `fi_agent_message_conversation` (`conversation_id`),
@@ -104,8 +100,6 @@ CREATE TABLE `agent_definition`
     `description` LONGTEXT,
     `enabled` TINYINT DEFAULT 0 NOT NULL,
     `role_prompt` LONGTEXT,
-    `provider` VARCHAR(40),
-    `model` VARCHAR(120),
     `locale` VARCHAR(10) DEFAULT 'fr_FR',
     `max_iterations` INTEGER DEFAULT 5 NOT NULL,
     `monthly_budget_usd` DECIMAL(12,4),
@@ -283,33 +277,6 @@ CREATE TABLE `agent_action_log`
         FOREIGN KEY (`agent_definition_id`)
         REFERENCES `agent_definition` (`id`)
         ON DELETE SET NULL
-) ENGINE=InnoDB;
-
--- ---------------------------------------------------------------------
--- agent_model
--- ---------------------------------------------------------------------
-
-DROP TABLE IF EXISTS `agent_model`;
-
-CREATE TABLE `agent_model`
-(
-    `id` INTEGER NOT NULL AUTO_INCREMENT,
-    `provider` VARCHAR(40) NOT NULL,
-    `model_id` VARCHAR(120) NOT NULL,
-    `name` VARCHAR(150),
-    `price_input` DECIMAL(12,6),
-    `price_output` DECIMAL(12,6),
-    `context_window` INTEGER,
-    `tier` VARCHAR(20),
-    `currency` VARCHAR(3),
-    `enabled` TINYINT DEFAULT 1 NOT NULL,
-    `source` VARCHAR(20) DEFAULT 'catalog' NOT NULL,
-    `priced_at` DATE,
-    `last_seen_at` TIMESTAMP NULL,
-    `created_at` TIMESTAMP NULL,
-    `updated_at` TIMESTAMP NULL,
-    PRIMARY KEY (`id`),
-    UNIQUE INDEX `uq_agent_model_provider_model` (`provider`, `model_id`)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
