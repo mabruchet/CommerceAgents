@@ -1,7 +1,9 @@
 -- 0.5.0: the module reaches the AI models through the AI layer of the core. What
 -- its own LLM layer stored has no reader left: the model catalogue, the model and
--- provider chosen per agent, and the tokens, model and cost of each message (the
--- journal of the core keeps them). Provider keys and budgets kept in
+-- provider chosen per agent, and the tokens, model and cost of each message. The
+-- journal of the core only records the calls made through it, after the upgrade:
+-- the tokens, model and cost stored before 0.5.0 are deleted here and are not
+-- copied anywhere (export `agent_message` first to keep them). Provider keys and budgets kept in
 -- `module_config` are not touched here: `commerceagents:migrate-ai-settings` moves
 -- them. `agent_definition.monthly_budget_usd` stays until that command has carried it.
 -- Replayable: every statement checks before it drops.
@@ -14,6 +16,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `agent_model`;
 
+-- Deletes the token, model and cost history of the messages written before 0.5.0: it is not in the journal of the core.
 ALTER TABLE `agent_message`
     DROP COLUMN IF EXISTS `tokens_in`,
     DROP COLUMN IF EXISTS `tokens_out`,

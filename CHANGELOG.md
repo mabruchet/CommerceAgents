@@ -37,7 +37,7 @@ Release notes of the `CommerceAgents` module. `README.md` describes how the modu
 - The module's own MCP server (`Mcp/`, `commerceagents:mcp:serve`, its documentation page): the MCP server is the one of the core.
 - The "apply without review" option: column `agent_definition.auto_apply`. Proposals still pending in `agent_staged_change` are closed (`rejected`, error `migrated`); the table stays as a read-only history. `agent_review_reply.approval_id` points at the original approval.
 - The capability `marketing.write` and the stored grants of it.
-- Dropped without equivalent: per-agent model, daily message limit, budget warning threshold and pause, per-agent monthly cap, the columns `tokens_in`, `tokens_out`, `model` and `cost` of `agent_message`, the table `agent_model`, the columns `provider` and `model` of `agent_definition` (`Config/update/0.5.0.sql`).
+- Dropped without equivalent: per-agent model, daily message limit, budget warning threshold and pause, per-agent monthly cap, the columns `tokens_in`, `tokens_out`, `model` and `cost` of `agent_message` (their history before 0.5.0 is deleted, not copied to the journal of the core), the table `agent_model`, the columns `provider` and `model` of `agent_definition` (`Config/update/0.5.0.sql`).
 
 ### Migrations
 
