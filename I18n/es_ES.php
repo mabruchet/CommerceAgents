@@ -560,4 +560,8 @@ return [
     'Review the proposals' => 'Revisar las propuestas',
     'The proposals are approved or rejected in the approval console of Thelia, never here.' => 'Las propuestas se aprueban o rechazan en la consola de aprobación de Thelia, nunca aquí.',
     'No proposal waiting. The Merchant Agent records its proposals in the approval console.' => 'Ninguna propuesta pendiente. El agente comercial deja sus propuestas en la consola de aprobación.',
+    'just now' => 'ahora mismo',
+    '%count% min ago' => 'hace %count% min',
+    '%count% h ago' => 'hace %count% h',
+    '%count% d ago' => 'hace %count% d',
 ];
