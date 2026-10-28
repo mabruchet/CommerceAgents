@@ -94,3 +94,5 @@ Mesurées sur le module seul, contre le cœur 3.3 (couche IA comprise).
 - Limite par IP en amont sur `/agent/chat*` et plafond de taille du corps de requête : voir le README, « Production deployment prerequisites ».
 - `kernel.secret` aléatoire et procédure de rotation : voir le README (B6).
 - L'auto-approbation est permise (H2) : le marchand qui veut deux personnes distinctes doit l'organiser par les droits de ses administrateurs.
+- Limite connue : l'outil `commerceagents_send_email_to_customer` est rattaché à la capacité `customer.profile.read` (`Agent/Tool/RegistryToolCapabilities.php`) ; un agent qui peut lire le profil d'un client peut donc proposer un e-mail à ce client. La proposition reste soumise à l'approbation d'un administrateur qui détient le droit de l'outil, et rien ne part avant.
+- Limite connue, inchangée : `OrderCoupons::apply()` (`Service/Merchant/OrderCoupons.php`) ajoute le coupon à une commande sans recalculer son total ; même comportement sur `main`, hors du périmètre de cette relecture.
