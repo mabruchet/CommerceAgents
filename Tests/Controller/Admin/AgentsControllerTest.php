@@ -251,6 +251,26 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         self::assertStringContainsString(\sprintf('/admin/merchant-agent/changes?agentId=%d', $agent->getId()), $html);
     }
 
+    public function testShowPageHidesTheProposalOfAToolTheAdministratorHoldsNoRightOn(): void
+    {
+        $agent = $this->createAgentDefinition();
+        $agent->setPresetCode(AgentPresets::STOCK_WATCH_RESTOCK)->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_update_stock',
+            'product_sale_elements:1',
+            ['pseRef' => 'SKU-HIDDEN', 'quantity' => 2],
+            ['quantity' => 30],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        )->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(\CommerceAgents\Tests\Support\ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
+
+        self::assertStringNotContainsString('SKU-HIDDEN', (string) $this->client->getResponse()->getContent());
+    }
+
     /**
      * MYO-325 §4: a run history that is not a raw log — a typed status per
      * row, and a callout pointing to MYO-324's proposal review screen for the

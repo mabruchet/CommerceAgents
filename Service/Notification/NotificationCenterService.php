@@ -8,6 +8,7 @@ use CommerceAgents\Model\AgentNotificationAck;
 use CommerceAgents\Model\AgentNotificationAckQuery;
 use CommerceAgents\Model\AgentOutboundMessage;
 use CommerceAgents\Model\AgentOutboundMessageQuery;
+use CommerceAgents\Service\Approval\ApprovalVisibility;
 use CommerceAgents\Service\Approval\BriefUrgencyClassifier;
 use CommerceAgents\Service\Approval\ToolApprovalEntry;
 use CommerceAgents\Service\Approval\ToolApprovals;
@@ -32,6 +33,7 @@ final readonly class NotificationCenterService
     public function __construct(
         private UrlGeneratorInterface $urlGenerator,
         private ToolApprovals $approvals,
+        private ApprovalVisibility $visibility,
     ) {
     }
 
@@ -48,7 +50,7 @@ final readonly class NotificationCenterService
 
         $stagedChangeItems = [];
         $briefCount = 0;
-        foreach ($this->approvals->pending() as $change) {
+        foreach ($this->visibility->visibleTo($adminId, $this->approvals->pending()) as $change) {
             if (\in_array($change->id, $ackedStagedChangeIds, true)) {
                 continue;
             }

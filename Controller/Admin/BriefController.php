@@ -6,6 +6,7 @@ namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Model\AgentDefinitionQuery;
+use CommerceAgents\Service\Approval\ApprovalVisibility;
 use CommerceAgents\Service\Approval\BriefUrgencyClassifier;
 use CommerceAgents\Service\Approval\ToolApprovalEntry;
 use CommerceAgents\Service\Approval\ToolApprovals;
@@ -48,6 +49,7 @@ final readonly class BriefController
     public function __construct(
         private AdminAccessChecker $access,
         private ToolApprovals $approvals,
+        private ApprovalVisibility $visibility,
         private SkillCatalog $skillCatalog,
         private CsrfTokenManagerInterface $csrfTokenManager,
         private UrlGeneratorInterface $urlGenerator,
@@ -67,7 +69,7 @@ final readonly class BriefController
 
         $now = [];
         $watch = [];
-        $pending = $this->approvals->pending($agentDefinitionId, self::PENDING_LIMIT);
+        $pending = $this->visibility->visibleToCurrentAdmin($this->approvals->pending($agentDefinitionId, self::PENDING_LIMIT));
         $titles = $this->agentTitles($pending);
         foreach ($pending as $entry) {
             $rating = is_numeric($entry->before['rating'] ?? null) ? (int) $entry->before['rating'] : null;

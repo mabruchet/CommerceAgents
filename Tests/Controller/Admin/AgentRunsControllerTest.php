@@ -10,7 +10,10 @@ use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
 use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
@@ -123,6 +126,19 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         self::assertStringNotContainsString('text-bg-warning', $rowClean);
         self::assertStringContainsString('text-bg-warning', $rowWithWarning);
         self::assertStringNotContainsString('text-bg-danger', $rowWithWarning);
+    }
+
+    public function testDetailPageHidesAProposalFromAnAdministratorWithoutTheRightOfItsTool(): void
+    {
+        $agent = $this->createAgentDefinition('Hidden proposal agent');
+        $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: 'Done');
+        ApprovalRows::create('commerceagents_update_stock', 'product_sale_elements:77', ['quantity' => 3], ['quantity' => 10], correlationId: ToolApprovals::runCorrelation($run->getId()))
+            ->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        self::assertStringNotContainsString('product_sale_elements:77', (string) $this->client->getResponse()->getContent());
     }
 
     public function testDetailPageShowsTheFullSummaryAndLinkedActionsAndChanges(): void

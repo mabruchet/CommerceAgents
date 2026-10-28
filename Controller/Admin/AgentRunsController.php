@@ -11,6 +11,7 @@ use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ApprovalVisibility;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
@@ -50,6 +51,7 @@ final readonly class AgentRunsController
         private Translator $translator,
         private Environment $twig,
         private ToolApprovals $approvals,
+        private ApprovalVisibility $visibility,
     ) {
     }
 
@@ -122,7 +124,7 @@ final readonly class AgentRunsController
                 ->find()
                 ->getData();
         }
-        $approvals = $this->approvals->forRun($run->getId());
+        $approvals = $this->visibility->visibleToCurrentAdmin($this->approvals->forRun($run->getId()));
 
         $definition = $run->getAgentDefinition();
 

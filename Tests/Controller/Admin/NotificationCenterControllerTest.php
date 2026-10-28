@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Controller\Admin;
 
 use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
 use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
@@ -77,6 +79,19 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
         self::assertSame(1, $data['counts']['stagedChange']);
         self::assertSame(1, $data['counts']['brief']);
         self::assertNotEmpty($data['csrfToken']);
+    }
+
+    public function testSummaryLeavesOutTheProposalsOfToolsTheAdministratorHoldsNoRightOn(): void
+    {
+        $this->stagedChange()->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->client->request('GET', '/admin/merchant-agent/notifications');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertSame(0, $data['counts']['stagedChange']);
+        self::assertSame([], $data['items']['stagedChange']);
     }
 
     public function testAckWithoutATokenIsRejected(): void

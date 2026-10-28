@@ -8,6 +8,7 @@ use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Service\AgentPresets;
+use CommerceAgents\Service\Approval\ApprovalVisibility;
 use CommerceAgents\Service\Approval\ToolApprovalEntry;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Merchant\TheliaReviewsGateway;
@@ -44,6 +45,8 @@ final readonly class CustomerReviewsReplyResultsPane implements SpecificSpecialt
     public function __construct(
         private ReviewsGatewayInterface $reviewsGateway = new TheliaReviewsGateway(),
         private ToolApprovals $approvals = new ToolApprovals(),
+        // Wired by the container; left out, as in the unit tests of the pane, every proposal of the agent is listed.
+        private ?ApprovalVisibility $visibility = null,
     ) {
     }
 
@@ -62,7 +65,7 @@ final readonly class CustomerReviewsReplyResultsPane implements SpecificSpecialt
     {
         return [
             'agentId' => $definition->getId(),
-            'proposals' => array_map($this->toProposal(...), $this->approvals->forAgent($definition->getId(), self::TOOLS, self::MAX_PROPOSALS)),
+            'proposals' => array_map($this->toProposal(...), $this->visibleProposals($definition)),
             'totalCount' => $this->approvals->countForAgent($definition->getId(), self::TOOLS),
             'maxProposals' => self::MAX_PROPOSALS,
             'hasEverRun' => AgentRunQuery::create()->filterByAgentDefinitionId($definition->getId())->exists(),
@@ -86,5 +89,15 @@ final readonly class CustomerReviewsReplyResultsPane implements SpecificSpecialt
             'reply' => $entry->after['reply'] ?? null,
             'review' => $this->reviewsGateway->findReview($reviewId),
         ];
+    }
+
+    /**
+     * @return list<ToolApprovalEntry>
+     */
+    private function visibleProposals(AgentDefinition $definition): array
+    {
+        $proposals = $this->approvals->forAgent($definition->getId(), self::TOOLS, self::MAX_PROPOSALS);
+
+        return null === $this->visibility ? $proposals : $this->visibility->visibleToCurrentAdmin($proposals);
     }
 }

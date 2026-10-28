@@ -22,12 +22,18 @@ use Thelia\Test\IntegrationTestCase;
 final class NotificationCenterServiceTest extends IntegrationTestCase
 {
     private NotificationCenterService $service;
+    private int $firstAdminId;
+    private int $secondAdminId;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->service = $this->getService(NotificationCenterService::class);
+        // Two superadministrators: a proposal is listed only to an administrator who holds the right of its tool.
+        $factory = $this->createFixtureFactory();
+        $this->firstAdminId = $factory->admin()->getId();
+        $this->secondAdminId = $factory->admin()->getId();
     }
 
     private function stagedChange(string $toolName, array $payloadBefore = []): AiToolApproval
@@ -61,7 +67,7 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
 
     public function testCountsAreZeroWithNoData(): void
     {
-        $summary = $this->service->summaryForAdmin(1);
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
 
         $this->assertSame(['total' => 0, 'stagedChange' => 0, 'outboundMessage' => 0, 'brief' => 0], $summary['counts']);
         $this->assertSame([], $summary['items']['stagedChange']);
@@ -76,7 +82,7 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
         $this->stagedChange('commerceagents_update_price');
         $this->outboundMessage();
 
-        $summary = $this->service->summaryForAdmin(1);
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
 
         $this->assertSame(2, $summary['counts']['stagedChange']);
         $this->assertSame(1, $summary['counts']['outboundMessage']);
@@ -90,7 +96,7 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
     {
         $this->stagedChange('commerceagents_draft_review_reply', ['rating' => 1]);
 
-        $summary = $this->service->summaryForAdmin(1);
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
 
         $this->assertSame(1, $summary['counts']['brief']);
         $this->assertSame('now', $summary['items']['stagedChange'][0]['urgency']);
@@ -100,8 +106,8 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
     {
         $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
-        $summary = $this->service->summaryForAdmin(1);
+        $this->service->ack($this->firstAdminId, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
 
         $this->assertSame(0, $summary['counts']['stagedChange']);
         $this->assertSame(0, $summary['counts']['brief']);
@@ -113,8 +119,8 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
         $this->stagedChange('commerceagents_update_stock');
         $message = $this->outboundMessage();
 
-        $this->service->ack(1, NotificationCenterService::TYPE_OUTBOUND_MESSAGE, $message->getId());
-        $summary = $this->service->summaryForAdmin(1);
+        $this->service->ack($this->firstAdminId, NotificationCenterService::TYPE_OUTBOUND_MESSAGE, $message->getId());
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
 
         $this->assertSame(1, $summary['counts']['stagedChange']);
         $this->assertSame(0, $summary['counts']['outboundMessage']);
@@ -124,19 +130,19 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
     {
         $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
-        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
+        $this->service->ack($this->firstAdminId, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
+        $this->service->ack($this->firstAdminId, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
 
         $this->assertSame(
             1,
             AgentNotificationAckQuery::create()
-                ->filterByAdminId(1)
+                ->filterByAdminId($this->firstAdminId)
                 ->filterBySourceType(NotificationCenterService::TYPE_TOOL_APPROVAL)
                 ->filterBySourceId($change->getId())
                 ->count(),
         );
 
-        $summary = $this->service->summaryForAdmin(1);
+        $summary = $this->service->summaryForAdmin($this->firstAdminId);
         $this->assertSame(0, $summary['counts']['stagedChange']);
     }
 
@@ -144,9 +150,9 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
     {
         $change = $this->stagedChange('commerceagents_update_stock');
 
-        $this->service->ack(1, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
+        $this->service->ack($this->firstAdminId, NotificationCenterService::TYPE_TOOL_APPROVAL, $change->getId());
 
-        $summaryForOtherAdmin = $this->service->summaryForAdmin(2);
+        $summaryForOtherAdmin = $this->service->summaryForAdmin($this->secondAdminId);
 
         $this->assertSame(1, $summaryForOtherAdmin['counts']['stagedChange']);
     }

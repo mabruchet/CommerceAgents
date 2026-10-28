@@ -10,7 +10,10 @@ use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
@@ -60,6 +63,20 @@ final class BriefControllerTest extends WebIntegrationTestCase
         self::assertStringNotContainsString('/approve', $html);
         self::assertStringNotContainsString('/reject', $html);
         self::assertStringNotContainsString('type="submit" class="btn btn-sm btn-primary"', $html);
+    }
+
+    public function testAProposalIsShownOnlyToAnAdministratorWhoHoldsTheRightOfItsTool(): void
+    {
+        $price = ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:16');
+        $price->setAclAccess(AccessManager::UPDATE)->save();
+
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+        $this->assertPageRenders('/admin/merchant-agent/changes');
+        self::assertStringNotContainsString(\sprintf('data-change-id="%d"', $price->getId()), (string) $this->client->getResponse()->getContent(), 'viewing the module is not the right of the tool');
+
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection(), [AdminResources::PRODUCT => [AccessManager::UPDATE]]));
+        $this->assertPageRenders('/admin/merchant-agent/changes');
+        self::assertStringContainsString(\sprintf('data-change-id="%d"', $price->getId()), (string) $this->client->getResponse()->getContent());
     }
 
     public function testTheBriefFiltersOnOneAgent(): void
