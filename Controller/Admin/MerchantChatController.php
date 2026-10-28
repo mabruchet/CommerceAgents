@@ -59,7 +59,7 @@ final readonly class MerchantChatController
     #[Route('/admin/merchant-agent', name: 'commerceagents_merchant_page', methods: ['GET'])]
     public function page(): Response
     {
-        if ($denied = $this->access->check([], 'commerceagents', AccessManager::VIEW)) {
+        if ($denied = $this->access->check([], 'commerceagents', AccessManager::UPDATE)) {
             return $denied;
         }
 
@@ -90,7 +90,7 @@ final readonly class MerchantChatController
 
     private function handleChat(Request $request, ?int $agentId): Response
     {
-        if ($denied = $this->access->check([], 'commerceagents', AccessManager::VIEW)) {
+        if ($denied = $this->access->check([], 'commerceagents', AccessManager::UPDATE)) {
             return $denied;
         }
 
