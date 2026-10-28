@@ -24,6 +24,15 @@ use Thelia\Test\IntegrationTestCase;
  */
 final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
 {
+    protected function setUp(): void
+    {
+        if (!class_exists(Comment::class)) {
+            self::markTestSkipped('The Comment module is not installed.');
+        }
+
+        parent::setUp();
+    }
+
     private function pane(): CustomerReviewsReplyResultsPane
     {
         return new CustomerReviewsReplyResultsPane(new TheliaReviewsGateway());

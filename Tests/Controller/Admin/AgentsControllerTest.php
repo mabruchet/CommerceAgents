@@ -281,6 +281,10 @@ final class AgentsControllerTest extends WebIntegrationTestCase
      */
     public function testShowPageOfACustomerReviewsReplyAgentWithAProposalRendersTheReviewAndDraft(): void
     {
+        if (!class_exists(\Comment\Model\Comment::class)) {
+            self::markTestSkipped('The Comment module is not installed.');
+        }
+
         $agent = $this->createAgentDefinition();
         $agent->setPresetCode(AgentPresets::CUSTOMER_REVIEWS_REPLY)->save($this->getPropelConnection());
 
