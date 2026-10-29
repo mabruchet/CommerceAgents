@@ -268,6 +268,7 @@ return [
     'Capability' => 'Capacidad',
     'Channel' => 'Canal',
     'Arguments' => 'Argumentos',
+    'Not shown: you do not hold the right of this tool.' => 'No se muestra: no tiene el derecho de esta herramienta.',
     '%seconds% s' => '%seconds% s',
     '%minutes% min %seconds% s' => '%minutes% min %seconds% s',
 

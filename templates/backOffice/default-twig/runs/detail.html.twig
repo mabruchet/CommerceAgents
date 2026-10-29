@@ -71,12 +71,18 @@
                             <td>
                                 {% if log.status == 'error' %}
                                     <span class="badge text-bg-danger">{{ log.status }}</span>
-                                    {% if log.error %}<br><small class="text-danger">{{ log.error }}</small>{% endif %}
+                                    {% if log.error and log.detailVisible %}<br><small class="text-danger">{{ log.error }}</small>{% endif %}
                                 {% else %}
                                     <span class="badge text-bg-secondary">{{ log.status }}</span>
                                 {% endif %}
                             </td>
-                            <td><code>{{ log.arguments|json_encode(constant('JSON_UNESCAPED_UNICODE')) }}</code></td>
+                            <td>
+                                {% if log.detailVisible %}
+                                    <code>{{ log.arguments|json_encode(constant('JSON_UNESCAPED_UNICODE')) }}</code>
+                                {% else %}
+                                    <em class="text-muted" data-testid="commerceagents-run-action-log-hidden">{{ 'Not shown: you do not hold the right of this tool.'|trans({}, 'commerceagents') }}</em>
+                                {% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>

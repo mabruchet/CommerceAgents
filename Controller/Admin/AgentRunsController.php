@@ -11,6 +11,7 @@ use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ActionLogVisibility;
 use CommerceAgents\Service\Approval\ApprovalVisibility;
 use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
@@ -52,6 +53,7 @@ final readonly class AgentRunsController
         private Environment $twig,
         private ToolApprovals $approvals,
         private ApprovalVisibility $visibility,
+        private ActionLogVisibility $actionLogVisibility,
     ) {
     }
 
@@ -141,16 +143,21 @@ final readonly class AgentRunsController
                 'summary' => $run->getSummary(),
                 'error' => $run->getError(),
             ],
-            'actionLogs' => array_map(static fn ($log): array => [
-                'id' => $log->getId(),
-                'toolName' => $log->getToolName(),
-                'capability' => $log->getCapability(),
-                'channel' => $log->getChannel(),
-                'status' => $log->getStatus(),
-                'arguments' => json_decode((string) $log->getArguments(), true) ?? [],
-                'error' => $log->getError(),
-                'createdAt' => $log->getCreatedAt(),
-            ], $actionLogs),
+            'actionLogs' => array_map(function ($log): array {
+                $detailVisible = $this->actionLogVisibility->visibleToCurrentAdmin($log->getToolName());
+
+                return [
+                    'id' => $log->getId(),
+                    'toolName' => $log->getToolName(),
+                    'capability' => $log->getCapability(),
+                    'channel' => $log->getChannel(),
+                    'status' => $log->getStatus(),
+                    'detailVisible' => $detailVisible,
+                    'arguments' => $detailVisible ? (json_decode((string) $log->getArguments(), true) ?? []) : [],
+                    'error' => $detailVisible ? $log->getError() : null,
+                    'createdAt' => $log->getCreatedAt(),
+                ];
+            }, $actionLogs),
             'stagedChanges' => array_map(static fn ($approval): array => [
                 'id' => $approval->id,
                 'targetType' => $approval->toolName,

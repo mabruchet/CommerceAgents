@@ -14,6 +14,7 @@ use CommerceAgents\Tests\Support\ApprovalRows;
 use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
@@ -187,6 +188,53 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         self::assertStringContainsString('data-testid="commerceagents-run-staged-changes"', $html);
         self::assertStringContainsString('commerceagents_update_stock', $html);
         self::assertStringContainsString('product_sale_elements:7', $html);
+    }
+
+    public function testDetailPageHidesTheArgumentsAndTheErrorOfAnActionToAnAdministratorWithoutTheRightOfItsTool(): void
+    {
+        $run = $this->createRunWithActionLog();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('commerceagents_get_customer_orders', $html);
+        self::assertStringContainsString('data-testid="commerceagents-run-action-log-hidden"', $html);
+        self::assertStringNotContainsString('secret-customer-4242', $html);
+        self::assertStringNotContainsString('secret-failure-detail', $html);
+    }
+
+    public function testDetailPageShowsTheArgumentsAndTheErrorOfAnActionToAnAdministratorWhoHoldsTheRightOfItsTool(): void
+    {
+        $run = $this->createRunWithActionLog();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection(), [AdminResources::ORDER => [AccessManager::VIEW]]));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('secret-customer-4242', $html);
+        self::assertStringContainsString('secret-failure-detail', $html);
+        self::assertStringNotContainsString('data-testid="commerceagents-run-action-log-hidden"', $html);
+    }
+
+    private function createRunWithActionLog(): AgentRun
+    {
+        $agent = $this->createAgentDefinition('Action log visibility agent');
+        $conversation = (new AgentConversation())->setType('agent')->setSessionRef('test:'.uniqid('', true));
+        $conversation->save($this->getPropelConnection());
+        $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: 'Done', conversationId: $conversation->getId());
+
+        (new AgentActionLog())
+            ->setToolName('commerceagents_get_customer_orders')
+            ->setStatus('error')
+            ->setChannel('agent')
+            ->setConversationId($conversation->getId())
+            ->setAgentDefinitionId($agent->getId())
+            ->setArguments(json_encode(['customer' => 'secret-customer-4242'], \JSON_THROW_ON_ERROR))
+            ->setError('secret-failure-detail')
+            ->save($this->getPropelConnection());
+
+        return $run;
     }
 
     private function createAgentDefinition(string $title): AgentDefinition
