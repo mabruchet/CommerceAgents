@@ -110,6 +110,8 @@ final class UpdateSql050Test extends TestCase
         $sql = (string) preg_replace('/--.*$/m', '', $sql);
         foreach (self::TABLES as $table) {
             $sql = str_replace('`'.$table.'`', '`'.self::SCRATCH_PREFIX.$table.'`', $sql);
+            // The column checks read information_schema by name.
+            $sql = str_replace("= '".$table."' AND `COLUMN_NAME`", "= '".self::SCRATCH_PREFIX.$table."' AND `COLUMN_NAME`", $sql);
         }
 
         $connection = $this->connection;
