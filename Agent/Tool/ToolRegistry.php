@@ -38,6 +38,10 @@ class ToolRegistry
      * the chat and MCP call sites, so this is also where the agent action
      * audit log is written: what an agent can write must be
      * traceable before its write capabilities are ever extended.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
      */
     public function execute(string $name, array $args, ToolContext $ctx): array
     {
@@ -87,6 +91,8 @@ class ToolRegistry
      * Specs of the tools allowed for this context, normalized as
      * {name, description, input_schema}. Tools the context cannot call
      * are never exposed to the LLM.
+     *
+     * @return list<array{name: string, description: string, input_schema: array<string, mixed>}>
      */
     public function getToolSpecs(ToolContext $ctx): array
     {
@@ -105,6 +111,10 @@ class ToolRegistry
         return $specs;
     }
 
+    /**
+     * @param array<string, mixed> $schema
+     * @param array<string, mixed> $args
+     */
     private function validateArguments(array $schema, array $args, string $toolName): void
     {
         foreach ($schema['required'] ?? [] as $field) {

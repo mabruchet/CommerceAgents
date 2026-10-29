@@ -47,8 +47,8 @@ final readonly class ConversationService
     }
 
     /**
-     * @param array|null $toolCalls for an assistant message: list of {id, name, arguments};
-     *                              for a tool message: {tool_call_id: string}
+     * @param list<array{id: string, name: string, arguments: array<string, mixed>}>|array{tool_call_id: string}|null $toolCalls for an assistant message: list of {id, name, arguments};
+     *                                                                                                                           for a tool message: {tool_call_id: string}
      */
     public function appendMessage(
         int $conversationId,

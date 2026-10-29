@@ -20,12 +20,17 @@ final readonly class ChannelSettingsEncryptor
         $this->key = sodium_crypto_generichash($appSecret, '', \SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
     }
 
+    /**
+     * @param array<string, string> $settings
+     */
     public function encrypt(array $settings): string
     {
         return $this->encryptString(json_encode($settings, \JSON_THROW_ON_ERROR));
     }
 
     /**
+     * @return array<string, string>
+     *
      * @throws \RuntimeException when the payload is corrupted or was encrypted with a different key
      */
     public function decrypt(?string $stored): array

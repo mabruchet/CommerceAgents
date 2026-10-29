@@ -11,7 +11,7 @@ use Thelia\Core\Translation\Translator;
 
 final readonly class TheliaAdminPagesGateway implements AdminPagesGatewayInterface
 {
-    /** @var array<string, array{string, string, array}> key => [title id, route name, route params] */
+    /** @var array<string, array{string, string, array<string, string>}> key => [title id, route name, route params] */
     private const PAGES = [
         'dashboard' => ['Dashboard', 'admin.home', []],
         'orders' => ['Orders', 'admin.order.list', []],

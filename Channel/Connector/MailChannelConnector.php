@@ -36,6 +36,9 @@ final readonly class MailChannelConnector implements ChannelConnectorInterface
         return 'E-mail';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getSettingsSchema(): array
     {
         return [
@@ -51,6 +54,9 @@ final readonly class MailChannelConnector implements ChannelConnectorInterface
         ];
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function test(array $settings): ConnectorTestResult
     {
         try {
@@ -65,6 +71,9 @@ final readonly class MailChannelConnector implements ChannelConnectorInterface
         return ConnectorTestResult::success(\sprintf('E-mail de test envoyé à %s', $settings['to']));
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function send(ChannelMessage $message, array $settings): void
     {
         $to = trim((string) ($settings['to'] ?? ''));

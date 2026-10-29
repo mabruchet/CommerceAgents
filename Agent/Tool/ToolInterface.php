@@ -12,6 +12,8 @@ interface ToolInterface
 
     /**
      * JSON Schema describing the tool arguments.
+     *
+     * @return array<string, mixed>
      */
     public function getInputSchema(): array;
 
@@ -23,5 +25,10 @@ interface ToolInterface
 
     public function isAllowed(ToolContext $ctx): bool;
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array;
 }

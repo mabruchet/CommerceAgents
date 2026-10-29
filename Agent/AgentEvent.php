@@ -16,6 +16,9 @@ final readonly class AgentEvent
     public const DONE = 'done';
     public const ERROR = 'error';
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     public function __construct(
         public string $type,
         public array $payload = [],
@@ -36,6 +39,9 @@ final readonly class AgentEvent
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $result
+     */
     public static function toolResult(string $toolCallId, string $toolName, array $result): self
     {
         return new self(type: self::TOOL_RESULT, payload: [

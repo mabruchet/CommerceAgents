@@ -52,6 +52,9 @@ final class ReviewsTabHook extends BaseHook
         parent::__construct($dispatcher, $parserResolver);
     }
 
+    /**
+     * @return array<string, list<array{type: string, method: string}>|null>
+     */
     public static function getSubscribedHooks(): array
     {
         return [

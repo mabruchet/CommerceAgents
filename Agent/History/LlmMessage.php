@@ -7,7 +7,8 @@ namespace CommerceAgents\Agent\History;
 final readonly class LlmMessage
 {
     /**
-     * @param LlmToolCall[] $toolCalls
+     * @param LlmToolCall[]             $toolCalls
+     * @param array<string, mixed>|null $toolResult
      */
     public function __construct(
         public string $role,
@@ -31,6 +32,9 @@ final readonly class LlmMessage
         return new self(role: 'assistant', content: $content, toolCalls: $toolCalls);
     }
 
+    /**
+     * @param array<string, mixed> $result
+     */
     public static function toolResult(string $toolCallId, array $result): self
     {
         return new self(role: 'tool', toolCallId: $toolCallId, toolResult: $result);

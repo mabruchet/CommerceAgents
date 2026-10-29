@@ -37,6 +37,9 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
     ) {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getSettingsSchema(): array
     {
         return [
@@ -56,6 +59,9 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         ];
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function test(array $settings): ConnectorTestResult
     {
         try {
@@ -67,6 +73,9 @@ abstract readonly class AbstractWebhookChannelConnector implements ChannelConnec
         return ConnectorTestResult::success('Webhook de test envoyé avec succès');
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function send(ChannelMessage $message, array $settings): void
     {
         $url = trim((string) ($settings['url'] ?? ''));

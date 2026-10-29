@@ -125,6 +125,9 @@ final readonly class ChatStreamer
         return $response;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function emit(string $type, array $payload): void
     {
         echo 'event: '.$type."\n";

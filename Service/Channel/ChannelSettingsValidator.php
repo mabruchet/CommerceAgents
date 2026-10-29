@@ -23,6 +23,9 @@ final readonly class ChannelSettingsValidator
     }
 
     /**
+     * @param array<string, mixed>  $schema JSON Schema of the connector settings
+     * @param array<string, string> $values settings keyed by schema property name
+     *
      * @return list<string> human-readable error messages; empty means valid
      */
     public function validate(array $schema, array $values): array

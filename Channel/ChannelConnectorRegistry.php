@@ -44,7 +44,7 @@ final class ChannelConnectorRegistry
     /**
      * Connector descriptions for the BO configuration screen (issue E).
      *
-     * @return list<array{code: string, label: string, settingsSchema: array}>
+     * @return list<array{code: string, label: string, settingsSchema: array<string, mixed>}>
      */
     public function describeAll(): array
     {

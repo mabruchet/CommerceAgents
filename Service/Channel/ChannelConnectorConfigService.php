@@ -50,6 +50,9 @@ final readonly class ChannelConnectorConfigService
      * never have to re-paste a webhook URL to tweak an unrelated field.
      *
      * @param array<string, string> $submitted raw posted values keyed by schema property name
+     * @param array<string, mixed>  $schema    JSON Schema of the connector settings
+     *
+     * @return array<string, string>
      */
     public function merge(string $connectorCode, array $submitted, array $schema): array
     {
@@ -59,6 +62,9 @@ final readonly class ChannelConnectorConfigService
     /**
      * @param array<string, string> $current   currently stored settings
      * @param array<string, string> $submitted raw posted values keyed by schema property name
+     * @param array<string, mixed>  $schema    JSON Schema of the connector settings
+     *
+     * @return array<string, string>
      */
     public static function mergeSettings(array $current, array $submitted, array $schema): array
     {
@@ -76,12 +82,17 @@ final readonly class ChannelConnectorConfigService
         return $merged;
     }
 
+    /**
+     * @param array<string, string> $settings
+     */
     public function persist(string $connectorCode, array $settings): void
     {
         CommerceAgents::setConfigValue(self::key($connectorCode), $this->encryptor->encrypt($settings));
     }
 
     /**
+     * @param array<string, mixed> $schema JSON Schema of the connector settings
+     *
      * @return list<string> names of the schema properties that hold a secret (never redisplayed in the BO form)
      */
     public static function secretProperties(array $schema): array

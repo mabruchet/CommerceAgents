@@ -67,6 +67,9 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         return null;
     }
 
+    /**
+     * @param array<string, mixed> $signalContext
+     */
     private function resolveCategoryId(array $signalContext, ?int $viewedProductId): ?int
     {
         if (isset($signalContext['category_id'])) {
@@ -80,6 +83,10 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         return null;
     }
 
+    /**
+     * @param array{id: int, title: string, price: ?float, promoPrice: ?float, currency?: ?string, url?: ?string,
+     *              imageUrl?: ?string, inStock?: bool, ...} $product a product row of CatalogGatewayInterface::searchProducts()
+     */
     private function asDiscountedCandidate(array $product, ?int $viewedProductId, ToolContext $context): ?ProactiveMessage
     {
         if ($viewedProductId !== null && (int) $product['id'] === $viewedProductId) {

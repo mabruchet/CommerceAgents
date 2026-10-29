@@ -183,6 +183,8 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
      * The instrumentation needs a real product id to fire the
      * "hesitation" signal with, and never invents one: product.bottom is the
      * only place in the page that actually carries the resolved product.
+     *
+     * @param array<string, mixed> $parameters
      */
     private function renderProductContext(array $parameters): string
     {
