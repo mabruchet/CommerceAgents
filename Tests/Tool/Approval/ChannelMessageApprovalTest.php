@@ -95,7 +95,7 @@ final class ChannelMessageApprovalTest extends ApprovedToolTestCase
         $tool->apply($change);
 
         self::assertCount(1, $this->webhook->sent);
-        self::assertSame('Report', $this->webhook->sent[0]['message']->subject);
+        self::assertSame('Report', $this->sentByWebhook()[0]['message']->subject);
         self::assertSame('sent', $this->trail->logged[0]['status']);
     }
 
@@ -144,5 +144,13 @@ final class ChannelMessageApprovalTest extends ApprovedToolTestCase
 
         self::assertNotSame(AiToolCallStatus::PendingApproval, $result->status);
         self::assertNull($result->approvalId);
+    }
+
+    /**
+     * @return list<array{message: \CommerceAgents\Channel\ChannelMessage, settings: array<string, mixed>}>
+     */
+    private function sentByWebhook(): array
+    {
+        return $this->webhook->sent;
     }
 }

@@ -97,8 +97,8 @@ final class AgentRunnerTest extends IntegrationTestCase
 
         $this->runner($tools)->executeRun($this->queuedRun('{"admin_id": 5}'));
 
-        $this->assertSame('admin', $this->gateway->requests[0]->actor?->type->value);
-        $this->assertSame('5', $this->gateway->requests[0]->actor?->identifier);
+        $this->assertSame('admin', $this->gateway->requests[0]->actor->type->value);
+        $this->assertSame('5', $this->gateway->requests[0]->actor->identifier);
         $this->assertSame('admin', $tools->offeredFor[0]->actor->type->value);
         $this->assertSame('5', $tools->offeredFor[0]->actor->identifier);
         $this->assertSame('commerceagents.agent_run', $tools->offeredFor[0]->usageId);

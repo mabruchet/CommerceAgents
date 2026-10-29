@@ -157,6 +157,6 @@ final class AbandonedCartScenarioResolverTest extends TestCase
 
         $message = $resolver->resolve(new ProactiveSignal('cart_abandoned_session'), new ToolContext(locale: 'fr_FR'));
 
-        $this->assertStringNotContainsString('code', strtolower($message?->message ?? ''));
+        $this->assertStringNotContainsString('code', strtolower(null === $message ? '' : $message->message));
     }
 }

@@ -133,8 +133,8 @@ final class ActingAdminTest extends IntegrationTestCase
         $this->runner()->executeRun($this->scheduledRunOf($admin->getId(), [Capability::CATALOG_READ, Capability::ORDERS_READ]));
 
         $request = $this->gateway->requests[0];
-        self::assertSame('admin', $request->actor?->type->value);
-        self::assertSame((string) $admin->getId(), $request->actor?->identifier);
+        self::assertSame('admin', $request->actor->type->value);
+        self::assertSame((string) $admin->getId(), $request->actor->identifier);
         self::assertContains('commerceagents_get_inventory', $this->offeredToTheModel());
         self::assertContains('commerceagents_get_customer_orders', $this->offeredToTheModel());
     }

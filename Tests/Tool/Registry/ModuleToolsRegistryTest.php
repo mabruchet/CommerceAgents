@@ -181,8 +181,9 @@ final class ModuleToolsRegistryTest extends IntegrationTestCase
         self::assertSame(AiToolCallStatus::Succeeded, $result->status);
         self::assertArrayHasKey('categories', $result->content);
         $row = AiToolCallLogQuery::create()->findPk($result->logId);
-        self::assertSame('commerceagents_get_categories', $row?->getToolName());
-        self::assertSame('commerceagents', $row?->getModule());
+        self::assertNotNull($row);
+        self::assertSame('commerceagents_get_categories', $row->getToolName());
+        self::assertSame('commerceagents', $row->getModule());
     }
 
     public function testAnArgumentOutsideTheSchemaIsRefusedBeforeTheToolRuns(): void
@@ -219,7 +220,8 @@ final class ModuleToolsRegistryTest extends IntegrationTestCase
         self::assertContains('commerceagents_get_categories', $offered);
         self::assertSame([], array_intersect($offered, self::ADMIN_TOOLS));
         $row = AiToolCallLogQuery::create()->filterByCorrelationId('commerceagents.conversation.4242')->findOne();
-        self::assertSame('commerceagents_get_categories', $row?->getToolName());
-        self::assertSame('succeeded', $row?->getStatus());
+        self::assertNotNull($row);
+        self::assertSame('commerceagents_get_categories', $row->getToolName());
+        self::assertSame('succeeded', $row->getStatus());
     }
 }

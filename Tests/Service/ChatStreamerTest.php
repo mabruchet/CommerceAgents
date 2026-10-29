@@ -65,7 +65,7 @@ final class ChatStreamerTest extends IntegrationTestCase
     }
 
     /**
-     * @return array{0: list<array{event: string, data: array<string, mixed>}>, 1: string}
+     * @return array{0: list<array{event: string, data: array<string, mixed>}>, 1: string, 2: int}
      */
     private function play(string $usageId, bool $admin, string $type = 'shopping'): array
     {

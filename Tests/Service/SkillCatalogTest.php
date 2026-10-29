@@ -96,7 +96,7 @@ class SkillCatalogTest extends IntegrationTestCase
 
         foreach ($this->catalog->all() as $row) {
             foreach ($contractKeys as $key) {
-                self::assertArrayHasKey($key, $row, \sprintf('skill "%s" is missing row key "%s"', $row['code'] ?? '?', $key));
+                self::assertArrayHasKey($key, $row, \sprintf('skill "%s" is missing row key "%s"', $row['code'], $key));
             }
         }
     }

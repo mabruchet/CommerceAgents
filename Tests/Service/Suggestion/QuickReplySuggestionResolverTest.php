@@ -102,7 +102,7 @@ class FakeSuggestionCustomerGateway implements CustomerGatewayInterface
 {
     public function getProfile(int $customerId, string $locale): ?array
     {
-        return ['firstName' => 'Alex'];
+        return ['firstName' => 'Alex', 'lastName' => 'Martin', 'email' => 'alex@example.com', 'defaultAddress' => null, 'accountUrl' => '/account'];
     }
 }
 

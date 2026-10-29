@@ -140,7 +140,7 @@ final class AiNoticeSurfacesTest extends WebIntegrationTestCase
     public function testTheProactiveMessageCarriesTheNoticeInItsJson(): void
     {
         static::getContainer()->set(ProactiveScenarioRegistry::class, new ProactiveScenarioRegistry([new class implements ProactiveScenarioResolverInterface {
-            public function resolve(ProactiveSignal $signal, ToolContext $context): ?ProactiveMessage
+            public function resolve(ProactiveSignal $signal, ToolContext $context): ProactiveMessage
             {
                 return new ProactiveMessage('A suggestion for you.');
             }

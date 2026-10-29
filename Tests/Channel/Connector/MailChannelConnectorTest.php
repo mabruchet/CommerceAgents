@@ -95,9 +95,12 @@ class MailChannelConnectorTest extends IntegrationTestCase
         $connector->send(new ChannelMessage('Votre commande', 'Bonjour'), ['to' => 'jean@example.com']);
         $connector->send(new ChannelMessage('Your order', 'Hello', ['locale' => 'es_ES']), ['to' => 'jean@example.com']);
 
-        $this->assertStringContainsString("Ce message a été rédigé avec l'aide d'une IA.", (string) $mailer->sent[0]->getTextBody());
-        $this->assertStringContainsString('Ce message a été rédigé avec l&#039;aide d&#039;une IA.', (string) $mailer->sent[0]->getHtmlBody());
-        $this->assertStringContainsString('Este mensaje ha sido redactado con la ayuda de una IA.', (string) $mailer->sent[1]->getTextBody());
+        [$french, $spanish] = $mailer->sent;
+        \assert($french instanceof Email && $spanish instanceof Email);
+
+        $this->assertStringContainsString("Ce message a été rédigé avec l'aide d'une IA.", (string) $french->getTextBody());
+        $this->assertStringContainsString('Ce message a été rédigé avec l&#039;aide d&#039;une IA.', (string) $french->getHtmlBody());
+        $this->assertStringContainsString('Este mensaje ha sido redactado con la ayuda de una IA.', (string) $spanish->getTextBody());
     }
 
     public function testSendRejectsInvalidRecipient(): void

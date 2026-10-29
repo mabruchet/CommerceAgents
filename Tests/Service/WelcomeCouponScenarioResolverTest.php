@@ -74,7 +74,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(applicable: [
             ['code' => 'BIENVENUE10', 'title' => 'Remise de bienvenue', 'shortDescription' => '', 'discountLabel' => '-10%'],
         ]);
-        $orderGateway = new FakeOrderGateway([['ref' => 'ORD-1']]);
+        $orderGateway = new FakeOrderGateway([['ref' => 'ORD-1', 'date' => null, 'status' => 'Paid', 'statusCode' => 'paid', 'totalAmount' => 0.0, 'currency' => 'EUR', 'url' => '/order/1']]);
         $resolver = new WelcomeCouponScenarioResolver($gateway, $orderGateway, $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext(customerId: 42)));

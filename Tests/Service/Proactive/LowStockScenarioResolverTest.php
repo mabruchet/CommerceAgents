@@ -53,12 +53,17 @@ final class FakeLowStockCartGateway implements CartGatewayInterface
 
     public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
     {
-        return [];
+        return $this->getCart($ctx);
     }
 
     public function getCart(ToolContext $ctx): array
     {
-        return ['items' => array_map(static fn (int $id): array => ['productId' => $id], $this->productIdsInCart)];
+        return [
+            'items' => array_map(static fn (int $id): array => ['productId' => $id, 'title' => 'Product '.$id, 'quantity' => 1, 'unitTaxedPrice' => 10.0, 'totalTaxedPrice' => 10.0], $this->productIdsInCart),
+            'totalTaxedAmount' => 0.0,
+            'currency' => null,
+            'itemCount' => \count($this->productIdsInCart),
+        ];
     }
 }
 

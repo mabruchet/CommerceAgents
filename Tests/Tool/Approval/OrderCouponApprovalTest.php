@@ -6,7 +6,6 @@ namespace CommerceAgents\Tests\Tool\Approval;
 
 use Thelia\Domain\Ai\Tool\AiToolCallStatus;
 use Thelia\Model\Admin;
-use Thelia\Model\Coupon;
 use Thelia\Model\Order;
 use Thelia\Model\OrderCoupon;
 use Thelia\Model\OrderCouponQuery;
@@ -21,8 +20,6 @@ final class OrderCouponApprovalTest extends ApprovedToolTestCase
 
     private Order $order;
 
-    private Coupon $coupon;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,7 +27,7 @@ final class OrderCouponApprovalTest extends ApprovedToolTestCase
         $factory = $this->createFixtureFactory();
         $this->admin = $factory->admin();
         $this->order = $factory->order();
-        $this->coupon = $factory->coupon(['code' => 'WELCOME10']);
+        $factory->coupon(['code' => 'WELCOME10']);
     }
 
     /**

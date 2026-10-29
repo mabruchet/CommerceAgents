@@ -43,6 +43,11 @@ class GetAdminPagesToolTest extends TestCase
         $this->assertSame('orders', $result['pages'][0]['key']);
 
         $tool->execute([], ToolTestContext::legacy(isAdmin: true, adminId: 1));
-        $this->assertNull($gateway->lastCall['query']);
+        $this->assertNull($this->lastQueryOf($gateway));
+    }
+
+    private function lastQueryOf(object $gateway): ?string
+    {
+        return $gateway->lastCall['query'];
     }
 }
