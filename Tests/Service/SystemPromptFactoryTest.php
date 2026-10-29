@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 class FakePromptAdminPagesGateway implements AdminPagesGatewayInterface
 {
-    /** @param array[] $pages */
+    /** @param list<array{title: string, url: string, key: string}> $pages */
     public function __construct(private readonly array $pages = [
         ['title' => 'Orders', 'url' => 'https://shop.example/admin/orders', 'key' => 'orders'],
         ['title' => 'Sales and promotions', 'url' => 'https://shop.example/admin/sales', 'key' => 'sales'],
@@ -30,7 +30,7 @@ class FakePromptAdminPagesGateway implements AdminPagesGatewayInterface
 
 class FakePromptSitePagesGateway implements SitePagesGatewayInterface
 {
-    /** @param array[] $pages */
+    /** @param list<array{title: string, url: string, type: string}> $pages */
     public function __construct(private readonly array $pages = [
         ['title' => 'Home', 'url' => 'https://shop.example/', 'type' => 'static'],
         ['title' => 'Gardening', 'url' => 'https://shop.example/gardening.html', 'type' => 'category'],
@@ -46,7 +46,7 @@ class FakePromptSitePagesGateway implements SitePagesGatewayInterface
 
 class FakePromptCategoryGateway implements CategoryGatewayInterface
 {
-    /** @param array[] $categories */
+    /** @param list<array{id: int, title: string, url: string|null, productCount: int}> $categories */
     public function __construct(private readonly array $categories = [
         ['id' => 3, 'title' => 'Chairs', 'url' => 'https://shop.example/chairs.html', 'productCount' => 14],
         ['id' => 5, 'title' => 'Armchairs', 'url' => 'https://shop.example/armchairs.html', 'productCount' => 10],
@@ -83,7 +83,7 @@ class FakePromptCategoryGateway implements CategoryGatewayInterface
 
 class FakePromptOptionGateway implements OptionGatewayInterface
 {
-    /** @param array[] $values */
+    /** @param list<array{id: int, title: string, attribute: string, variantCount: int}> $values */
     public function __construct(private readonly array $values = [
         ['id' => 3, 'title' => 'Orange', 'attribute' => 'Couleur', 'variantCount' => 11],
         ['id' => 1, 'title' => 'Bleu', 'attribute' => 'Couleur', 'variantCount' => 18],
@@ -104,7 +104,7 @@ class FakePromptOptionGateway implements OptionGatewayInterface
 
 class FakePromptFeatureGateway implements FeatureGatewayInterface
 {
-    /** @param array[] $values */
+    /** @param list<array{id: int, title: string, feature: string, productCount: int}> $values */
     public function __construct(private readonly array $values = [
         ['id' => 1, 'title' => 'Tissu', 'feature' => 'Matière', 'productCount' => 17],
         ['id' => 2, 'title' => 'Bois', 'feature' => 'Matière', 'productCount' => 12],

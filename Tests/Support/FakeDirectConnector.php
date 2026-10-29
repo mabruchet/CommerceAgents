@@ -26,16 +26,25 @@ final class FakeDirectConnector implements ChannelConnectorInterface
         return 'Webhook';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getSettingsSchema(): array
     {
         return ['type' => 'object', 'properties' => []];
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function test(array $settings): ConnectorTestResult
     {
         return ConnectorTestResult::success('ok');
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function send(ChannelMessage $message, array $settings): void
     {
         if ($this->throwOnSend !== null) {

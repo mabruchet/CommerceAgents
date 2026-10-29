@@ -27,9 +27,12 @@ final class FakeModuleAvailability implements ModuleAvailabilityInterface
 
 final class FakeReviewsGateway implements ReviewsGatewayInterface
 {
-    /** @var array<int, array<string, mixed>> */
+    /** @var list<bool|int|string> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{id: int, productRef: ?string, productTitle: ?string, rating: ?int, title: ?string, content: ?string, author: string, createdAt: ?string, hasReply: bool}> $reviews
+     */
     public function __construct(private readonly array $reviews = [])
     {
     }
@@ -66,7 +69,7 @@ class GetProductReviewsToolTest extends TestCase
 
     public function testListsReviewsWhenCommentModuleIsActive(): void
     {
-        $reviews = [['id' => 1, 'productTitle' => 'T-shirt', 'rating' => 5]];
+        $reviews = [['id' => 1, 'productRef' => 'REF-1', 'productTitle' => 'T-shirt', 'rating' => 5, 'title' => null, 'content' => null, 'author' => 'Jean', 'createdAt' => null, 'hasReply' => false]];
         $gateway = new FakeReviewsGateway($reviews);
         $tool = new GetProductReviewsTool($gateway, new FakeModuleAvailability(active: true));
 

@@ -13,8 +13,12 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCustomerAdminGateway implements CustomerAdminGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param array{customerId: int, reference: string, firstName: string, lastName: string, email: string, createdAt: ?string, defaultAddress: array{address: string, zipcode: string, city: string, country: ?string}|null, adminUrl: string}|null $profile
+     */
     public function __construct(private readonly ?array $profile = null)
     {
     }
@@ -36,7 +40,7 @@ class GetCustomerProfileToolTest extends TestCase
 
     public function testDelegatesToGatewayWithArgumentCustomerId(): void
     {
-        $gateway = new FakeCustomerAdminGateway(['customerId' => 42, 'firstName' => 'Jean', 'email' => 'jean@example.com']);
+        $gateway = new FakeCustomerAdminGateway(['customerId' => 42, 'reference' => 'CUS1', 'firstName' => 'Jean', 'lastName' => 'Dupont', 'email' => 'jean@example.com', 'createdAt' => null, 'defaultAddress' => null, 'adminUrl' => 'https://shop/admin/customer/42']);
         $tool = new GetCustomerProfileTool($gateway);
 
         $result = $tool->execute(['customer_id' => 42], $this->adminContext());

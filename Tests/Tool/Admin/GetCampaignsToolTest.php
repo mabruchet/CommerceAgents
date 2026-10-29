@@ -13,8 +13,13 @@ use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeCampaignGateway implements CampaignGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param array{coupons: list<array{code: string, title: string, enabled: bool, expirationDate: ?string, usageLeft: int}>, sales: list<array{title: string, active: bool, startDate: ?string, endDate: ?string}>} $campaigns
+     * @param list<int>                                                                                                                                                                                               $activeSaleProductIds
+     */
     public function __construct(
         private readonly array $campaigns = ['coupons' => [], 'sales' => []],
         private readonly array $activeSaleProductIds = [],
@@ -43,7 +48,7 @@ class GetCampaignsToolTest extends TestCase
 
     public function testActiveOnlyDefaultsTrue(): void
     {
-        $gateway = new FakeCampaignGateway(['coupons' => [['code' => 'WELCOME10']], 'sales' => []]);
+        $gateway = new FakeCampaignGateway(['coupons' => [['code' => 'WELCOME10', 'title' => 'Welcome', 'enabled' => true, 'expirationDate' => null, 'usageLeft' => 1]], 'sales' => []]);
         $tool = new GetCampaignsTool($gateway);
 
         $result = $tool->execute([], $this->adminContext());

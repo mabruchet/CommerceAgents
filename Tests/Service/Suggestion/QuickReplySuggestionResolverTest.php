@@ -18,6 +18,9 @@ use Thelia\Core\Translation\Translator;
 
 class FakeSuggestionCategoryGateway implements CategoryGatewayInterface
 {
+    /**
+     * @param list<array{id: int, title: string, url: string|null, productCount: int}> $siblings
+     */
     public function __construct(private readonly array $siblings = [])
     {
     }
@@ -123,6 +126,9 @@ class QuickReplySuggestionResolverTest extends TestCase
         return $translator;
     }
 
+    /**
+     * @param list<array{id: int, title: string, url: string|null, productCount: int}> $siblings
+     */
     private function resolver(
         array $siblings = [],
         ?int $defaultCategoryId = null,

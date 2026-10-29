@@ -14,8 +14,12 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCustomerOrdersGateway implements CustomerOrdersGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{ref: string, date: ?string, status: string, statusCode: string, totalAmount: float, currency: string, adminUrl: string}> $orders
+     */
     public function __construct(private readonly array $orders = [])
     {
     }
@@ -58,7 +62,7 @@ class GetCustomerOrdersToolTest extends TestCase
 
     public function testDelegatesToGateway(): void
     {
-        $gateway = new FakeCustomerOrdersGateway([['ref' => 'ORD-1', 'totalAmount' => 42.0]]);
+        $gateway = new FakeCustomerOrdersGateway([['ref' => 'ORD-1', 'date' => '2026-01-01', 'status' => 'Paid', 'statusCode' => 'paid', 'totalAmount' => 42.0, 'currency' => 'EUR', 'adminUrl' => 'https://shop/admin/order/1']]);
         $tool = new GetCustomerOrdersTool($gateway);
 
         $result = $tool->execute(['customer_id' => 42], $this->adminContext());

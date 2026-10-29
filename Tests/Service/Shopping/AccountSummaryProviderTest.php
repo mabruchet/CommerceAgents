@@ -13,8 +13,12 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 class FakeAccountOrderGateway implements OrderGatewayInterface
 {
+    /** @var array{customerId: int, limit: int, locale: string}|array{} */
     public array $lastCall = [];
 
+    /**
+     * @param list<array<string, mixed>> $orders
+     */
     public function __construct(private readonly array $orders = [])
     {
     }
@@ -29,6 +33,9 @@ class FakeAccountOrderGateway implements OrderGatewayInterface
 
 class FakeAccountCustomerGateway implements CustomerGatewayInterface
 {
+    /**
+     * @param array<string, mixed>|null $profile
+     */
     public function __construct(private readonly ?array $profile = ['firstName' => 'Alex'])
     {
     }

@@ -66,6 +66,10 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
         return $comment;
     }
 
+    /**
+     * @param array<string, mixed> $payloadBefore
+     * @param array<string, mixed> $payloadAfter
+     */
     private function stagedChange(
         ?AgentDefinition $definition,
         string $toolName,

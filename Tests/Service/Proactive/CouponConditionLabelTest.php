@@ -14,6 +14,9 @@ final class CouponConditionLabelTest extends TestCase
 
     private const NOW = '2026-10-28 12:00:00';
 
+    /**
+     * @param array{shortDescription: string, expirationDate?: ?string} $coupon
+     */
     private function label(array $coupon, string $locale = 'en_US'): ?string
     {
         return (new CouponConditionLabel($this->moduleTranslator()))->for($coupon, $locale, new \DateTimeImmutable(self::NOW));

@@ -294,6 +294,8 @@ class AgentRunQueueTest extends IntegrationTestCase
 
     /**
      * @param \CommerceAgents\Model\AgentRun[] $runs
+     *
+     * @return array<string, mixed>
      */
     private function contextFor(array $runs, int $cartId): array
     {

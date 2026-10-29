@@ -30,6 +30,10 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
         return $definition;
     }
 
+    /**
+     * @param array<string, mixed> $payloadBefore
+     * @param array<string, mixed> $payloadAfter
+     */
     private function stagedChange(
         ?AgentDefinition $definition,
         string $toolName,

@@ -14,6 +14,9 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeLowStockCatalogGateway implements CatalogGatewayInterface
 {
+    /**
+     * @param array<string, mixed>|null $product
+     */
     public function __construct(private readonly ?array $product = null)
     {
     }
@@ -63,11 +66,20 @@ final class LowStockScenarioResolverTest extends TestCase
 {
     use ModuleCatalogues;
 
+    /**
+     * @param array<string, mixed>|null $product
+     * @param list<int>                 $productIdsInCart
+     */
     private function resolver(?array $product, array $productIdsInCart = []): LowStockScenarioResolver
     {
         return new LowStockScenarioResolver(new FakeLowStockCatalogGateway($product), new FakeLowStockCartGateway($productIdsInCart), 5, $this->moduleTranslator());
     }
 
+    /**
+     * @param list<array<string, mixed>> $pses
+     *
+     * @return array<string, mixed>
+     */
     private function productWithPses(array $pses): array
     {
         return ['id' => 42, 'title' => 'Fauteuil Oslo', 'url' => 'https://shop.example/oslo', 'imageUrl' => 'https://shop.example/oslo.jpg', 'pses' => $pses];

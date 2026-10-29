@@ -17,8 +17,8 @@ final class FakeCrossSellCatalogGateway implements CatalogGatewayInterface
     public ?int $lastPromoOnly = null;
 
     /**
-     * @param list<array>     $searchResults
-     * @param array<int, int> $defaultCategoryIds product id => category id
+     * @param list<array<string, mixed>> $searchResults
+     * @param array<int, int>            $defaultCategoryIds product id => category id
      */
     public function __construct(
         private readonly array $searchResults = [],
@@ -54,6 +54,9 @@ final class CrossSellPromoScenarioResolverTest extends TestCase
 {
     use ModuleCatalogues;
 
+    /**
+     * @return array{id: int, title: string, price: float, promoPrice: ?float, currency: string, url: string, imageUrl: string, inStock: bool}
+     */
     private function product(int $id, float $price, ?float $promoPrice): array
     {
         return [

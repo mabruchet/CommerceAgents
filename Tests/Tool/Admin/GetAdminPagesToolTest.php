@@ -11,8 +11,12 @@ use PHPUnit\Framework\TestCase;
 
 class FakeAdminPagesGateway implements AdminPagesGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{title: string, url: string, key: string}> $pages
+     */
     public function __construct(private readonly array $pages = [])
     {
     }
