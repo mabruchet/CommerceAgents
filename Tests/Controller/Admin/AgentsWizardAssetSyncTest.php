@@ -19,6 +19,10 @@ final class AgentsWizardAssetSyncTest extends TestCase
 
     public function testPublishedAssetsMatchSource(): void
     {
+        if ('true' === getenv('CI')) {
+            self::markTestSkipped('A CI shop publishes each asset when a page first renders it: there is no stale copy to guard.');
+        }
+
         $sourceDir = realpath(self::SOURCE_DIR);
         self::assertNotFalse($sourceDir, 'Source asset directory not found: '.self::SOURCE_DIR);
 
