@@ -158,7 +158,12 @@ final class UpdateSql050Test extends TestCase
             self::markTestSkipped('No .env.test: the test database is unknown.');
         }
 
-        $values = (new Dotenv())->parse((string) file_get_contents($file));
+        $dotenv = new Dotenv();
+        $values = $dotenv->parse((string) file_get_contents($file));
+        // Read after .env.test, as Symfony does: the CI writes its database there.
+        if (is_file($file.'.local')) {
+            $values = [...$values, ...$dotenv->parse((string) file_get_contents($file.'.local'))];
+        }
         $pick = static fn (string $name): string => (string) ($values[$name] ?? getenv($name));
 
         $connection = new \PDO(
