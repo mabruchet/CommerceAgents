@@ -6,6 +6,8 @@ namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Service\Merchant\PseUpdateEventBuilder;
 use CommerceAgents\Service\Merchant\VariantChanges;
+use CommerceAgents\Tests\Support\FakeCampaignGateway;
+use CommerceAgents\Tests\Support\FakeSalesVelocityGateway;
 use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\ProposeRestockTool;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;

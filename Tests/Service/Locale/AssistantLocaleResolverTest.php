@@ -5,20 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service\Locale;
 
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Service\Locale\SiteDefaultLocaleProviderInterface;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
 use PHPUnit\Framework\TestCase;
-
-final class FakeSiteDefaultLocaleProvider implements SiteDefaultLocaleProviderInterface
-{
-    public function __construct(private readonly string $locale = 'fr_FR')
-    {
-    }
-
-    public function defaultLocale(): string
-    {
-        return $this->locale;
-    }
-}
 
 /**
  * the site's default language is the sole fallback of every

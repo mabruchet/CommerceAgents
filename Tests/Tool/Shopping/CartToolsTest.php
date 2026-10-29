@@ -5,42 +5,10 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\FakeCartGateway;
 use CommerceAgents\Tool\Shopping\AddToCartTool;
-use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetCartTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeCartGateway implements CartGatewayInterface
-{
-    /** @var array{productId: int, productSaleElementsId: ?int, quantity: int} */
-    public array $lastAdd = ['productId' => 0, 'productSaleElementsId' => null, 'quantity' => 0];
-    public int $getCartCalls = 0;
-
-    /**
-     * @param array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>, totalTaxedAmount: float, currency: ?string, itemCount: int} $cartState
-     */
-    public function __construct(private readonly array $cartState = ['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0])
-    {
-    }
-
-    public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
-    {
-        $this->lastAdd = [
-            'productId' => $productId,
-            'productSaleElementsId' => $productSaleElementsId,
-            'quantity' => $quantity,
-        ];
-
-        return $this->cartState;
-    }
-
-    public function getCart(ToolContext $ctx): array
-    {
-        ++$this->getCartCalls;
-
-        return $this->cartState;
-    }
-}
 
 class CartToolsTest extends TestCase
 {

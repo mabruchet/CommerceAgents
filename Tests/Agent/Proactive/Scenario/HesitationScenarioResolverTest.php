@@ -8,7 +8,7 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Proactive\Scenario\HesitationScenarioResolver;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
 use CommerceAgents\Tests\Support\ModuleCatalogues;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;

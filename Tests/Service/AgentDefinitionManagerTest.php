@@ -12,7 +12,7 @@ use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Service\TriggerCatalog;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Thelia\Core\Security\SecurityContext;

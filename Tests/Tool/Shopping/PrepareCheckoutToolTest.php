@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\FakeCartGateway;
 use CommerceAgents\Tool\Shopping\Gateway\CheckoutUrlProviderInterface;
 use CommerceAgents\Tool\Shopping\PrepareCheckoutTool;
 use PHPUnit\Framework\TestCase;

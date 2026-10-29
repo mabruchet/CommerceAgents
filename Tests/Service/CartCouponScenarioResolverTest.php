@@ -8,9 +8,9 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\CartCouponScenarioResolver;
 use CommerceAgents\Service\Proactive\CouponConditionLabel;
+use CommerceAgents\Tests\Support\FakeCartGateway;
+use CommerceAgents\Tests\Support\FakeCouponGateway;
 use CommerceAgents\Tests\Support\ModuleCatalogues;
-use CommerceAgents\Tests\Tool\Shopping\FakeCartGateway;
-use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
 use PHPUnit\Framework\TestCase;
 
 class CartCouponScenarioResolverTest extends TestCase
