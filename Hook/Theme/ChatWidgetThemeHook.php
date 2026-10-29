@@ -24,7 +24,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
      * Fires within the product page body, well before layout.body.bottom: the
      * inline script it renders sets window.CommerceAgentsPageContext, which
      * chat-widget.js reads once it initialises at the end of the page — so
-     * the JS instrumentation (MYO-236 Lot 3) knows the real product id for
+     * the JS instrumentation knows the real product id for
      * the "time spent on a product page" hesitation signal, instead of
      * guessing it from the (rewritten, unpredictable) URL.
      */
@@ -89,7 +89,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
 
         $checkoutUrl = $this->urlGenerator->generate('checkout_cart');
 
-        // MYO-282 §3: the visitor's first name only ever appears at the very
+        // the visitor's first name only ever appears at the very
         // first opening of the panel (this hero title), and only from the
         // profile — a blank first name keeps the existing neutral wording.
         $firstName = trim((string) ($account['firstName'] ?? ''));
@@ -166,13 +166,13 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
             'locale' => $locale,
             'checkoutUrl' => $checkoutUrl,
             'isCustomerLoggedIn' => $account['loggedIn'],
-            // T7 (spec MYO-476 AC2) asks for a privacy-policy link next to the
+            // T7 asks for a privacy-policy link next to the
             // newsletter opt-in consent checkbox, but no clean, already-wired
             // Thelia source exists for that URL: ConfigQuery::getStoreLegalMentions()
             // is free-text (not a link), flexy's own `cgvLink` prop on
             // Summary/Checkout.html.twig is itself never fed a value, and no
             // CMS/legal-pages convention exists in core or local/modules
-            // (checked before writing this — see MYO-515 closing comment).
+            // (checked before writing this).
             // Left null on purpose: the template hides the link when this is
             // empty rather than hardcoding a URL.
             'privacyPolicyUrl' => null,
@@ -180,7 +180,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
     }
 
     /**
-     * The instrumentation (MYO-236 Lot 3) needs a real product id to fire the
+     * The instrumentation needs a real product id to fire the
      * "hesitation" signal with, and never invents one: product.bottom is the
      * only place in the page that actually carries the resolved product.
      */

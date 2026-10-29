@@ -23,7 +23,7 @@ use Thelia\Model\CategoryQuery;
 use Twig\Environment;
 
 /**
- * "Le Brief" (MYO-472, concept MYO-469): the morning digest of what the agents proposed, plus the skills library.
+ * "Le Brief": the morning digest of what the agents proposed, plus the skills library.
  * It only reads: the proposals are approvals of the core, decided in the approval console of Thelia.
  */
 final readonly class BriefController
@@ -148,7 +148,7 @@ final readonly class BriefController
     }
 
     /**
-     * Shop categories for the guided settings card's "Categories covered" multi-select (MYO-508 AC2): every visible
+     * Shop categories for the guided settings card's "Categories covered" multi-select: every visible
      * category, not just ones with products, a merchant may pick a category ahead of stocking it.
      *
      * @return list<array{id: int, title: string}>

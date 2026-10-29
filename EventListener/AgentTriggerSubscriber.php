@@ -14,7 +14,7 @@ use Thelia\Model\Customer;
 
 /**
  * The one Symfony subscriber allowed to turn a whitelisted Thelia event into
- * agent work (plan MYO-226 §3.3 point 3). It only ever calls
+ * agent work. It only ever calls
  * {@see AgentRunQueue}, which does nothing but INSERT a queued `agent_run` —
  * no LLM client, no runner, no capability check reaches this class, so an
  * agent can never execute inside the HTTP request that fired the event.
@@ -26,8 +26,8 @@ use Thelia\Model\Customer;
  * "New customer account" has two distinct technical realizations that both
  * mean the same business event: `CUSTOMER_CREATEACCOUNT` (BO admin screen,
  * {@see \Thelia\Action\Customer::create()}) and `CREATE_CUSTOMER_MINIMAL`
- * (real front-office signup, {@see \Thelia\Domain\Customer\Service\CustomerRegistrationService},
- * MYO-362). Both handlers queue against the same canonical
+ * (real front-office signup, {@see \Thelia\Domain\Customer\Service\CustomerRegistrationService}).
+ * Both handlers queue against the same canonical
  * `TheliaEvents::CUSTOMER_CREATEACCOUNT` event name, since that is the only
  * value ever written to `agent_trigger.event_name` for this trigger
  * ({@see \CommerceAgents\Service\Run\TriggerCatalogMapping}) — this is not a
@@ -87,7 +87,7 @@ final readonly class AgentTriggerSubscriber implements EventSubscriberInterface
     /**
      * Real front-office registration (`/customer/register`, flexy) — the
      * event 100% of shop traffic actually goes through. Missing this was
-     * MYO-362: the "New customer" trigger only ever fired for the rare
+     * the "New customer" trigger only ever fired for the rare
      * BO-admin-created-a-client case.
      */
     public function onCustomerCreateMinimal(CustomerCreateOrUpdateMinimalEvent $event): void

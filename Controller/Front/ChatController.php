@@ -52,7 +52,7 @@ final class ChatController extends BaseFrontController
     private const MAX_CONTEXT_DEPTH = 3;
 
     /**
-     * MYO-284 M3: these 4 routes are public, unauthenticated JSON endpoints
+     * These 4 routes are public, unauthenticated JSON endpoints
      * that today rely only on `cookie_samesite: lax` + CORS -- infra config
      * outside the module's own guarantee. A simple cross-site form post or
      * <img>/<script> tag cannot set a custom header, and a fetch()/XHR that
@@ -133,7 +133,7 @@ final class ChatController extends BaseFrontController
         $this->cartFacade->getOrCreateFromSession();
 
         $assistant = $this->agentDefinitionManager->findByCode(AgentDefinitionSeeder::SHOPPING_CODE);
-        // MYO-282 §3: the first name only ever comes from the profile, never
+        // the first name only ever comes from the profile, never
         // from the email or last name, and it feeds a content instruction
         // (not a static i18n key) since the confirmation sentence is written
         // by the LLM itself, once per session.
@@ -245,8 +245,7 @@ final class ChatController extends BaseFrontController
     }
 
     /**
-     * The "Appliquer" button on the coupon card (MYO-245 UX spec, component
-     * 3) never applies the code itself — it calls this endpoint, which
+     * The "Appliquer" button on the coupon card never applies the code itself — it calls this endpoint, which
      * dispatches the same TheliaEvents::COUPON_CONSUME event the native
      * cart coupon form uses (Thelia\Action\Coupon::consume,
      * CouponManager::pushCouponInSession under the hood). The LLM only ever
@@ -292,7 +291,7 @@ final class ChatController extends BaseFrontController
     }
 
     /**
-     * The "S'abonner" button on the newsletter opt-in card (MYO-471/MYO-475)
+     * The "S'abonner" button on the newsletter opt-in card
      * mirrors proactiveApplyCoupon: same guards, real server-side
      * revalidation of both the e-mail and the consent flag, and the coupon
      * code (if any) never leaves NewsletterOptinService — it is e-mailed,

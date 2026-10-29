@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Service;
 
 /**
- * The 4 "agent models" (presets) offered by the empty state and wizard step 1
- * (plan MYO-227 §4.2). A preset only pre-fills the wizard fields — it is a
+ * The 4 "agent models" (presets) offered by the empty state and wizard step 1.
+ * A preset only pre-fills the wizard fields — it is a
  * static PHP array, never persisted and never a schema concept of its own
  * (§7.3 of the spec: "aucun impact schéma").
  */
@@ -21,12 +21,12 @@ final class AgentPresets
     public const PRODUCT_SHEET_AUDIT = 'product_sheet_audit';
     public const FROM_SCRATCH = 'from_scratch';
 
-    /** Tone variants (guided edition, MYO-508 AC3): picking one replaces the whole role_prompt text, never a fragment. */
+    /** Tone variants: picking one replaces the whole role_prompt text, never a fragment. */
     public const TONE_WARM = 'warm';
     public const TONE_NEUTRAL = 'neutral';
     public const TONE_DIRECT = 'direct';
 
-    /** Detail-level variants (guided edition, MYO-508 AC3), same replace-the-whole-text mechanism as tone. */
+    /** Detail-level variants, same replace-the-whole-text mechanism as tone. */
     public const DETAIL_CONCISE = 'concise';
     public const DETAIL_DETAILED = 'detailed';
 

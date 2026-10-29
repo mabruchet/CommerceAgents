@@ -77,7 +77,7 @@ class AdminHookManager extends BaseHook
     }
 
     /**
-     * MYO-485: agent notification center (icon + badge + dropdown), anchored
+     * agent notification center (icon + badge + dropdown), anchored
      * by the theme's own {@see \safe_hook('main.topbar-top')} in
      * `_top_nav.html.twig` -- that file is never touched, this listener is
      * the only thing that makes the anchor render something. Renders on
@@ -101,10 +101,10 @@ class AdminHookManager extends BaseHook
     }
 
     /**
-     * MYO-435: the BO manages 21 locales, CommerceAgents ships translations for 4
+     * the BO manages 21 locales, CommerceAgents ships translations for 4
      * (cf. {@see coveredLocales()}). Outside those 4, every module screen silently
      * falls back to English with no signal — flagged as not acceptable during the
-     * MYO-430 UX review. Fired from the single hook point common to every module
+     * UX review. Fired from the single hook point common to every module
      * screen (`main.before-content` in base.html.twig) rather than patched into each
      * template, so new screens inherit the banner for free.
      */
@@ -244,7 +244,7 @@ class AdminHookManager extends BaseHook
     }
 
     /**
-     * "Canaux" tab (MYO-300): one card per registered connector, its form
+     * "Canaux" tab: one card per registered connector, its form
      * fields generated from getSettingsSchema() — never hardcoded per
      * connector — with secret fields (format "uri") masked, exactly like the
      * LLM API key field above.

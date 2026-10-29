@@ -32,7 +32,7 @@ final readonly class MerchantChatController
     private const MAX_MESSAGE_LENGTH = 2000;
 
     /**
-     * Dedicated token (MYO-284 M4): chat() posts a JSON body from fetch(),
+     * Dedicated token: chat() posts a JSON body from fetch(),
      * not a classic form submit, so the token travels as a header instead of
      * a hidden `_token` field -- the same mechanism the other admin
      * controllers of this module use, adapted to this transport.
@@ -77,7 +77,7 @@ final readonly class MerchantChatController
     }
 
     /**
-     * Per-agent conversation (MYO-325): same mechanics as the global merchant
+     * Per-agent conversation: same mechanics as the global merchant
      * chat above, scoped to one agent_definition's own role prompt, memory
      * and capability-restricted tools instead of the unrestricted merchant
      * assistant.

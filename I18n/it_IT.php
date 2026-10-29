@@ -136,7 +136,7 @@ return [
     'Not configured' => 'Non configurato',
     'Fast' => 'Veloce',
 
-    // MYO-232 — CommerceAgents E: Mistral hero + Agents IA screens
+    // CommerceAgents E: Mistral hero + Agents IA screens
     'AI agents' => 'Agenti IA',
     'Abandoned cart' => 'Carrello abbandonato',
     'Abandoned cart relaunch' => 'Recupero carrelli abbandonati',
@@ -274,7 +274,7 @@ return [
     '%seconds% s' => '%seconds% s',
     '%minutes% min %seconds% s' => '%minutes% min %seconds% s',
 
-    // MYO-325 — per-agent page: conversation + run history tabs
+    // per-agent page: conversation + run history tabs
     'Settings' => 'Impostazioni',
     'Conversation' => 'Conversazione',
     'Ask %name%…' => 'Chiedi a %name%…',
@@ -301,17 +301,17 @@ return [
     'No proposal for this agent yet.' => 'Ancora nessuna proposta per questo agente.',
     'This agent has already run but found nothing to propose.' => 'Questo agente ha già eseguito ma non ha trovato nulla da proporre.',
 
-    // MYO-340 — pannelli "Messaggi inviati" (cart_abandoned_relaunch, welcome_new_customer)
+    // pannelli "Messaggi inviati" (cart_abandoned_relaunch, welcome_new_customer)
     'Sent' => 'Inviato',
     'Pending validation' => 'In attesa di convalida',
     'Send failed' => 'Invio non riuscito',
     'To: %recipient%' => 'A: %recipient%',
 
-    // MYO-419 — schema di configurazione dei canali (testo prima codificato in francese, mai passato da trans())
+    // schema di configurazione dei canali (testo prima codificato in francese, mai passato da trans())
     'Incoming webhook URL %label%' => 'URL del webhook in ingresso %label%',
     'Recipient e-mail address' => 'Indirizzo e-mail del destinatario',
 
-    // MYO-436 — etichette mancanti nei 4 cataloghi (wizard ruolo/memoria, config modulo, catalogo capacità)
+    // etichette mancanti nei 4 cataloghi (wizard ruolo/memoria, config modulo, catalogo capacità)
     '%count% of %total% active entries are used in the prompt — the rest are truncated to stay within the size cap.' => '%count% su %total% voci attive sono usate nel prompt — il resto viene troncato per rispettare il limite di dimensione.',
     'Add entry' => 'Aggiungi voce',
     'Added after the built-in guardrails below. Leave empty to keep the default behaviour unchanged.' => 'Aggiunte dopo le protezioni integrate qui sotto. Lasciare vuoto per mantenere il comportamento predefinito.',
@@ -342,7 +342,7 @@ return [
     'Write a fact or instruction for this agent to remember…' => 'Scrivi un fatto o un\'istruzione che questo agente deve ricordare…',
     'Written by the agent' => 'Scritta dall\'agente',
 
-    // MYO-472 — "The Brief" (schermata di decisione mattutina)
+    // "The Brief" (schermata di decisione mattutina)
     'The Brief' => 'Il Brief',
     'Merchant Agent — The Brief' => 'Assistente commerciante — Il Brief',
     'To decide now' => 'Da decidere ora',
@@ -351,7 +351,7 @@ return [
     'Why?' => 'Perché?',
     'Open the run detail' => 'Apri il dettaglio dell\'esecuzione',
 
-    // MYO-507: schede de Il Brief + libreria di skill (AC6 di MYO-469)
+    // schede de Il Brief + libreria di skill
     'Skills library' => 'Libreria di competenze',
     'Activate a skill in one click. Adjust it later without touching any prompt.' => 'Attiva una competenza con un clic. Potrai regolarla in seguito (tono, soglie) senza mai toccare il prompt.',
     'Active' => 'Attiva',
@@ -372,7 +372,7 @@ return [
     'Skill: Anomaly detection' => 'Rilevamento anomalie',
     'Skill: Campaign proposal' => 'Proposta di campagna',
 
-    // Guided settings card (MYO-519, AC2/AC3/AC4 of MYO-508).
+    // Guided settings card.
     'Guided settings' => 'Impostazioni guidate',
     'Guided settings for %skill%' => 'Impostazioni guidate — %skill%',
     'Expert mode (edit the raw prompt)' => 'Modalità esperto (modifica il prompt grezzo)',

@@ -16,7 +16,7 @@ use Thelia\Core\Template\Parser\ParserResolver;
 use Twig\Environment;
 
 /**
- * Dedicated "Avis" tab on the product edit page (MYO-352/MYO-358).
+ * Dedicated "Avis" tab on the product edit page.
  *
  * The core Comment module only subscribes to product.tab-content, which the
  * theme renders inside the generic "Modules" tab (vendor/thelia/modules/Comment/Hook/BackHook.php)
@@ -30,7 +30,7 @@ use Twig\Environment;
  * comment_id from CommerceAgents' own table — Comment has no native reply
  * concept.
  *
- * $commentListPresenter is nullable (MYO-379): Comment is not part of the
+ * $commentListPresenter is nullable: Comment is not part of the
  * core `bin/install` module set, so on a fresh install CommerceAgents can be
  * active while Comment is not. CommerceAgents.php wires this arg with
  * `nullOnInvalid()` so the DI container still compiles in that case — the

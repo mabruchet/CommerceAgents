@@ -22,19 +22,19 @@ use Thelia\Model\AdminQuery;
 
 /**
  * Back-office CRUD for configurable agents (agent_definition + its
- * capabilities/triggers/channels, schema delivered by MYO-229). Read side
- * feeds the "Agents IA" list (plan MYO-227 §4.1); write side is the wizard
+ * capabilities/triggers/channels). Read side
+ * feeds the "Agents IA" list; write side is the wizard
  * and edit screens (§4.3).
  */
 final readonly class AgentDefinitionManager
 {
-    /** Channel connectors selectable in the wizard, matching ChannelConnectorRegistry codes (MYO-300). */
+    /** Channel connectors selectable in the wizard, matching ChannelConnectorRegistry codes. */
     public const CHANNEL_CONNECTORS = ['mail', 'mattermost', 'slack'];
 
     /** Connectors announced but not selectable yet (V2). */
     public const CHANNEL_CONNECTORS_SOON = ['telegram'];
 
-    /** Server-side backstop for the role/override prompt field cap shown in the UI (MYO-280 §3). */
+    /** Server-side backstop for the role/override prompt field cap shown in the UI. */
     public const MAX_ROLE_PROMPT_CHARS = 8000;
 
     public function __construct(
@@ -46,7 +46,7 @@ final readonly class AgentDefinitionManager
     }
 
     /**
-     * True since MYO-300 shipped the central channel connector settings panel:
+     * True now that the central channel connector settings panel:
      * the wizard step renders real channel checkboxes instead of the "coming
      * soon" placeholder. Settings themselves are configured once, centrally,
      * via ChannelConnectorConfigService — not per agent_channel row.
@@ -99,7 +99,7 @@ final readonly class AgentDefinitionManager
     /**
      * The protected shopping/merchant assistants are agent_definition rows
      * too (AgentDefinitionSeeder): this is how the chat controllers reach
-     * their editable override and memory (plan MYO-280 §1).
+     * their editable override and memory.
      */
     public function findByCode(string $code): ?AgentDefinition
     {
@@ -167,7 +167,7 @@ final readonly class AgentDefinitionManager
         if ($isNew) {
             $definition = new AgentDefinition();
             $definition->setCode($this->generateCode($data['title']));
-            // Recorded once at creation so "Reset to preset" (MYO-280 §1) knows
+            // Recorded once at creation so "Reset to preset" knows
             // which AgentPresets entry to restore, whatever is typed afterwards.
             $presetCode = $data['presetCode'] ?? null;
             $definition->setPresetCode($presetCode !== null && AgentPresets::find($presetCode) !== null ? $presetCode : null);
@@ -282,7 +282,7 @@ final readonly class AgentDefinitionManager
      * Seeds next_run_at at creation (and on every cron_expression change,
      * since replaceTriggers() always recreates the row) so a fresh cron
      * trigger is picked up by AgentRunQueue::enqueueDueCronRuns() on the next
-     * drain instead of staying NULL forever (MYO-304). Same computation
+     * drain instead of staying NULL forever. Same computation
      * AgentRunQueue::advanceSchedule() uses to roll the schedule forward.
      */
     private function nextRunAt(?string $cronExpression, \DateTimeImmutable $now): ?\DateTime

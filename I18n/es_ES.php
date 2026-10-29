@@ -272,7 +272,7 @@ return [
     '%seconds% s' => '%seconds% s',
     '%minutes% min %seconds% s' => '%minutes% min %seconds% s',
 
-    // MYO-325 — per-agent page: conversation + run history tabs
+    // per-agent page: conversation + run history tabs
     'Settings' => 'Ajustes',
     'Conversation' => 'Conversación',
     'Ask %name%…' => 'Pregunte a %name%…',
@@ -299,17 +299,17 @@ return [
     'No proposal for this agent yet.' => 'Todavía no hay propuestas para este agente.',
     'This agent has already run but found nothing to propose.' => 'Este agente ya se ha ejecutado, pero no ha encontrado nada que proponer.',
 
-    // MYO-340 — paneles "Mensajes enviados" (cart_abandoned_relaunch, welcome_new_customer)
+    // paneles "Mensajes enviados" (cart_abandoned_relaunch, welcome_new_customer)
     'Sent' => 'Enviado',
     'Pending validation' => 'Pendiente de validación',
     'Send failed' => 'Envío fallido',
     'To: %recipient%' => 'Para: %recipient%',
 
-    // MYO-419 — esquema de configuración de los canales (texto antes codificado en francés, nunca pasaba por trans())
+    // esquema de configuración de los canales (texto antes codificado en francés, nunca pasaba por trans())
     'Incoming webhook URL %label%' => 'URL del webhook entrante %label%',
     'Recipient e-mail address' => 'Dirección de correo electrónico del destinatario',
 
-    // MYO-436 — etiquetas ausentes de los 4 catálogos (asistente rol/memoria, config del módulo, catálogo de capacidades)
+    // etiquetas ausentes de los 4 catálogos (asistente rol/memoria, config del módulo, catálogo de capacidades)
     '%count% of %total% active entries are used in the prompt — the rest are truncated to stay within the size cap.' => '%count% de %total% entradas activas se usan en el prompt — el resto se trunca para respetar el límite de tamaño.',
     'Add entry' => 'Añadir entrada',
     'Added after the built-in guardrails below. Leave empty to keep the default behaviour unchanged.' => 'Se añaden después de las barreras integradas de abajo. Déjelo vacío para mantener el comportamiento por defecto.',
@@ -340,7 +340,7 @@ return [
     'Write a fact or instruction for this agent to remember…' => 'Escriba un hecho o una instrucción que este agente deba recordar…',
     'Written by the agent' => 'Escrita por el agente',
 
-    // MYO-472 — "The Brief" (pantalla de decisión matinal)
+    // "The Brief" (pantalla de decisión matinal)
     'The Brief' => 'El Resumen',
     'Merchant Agent — The Brief' => 'Asistente comercial — El Resumen',
     'To decide now' => 'A decidir ahora',
@@ -349,7 +349,7 @@ return [
     'Why?' => '¿Por qué?',
     'Open the run detail' => 'Abrir el detalle de la ejecución',
 
-    // MYO-507: pestañas de El Resumen + biblioteca de skills (AC6 de MYO-469)
+    // pestañas de El Resumen + biblioteca de skills
     'Skills library' => 'Biblioteca de competencias',
     'Activate a skill in one click. Adjust it later without touching any prompt.' => 'Activa una competencia con un clic. Podrás ajustarla después (tono, umbrales) sin tocar nunca el prompt.',
     'Active' => 'Activa',
@@ -370,7 +370,7 @@ return [
     'Skill: Anomaly detection' => 'Detección de anomalías',
     'Skill: Campaign proposal' => 'Propuesta de campaña',
 
-    // Guided settings card (MYO-519, AC2/AC3/AC4 of MYO-508).
+    // Guided settings card.
     'Guided settings' => 'Ajustes guiados',
     'Guided settings for %skill%' => 'Ajustes guiados — %skill%',
     'Expert mode (edit the raw prompt)' => 'Modo experto (editar el prompt en bruto)',

@@ -10,8 +10,7 @@ use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 
 /**
- * Seeds the two historical assistants as protected agent definitions (plan
- * MYO-226 §3.7). The chat controllers keep their historical wiring: these
+ * Seeds the two historical assistants as protected agent definitions. The chat controllers keep their historical wiring: these
  * rows expose the assistants in the coming agent list UI and reserve their
  * codes; they are created once and never overwrite merchant edits.
  */
@@ -87,7 +86,7 @@ final readonly class AgentDefinitionSeeder
 
         // No setLocale() here: the "Agents IA" UI exposes no per-agent locale
         // field, so AgentRunner always derives the run's language from the
-        // site's default (AssistantLocaleResolver::forAgentRun(), MYO-274) and
+        // site's default (AssistantLocaleResolver::forAgentRun()) and
         // ignores this column's value, whatever it ends up being.
         $definition = (new AgentDefinition())
             ->setCode($code)

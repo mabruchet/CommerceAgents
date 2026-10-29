@@ -136,7 +136,7 @@ return [
     'Not configured' => 'Not configured',
     'Fast' => 'Fast',
 
-    // MYO-232 — CommerceAgents E: Mistral hero + Agents IA screens
+    // CommerceAgents E: Mistral hero + Agents IA screens
     'AI agents' => 'AI agents',
     'Abandoned cart' => 'Abandoned cart',
     'Abandoned cart relaunch' => 'Abandoned cart relaunch',
@@ -274,7 +274,7 @@ return [
     '%seconds% s' => '%seconds% s',
     '%minutes% min %seconds% s' => '%minutes% min %seconds% s',
 
-    // MYO-325 — per-agent page: conversation + run history tabs
+    // per-agent page: conversation + run history tabs
     'Settings' => 'Settings',
     'Conversation' => 'Conversation',
     'Ask %name%…' => 'Ask %name%…',
@@ -301,17 +301,17 @@ return [
     'No proposal for this agent yet.' => 'No proposal for this agent yet.',
     'This agent has already run but found nothing to propose.' => 'This agent has already run but found nothing to propose.',
 
-    // MYO-340 — "Sent messages" panes (cart_abandoned_relaunch, welcome_new_customer)
+    // "Sent messages" panes (cart_abandoned_relaunch, welcome_new_customer)
     'Sent' => 'Sent',
     'Pending validation' => 'Pending validation',
     'Send failed' => 'Send failed',
     'To: %recipient%' => 'To: %recipient%',
 
-    // MYO-419 — channel connector settings schema (was hardcoded French, never went through trans())
+    // channel connector settings schema (was hardcoded French, never went through trans())
     'Incoming webhook URL %label%' => 'Incoming webhook URL %label%',
     'Recipient e-mail address' => 'Recipient e-mail address',
 
-    // MYO-436 — labels missing from the 4 catalogs (role/memory wizard, module config, capability catalog)
+    // labels missing from the 4 catalogs (role/memory wizard, module config, capability catalog)
     '%count% of %total% active entries are used in the prompt — the rest are truncated to stay within the size cap.' => '%count% of %total% active entries are used in the prompt — the rest are truncated to stay within the size cap.',
     'Add entry' => 'Add entry',
     'Added after the built-in guardrails below. Leave empty to keep the default behaviour unchanged.' => 'Added after the built-in guardrails below. Leave empty to keep the default behaviour unchanged.',
@@ -342,7 +342,7 @@ return [
     'Write a fact or instruction for this agent to remember…' => 'Write a fact or instruction for this agent to remember…',
     'Written by the agent' => 'Written by the agent',
 
-    // MYO-472 — "The Brief" (morning decision screen)
+    // "The Brief" (morning decision screen)
     'The Brief' => 'The Brief',
     'Merchant Agent — The Brief' => 'Merchant Agent — The Brief',
     'To decide now' => 'To decide now',
@@ -351,7 +351,7 @@ return [
     'Why?' => 'Why?',
     'Open the run detail' => 'Open the run detail',
 
-    // MYO-507: Brief tabs + skills library (AC6 of MYO-469)
+    // Brief tabs + skills library
     'Skills library' => 'Skills library',
     'Activate a skill in one click. Adjust it later without touching any prompt.' => 'Activate a skill in one click. Adjust it later without touching any prompt.',
     'Active' => 'Active',
@@ -372,7 +372,7 @@ return [
     'Skill: Anomaly detection' => 'Anomaly detection',
     'Skill: Campaign proposal' => 'Campaign proposal',
 
-    // Guided settings card (MYO-519, AC2/AC3/AC4 of MYO-508).
+    // Guided settings card.
     'Guided settings' => 'Guided settings',
     'Guided settings for %skill%' => 'Guided settings for %skill%',
     'Expert mode (edit the raw prompt)' => 'Expert mode (edit the raw prompt)',

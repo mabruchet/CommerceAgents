@@ -19,7 +19,7 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 
 /**
- * "Canaux" tab of the module configuration screen (MYO-300): one endpoint to
+ * "Canaux" tab of the module configuration screen: one endpoint to
  * probe a connector's settings without saving them, one to persist them
  * (encrypted, via ChannelConnectorConfigService). Both are meant to be
  * called through fetch() from the "Canaux" tab, mirroring

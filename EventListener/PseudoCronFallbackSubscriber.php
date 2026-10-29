@@ -15,7 +15,7 @@ use Thelia\Core\HttpFoundation\Request;
 /**
  * Fallback pseudo-cron: when no system cron has ticked `commerce-agents:run-due`
  * recently, a back-office request opportunistically drains the queue instead
- * (plan MYO-226 §3.3 point 4 — documented in the module README as an
+ * (documented in the module README as an
  * install-time consideration, not a replacement for a real cron entry).
  *
  * Runs on `kernel.terminate`, after the response has already been sent, so a

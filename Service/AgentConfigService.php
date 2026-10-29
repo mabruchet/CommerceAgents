@@ -38,8 +38,7 @@ final readonly class AgentConfigService
     }
 
     /**
-     * Max proactive solicitations per widget session (plan MYO-236,
-     * ProactiveGuard). Lowered from 3 to 2 (MYO-475): with the newsletter
+     * Max proactive solicitations per widget session (ProactiveGuard). Lowered from 3 to 2: with the newsletter
      * opt-in scenario now competing with the coupon/welcome/low-stock ones
      * for the same budget, 3 unsolicited prompts in one session reads as
      * pushy rather than helpful.
@@ -55,9 +54,9 @@ final readonly class AgentConfigService
     }
 
     /**
-     * MYO-475/MYO-471 T7: the resolver itself ships in the same commit as
+     * The resolver itself ships in the same commit as
      * the rest of the backend, but the scenario stays off by default. The
-     * démo decision (2026-09-21 21:40, comment on MYO-471) is a firm repli:
+     * démo decision is a firm repli:
      * this scenario must NOT fire during démo prep or the 22/09 démo itself.
      * Because it is registered with a higher tag priority than
      * CartCouponScenarioResolver (F2/F3), an enabled-by-default resolver
@@ -77,7 +76,7 @@ final readonly class AgentConfigService
     }
 
     /**
-     * MYO-475: the getMaxProactivePrompts() fallback moved from 3 to 2, but
+     * the getMaxProactivePrompts() fallback moved from 3 to 2, but
      * an already-initialized install may have that old default persisted as
      * a real config row (any save of the config page writes whatever value
      * was on screen) — a row beats the in-code fallback, so lowering the
@@ -92,7 +91,7 @@ final readonly class AgentConfigService
     }
 
     /**
-     * Real stock level (per variant) under which scenario 5 (MYO-236 lot 4)
+     * Real stock level (per variant) under which scenario 5
      * warns the visitor a product is running low.
      */
     public function getLowStockThreshold(): int

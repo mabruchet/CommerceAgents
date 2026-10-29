@@ -9,7 +9,7 @@ use CommerceAgents\Model\AgentMemoryQuery;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * CRUD for agent_memory (plan MYO-280 §2): the "Memory" tab of the agent
+ * CRUD for agent_memory: the "Memory" tab of the agent
  * configuration panel reads and writes through this class, and
  * SystemPromptFactory::capMemory() is the single source of truth for how
  * many entries make it into a run's prompt.

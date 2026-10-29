@@ -20,9 +20,9 @@ use Thelia\Model\CategoryQuery;
 
 /**
  * Activate/deactivate a skill from the "Bibliothèque de skills" tab of "Le
- * Brief" (MYO-506, AC6 of MYO-469; Twig side MYO-507). Same admin write
+ * Brief". Same admin write
  * access as the other `commerceagents` write routes; same CSRF token as the
- * page that posts here -- brief.html.twig's `skillTile` macro (MYO-507)
+ * page that posts here -- brief.html.twig's `skillTile` macro
  * submits the toggle form with the page's own `csrfToken`
  * ({@see BriefController::CSRF_TOKEN_ID}), not a separate one.
  */
@@ -49,7 +49,7 @@ final readonly class SkillsController
     }
 
     /**
-     * Guided settings card save (MYO-508 AC2/AC4) -- ton/détail, seuils,
+     * Guided settings card save -- ton/détail, seuils,
      * heure, plafond quotidien, portée catégories/clients.
      * Same admin write access and CSRF token as {@see self::handle()}, and
      * the same idempotent-on-error JSON contract for the fetch()-driven form.
