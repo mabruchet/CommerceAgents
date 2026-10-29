@@ -7,8 +7,7 @@ namespace CommerceAgents\Service\SpecialtyPane;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
 
 /**
- * Resolution order (MYO-327 architecture decision, see the comment on that
- * issue): preset_code exact match first, then an unambiguous capability
+ * Resolution order: preset_code exact match first, then an unambiguous capability
  * signature, then the generic pane as a guaranteed last resort.
  *
  * $genericPane is wired separately from the tagged iterator (not tagged

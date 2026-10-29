@@ -1,4 +1,4 @@
-{# Memory tab of the agent configuration panel (plan MYO-280 §2): CRUD on agent_memory, injected into the prompt after the guardrails. #}
+{# Memory tab of the agent configuration panel: CRUD on agent_memory, injected into the prompt after the guardrails. #}
 <p class="text-muted small mb-3">{{ 'Facts and instructions injected into the prompt after the guardrails above. Never put secrets, passwords or payment details here.'|trans({}, 'commerceagents') }} {{ 'Do not store personal or sensitive data about a person either (identity, health, age, income, beliefs): the text is sent to the model as is.'|trans({}, 'commerceagents') }}</p>
 
 {% if memoryCoverage is not null and memoryCoverage.droppedCount > 0 %}
@@ -9,7 +9,7 @@
 
 {# Bound to the standalone #agent-memory-add-form (see agents/form.html.twig), not a real <form> here:
    a <form> nested inside the page's #agent-form would be dropped by the HTML5 parser and would
-   close #agent-form early, stranding the Save button outside it (MYO-361). #}
+   close #agent-form early, stranding the Save button outside it. #}
 <div class="row g-2 align-items-end mb-3" data-testid="agent-memory-add-form">
     <input type="hidden" name="_token" value="{{ csrfToken }}" form="agent-memory-add-form">
     <div class="col-12">

@@ -1,5 +1,5 @@
 /**
- * Agents IA — list page interactions (plan MYO-227 §4.1): active/inactive
+ * Agents IA — list page interactions: active/inactive
  * switch (immediate, no confirmation — reversible), "Run now", and the
  * delete confirmation. Every action degrades to a normal form POST + full
  * page reload if fetch fails.

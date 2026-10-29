@@ -1,5 +1,5 @@
 /**
- * Skills library (MYO-507) -- activation switch. Mirrors the agent toggle in
+ * Skills library -- activation switch. Mirrors the agent toggle in
  * agents-list.js: fetch POST to the backend activate/deactivate endpoint,
  * then a full page reload so the tile's badge/acceptance-rate/cost/Edit link
  * come back from the server (the template stays a dumb renderer, no client
@@ -36,7 +36,7 @@
     });
 
     /**
-     * Guided settings modal (MYO-519, AC2 of MYO-508): same fetch-then-reload
+     * Guided settings modal: same fetch-then-reload
      * pattern as the toggle above, full form body this time (thresholds,
      * category multi-select, etc.) instead of just the CSRF token.
      */

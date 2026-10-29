@@ -11,8 +11,7 @@ use CommerceAgents\Service\AgentPresets;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * Real "Results" tab for the welcome-new-customer specialty (MYO-340, lot 3
- * of MYO-326/MYO-337): the "Messages envoyés" feed built from
+ * Real "Results" tab for the welcome-new-customer specialty: the "Messages envoyés" feed built from
  * agent_outbound_message rows for this agent, newest first. Same base query
  * as GenericResultsPane (which it does not touch -- see that class doc), but
  * additionally exposes bodyExcerpt and error, needed here and not there.

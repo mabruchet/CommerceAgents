@@ -16,7 +16,7 @@ final readonly class SystemPromptFactory
     private const MAX_PROMPT_OPTIONS = 20;
     private const MAX_PROMPT_FEATURES = 20;
 
-    /** Memory injection cap (MYO-280): keeps a run's cost bounded whatever the admin adds. */
+    /** Memory injection cap: keeps a run's cost bounded whatever the admin adds. */
     public const MAX_MEMORY_ENTRIES = 20;
     public const MAX_MEMORY_CHARS = 4000;
 
@@ -147,7 +147,7 @@ final readonly class SystemPromptFactory
     /**
      * System prompt of a configurable agent: a fixed guardrail base the
      * merchant cannot edit, followed by the role/mission text of the
-     * definition (plan MYO-226 §3.1).
+     * definition.
      *
      * @param list<string> $memoryEntries active memory entries' content, most relevant first
      */
@@ -253,7 +253,7 @@ final readonly class SystemPromptFactory
     /**
      * The merchant-edited business text for a protected assistant (shopping
      * or merchant), clearly delimited so it can never be mistaken for the
-     * fixed guardrails around it (MYO-280: "bloc dédié, clairement délimité").
+     * fixed guardrails around it.
      * Empty by default, so an untouched assistant keeps its exact historical
      * prompt.
      */
@@ -271,7 +271,7 @@ final readonly class SystemPromptFactory
     }
 
     /**
-     * MYO-282 §3: a content instruction, not a static i18n key — the
+     * a content instruction, not a static i18n key — the
      * confirmation sentence is written by the LLM itself, so this tells it
      * when (once, at the first confirmation of the session) and how to use
      * the visitor's first name, never inventing one and never falling back
@@ -295,7 +295,7 @@ final readonly class SystemPromptFactory
 
     /**
      * The active agent_memory entries, capped so an admin cannot blow up the
-     * per-run cost by piling up notes (MYO-280 §2). Silently drops whatever
+     * per-run cost by piling up notes. Silently drops whatever
      * does not fit: the back office surfaces the drop count separately.
      * Entries reach the model as the staff wrote them: the back office tells
      * the staff to keep personal and sensitive data about a person out of them.

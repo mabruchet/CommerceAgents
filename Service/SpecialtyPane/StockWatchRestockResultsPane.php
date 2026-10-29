@@ -14,13 +14,12 @@ use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Merchant\VariantChanges;
 
 /**
- * Real "Results" tab for the stock-watch-restock specialty (MYO-336 lot 2,
- * MYO-338): a read-only "Propositions à valider" feed built from
+ * Real "Results" tab for the stock-watch-restock specialty: a read-only "Propositions à valider" feed built from
  * approvals of the core (stock and restock tools) for the current agent,
  * newest first. This pane never approves/rejects a change itself: the
  * administrator decides in the approval console of the core.
  *
- * `hasEverRun` (MYO-338 scope amendment, CTO arbitration on MYO-336 triage):
+ * `hasEverRun`:
  * an agent that ran and found nothing to propose must not look identical to
  * one that never ran -- same `hasEverRun` pattern as DailySalesSummaryResultsPane.
  * The template links the "ran but nothing to propose" case to the run history

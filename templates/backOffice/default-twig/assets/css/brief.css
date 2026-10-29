@@ -1,7 +1,7 @@
-/* "Le Brief" (MYO-472): only what Bootstrap 5.3 utility/theme classes don't
+/* "Le Brief": only what Bootstrap 5.3 utility/theme classes don't
    already cover -- group urgency dots and the budget bar. Everything else
    (card, badge, btn, offcanvas) reuses the BO theme's real Bootstrap tokens,
-   not hardcoded values (see MYO-469 mockup note on --bs-* reuse). */
+   not hardcoded values (reuse of the --bs-* variables). */
 
 .brief-header {
     background: var(--bs-body-bg, #fff);
@@ -113,7 +113,7 @@
     font-size: .75rem;
 }
 
-/* Skills library (MYO-507, AC6 of MYO-469): mockup lines 68-72, ported as-is. */
+/* Skills library: mockup lines 68-72, ported as-is. */
 
 .skill-tile {
     height: 100%;

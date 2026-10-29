@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Service\Suggestion;
 
 /**
- * One quick-reply chip rendered under the assistant's last message
- * (MYO-282 §5.1). A "navigate" suggestion always carries a real, resolved
+ * One quick-reply chip rendered under the assistant's last message.
+ * A "navigate" suggestion always carries a real, resolved
  * store URL; a "message" suggestion relays through the existing chat pipeline
  * exactly like the hero chips already do — no new client behaviour to write.
  */

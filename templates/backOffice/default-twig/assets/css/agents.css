@@ -1,7 +1,7 @@
 /*
  * CommerceAgents — Mistral hero (screen 1) and Agents IA (screen 2) styles.
  * Extends the default-twig design tokens (_variables.scss: $primary #f26041,
- * body bg #f4f7fa, radius .5rem) — no new tokens introduced (plan MYO-227 §6).
+ * body bg #f4f7fa, radius .5rem) — no new tokens introduced.
  */
 
 /* ---- Shared: model picker (ARIA listbox, contract ModelChoice) ---- */

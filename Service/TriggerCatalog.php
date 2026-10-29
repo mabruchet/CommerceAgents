@@ -9,7 +9,7 @@ use Thelia\Core\Translation\Translator;
 
 /**
  * The fixed list of event triggers a merchant can pick in the agent wizard
- * (plan MYO-227 §4.3, vocabulary agreed with the CTO in MYO-226 §3.1): always
+ * (vocabulary agreed with the product owner): always
  * business labels, never a raw Thelia event name on screen. Manual execution
  * is not part of this list — it is the "Run now" card action (§4.1), always
  * available and never a checkbox.

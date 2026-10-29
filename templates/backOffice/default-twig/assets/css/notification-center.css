@@ -83,7 +83,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    /* Same rule as main.scss:1272-1280 (MYO-469): no transition in reduced-motion mode. */
+    /* Same rule as main.scss:1272-1280: no transition in reduced-motion mode. */
     .bo-agent-notif-item {
         transition: none !important;
     }

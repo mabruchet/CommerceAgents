@@ -13,13 +13,13 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Resolves up to 3 contextual quick replies for the chat front widget
- * (MYO-282 §1, MYO-283). Purely deterministic: the fallback rules named in
+ * Resolves up to 3 contextual quick replies for the chat front widget.
+ * Purely deterministic: the fallback rules named in
  * the CEO arbitrage (no dedicated LLM call for this), keyed off the last
  * tool call executed during the turn and, failing that, keywords in the
  * visitor's message. Every navigation suggestion is resolved against a real
  * route or a real category this same call — never a guessed or cached URL
- * (zero suggestion fantôme, lesson MYO-263).
+ * (zero suggestion fantôme).
  */
 final readonly class QuickReplySuggestionResolver
 {
@@ -283,7 +283,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * `commerceagents_open_page` (MYO-283 recette, MYO-290) always navigates using a URL an
+     * `commerceagents_open_page` always navigates using a URL an
      * earlier tool call already produced — it never carries intent of its
      * own. When the agent chains e.g. `commerceagents_search_products` then `commerceagents_open_page` to
      * jump the visitor straight to a category, the *previous* call is what

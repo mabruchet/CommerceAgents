@@ -1,6 +1,6 @@
 /**
- * Agents IA — create wizard (4 steps) and edit form interactions
- * (plan MYO-227 §4.3). The stepper only applies in wizard mode; trigger
+ * Agents IA — create wizard (4 steps) and edit form interactions.
+ * The stepper only applies in wizard mode; trigger
  * reveal-on-check and preset pre-fill are shared so edit mode still gets the
  * reveal behaviour for free.
  */
