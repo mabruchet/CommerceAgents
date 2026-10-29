@@ -7,7 +7,7 @@ namespace CommerceAgents\Tool\Shopping\Gateway;
 interface SitePagesGatewayInterface
 {
     /**
-     * @return array[] each page: {title, url, type} with type in category|content|static
+     * @return list<array{title: string, url: string, type: string}> type is one of category|content|static
      */
     public function getPages(?string $query, string $locale): array;
 }

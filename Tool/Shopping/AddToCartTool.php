@@ -30,6 +30,9 @@ final readonly class AddToCartTool implements ToolInterface
             .'Use product_sale_elements_id when the customer chose a specific variant.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return [
@@ -53,6 +56,11 @@ final readonly class AddToCartTool implements ToolInterface
         return !$ctx->isAdmin && $this->cartEnabled;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         $quantity = min(max(1, (int) ($args['quantity'] ?? 1)), self::MAX_QUANTITY);

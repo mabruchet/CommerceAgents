@@ -9,7 +9,7 @@ use CommerceAgents\Agent\Tool\ToolContext;
 interface OrderGatewayInterface
 {
     /**
-     * @return array[] each order: {ref, date, status, statusCode, totalAmount, currency, url}
+     * @return list<array{ref: string, date: ?string, status: string, statusCode: string, totalAmount: float, currency: string, url: string}>
      */
     public function getOrders(int $customerId, int $limit, ToolContext $ctx): array;
 }

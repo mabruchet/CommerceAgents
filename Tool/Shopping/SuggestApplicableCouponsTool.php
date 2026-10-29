@@ -35,6 +35,9 @@ final readonly class SuggestApplicableCouponsTool implements ToolInterface
             .'mention a code that appears in this list, exactly as written; never invent or guess one.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
@@ -50,6 +53,11 @@ final readonly class SuggestApplicableCouponsTool implements ToolInterface
         return !$ctx->isAdmin;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         return ['coupons' => $this->couponGateway->findApplicableCoupons($ctx)];

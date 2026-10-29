@@ -11,7 +11,7 @@ interface ChannelGatewayInterface
      * already decrypted. The channel to use is picked by this configuration,
      * never by the LLM.
      *
-     * @return list<array{id: int, connectorCode: string, settings: array}>
+     * @return list<array{id: int, connectorCode: string, settings: array<string, mixed>}>
      */
     public function getEnabledChannelsForAgent(int $agentDefinitionId): array;
 }

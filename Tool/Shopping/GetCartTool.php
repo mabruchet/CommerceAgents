@@ -26,6 +26,9 @@ final readonly class GetCartTool implements ToolInterface
         return 'Get the current customer cart: items, quantities and taxed totals in the customer currency.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
@@ -41,6 +44,11 @@ final readonly class GetCartTool implements ToolInterface
         return !$ctx->isAdmin;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         return ['cart' => $this->cartGateway->getCart($ctx)];

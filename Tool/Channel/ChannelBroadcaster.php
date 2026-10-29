@@ -62,8 +62,8 @@ final readonly class ChannelBroadcaster
     }
 
     /**
-     * @param array{id: int, connectorCode: string, settings: array} $channel
-     * @param array{channelId: int, status?: string, error?: string} $result
+     * @param array{id: int, connectorCode: string, settings: array<string, mixed>} $channel
+     * @param array{channelId: int, status?: string, error?: string}                $result
      */
     private function logOutbound(ToolContext $ctx, array $channel, array $result): void
     {

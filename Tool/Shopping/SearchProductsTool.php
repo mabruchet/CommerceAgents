@@ -100,6 +100,11 @@ final readonly class SearchProductsTool implements AiReadToolInterface
         ];
     }
 
+    /**
+     * @param array<string, mixed> $arguments
+     *
+     * @return array<string, mixed>
+     */
     private function searchByOption(string $option, array $arguments, int $limit, ToolContext $toolContext): array
     {
         $value = $this->optionGateway->findValueByName($option, $toolContext->locale);

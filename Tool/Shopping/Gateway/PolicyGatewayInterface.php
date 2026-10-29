@@ -7,7 +7,7 @@ namespace CommerceAgents\Tool\Shopping\Gateway;
 interface PolicyGatewayInterface
 {
     /**
-     * @return array[] each policy: {title, text}
+     * @return list<array{title: string, text: string}>
      */
     public function getPolicies(string $locale): array;
 }
