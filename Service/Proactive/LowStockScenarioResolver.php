@@ -72,8 +72,8 @@ final readonly class LowStockScenarioResolver implements ProactiveScenarioResolv
 
     private function isInCart(int $productId, ToolContext $context): bool
     {
-        foreach ($this->cartGateway->getCart($context)['items'] ?? [] as $item) {
-            if ((int) ($item['productId'] ?? 0) === $productId) {
+        foreach ($this->cartGateway->getCart($context)['items'] as $item) {
+            if ((int) $item['productId'] === $productId) {
                 return true;
             }
         }

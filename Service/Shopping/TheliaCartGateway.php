@@ -10,6 +10,7 @@ use CommerceAgents\Service\Catalog\ProductThumbnailProvider;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Thelia\Core\HttpFoundation\Session\Session;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Cart\DTO\CartItemAddDTO;
 use Thelia\Domain\Cart\Exception\NotEnoughStockException;
@@ -84,7 +85,9 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
     private function cartState(Cart $cart): array
     {
         $country = $this->taxEngine->getDeliveryCountry();
-        $locale = $this->localeResolver->forVisitor($this->requestStack->getMainRequest()?->getSession()?->getLang()?->getLocale());
+        /** @var Session|null $session */
+        $session = $this->requestStack->getMainRequest()?->getSession();
+        $locale = $this->localeResolver->forVisitor($session?->getLang()?->getLocale());
 
         $items = [];
         $itemCount = 0;
@@ -115,7 +118,7 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
     {
         $session = $this->requestStack->getMainRequest()?->getSession();
 
-        return $session instanceof \Thelia\Core\HttpFoundation\Session\Session
+        return $session instanceof Session
             ? $session->getCurrency()->getCode()
             : 'EUR';
     }

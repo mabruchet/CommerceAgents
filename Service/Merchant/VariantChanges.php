@@ -54,6 +54,8 @@ final readonly class VariantChanges
     }
 
     /**
+     * @phpstan-impure reads the database: two calls around a write do not return the same value
+     *
      * @return array{pseRef: string, price: string, promoPrice: string, promo: bool, currency: string}|null null when the variant or its price in the default currency is missing
      */
     public function price(int $pseId): ?array

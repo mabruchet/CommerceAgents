@@ -57,7 +57,7 @@ final readonly class PrepareCheckoutTool implements ToolInterface
     {
         $cart = $this->cartGateway->getCart($ctx);
 
-        if (($cart['itemCount'] ?? 0) === 0) {
+        if ($cart['itemCount'] === 0) {
             return ['error' => 'Cart is empty'];
         }
 

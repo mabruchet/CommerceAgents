@@ -185,7 +185,7 @@ final readonly class LegacyAiSettingsMigrator
 
         $global = (float) ($rows['monthly_budget_usd'] ?? 0);
         if ($global > 0) {
-            $moved = $this->carryBudget(AgentRuntime::SHOPPING_USAGE, $global, 'monthly budget', $dryRun, $prefix, $report) && $moved;
+            $moved = $this->carryBudget(AgentRuntime::SHOPPING_USAGE, $global, 'monthly budget', $dryRun, $prefix, $report);
         }
 
         $perAgent = array_sum(array_map('floatval', $agentBudgets));

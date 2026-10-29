@@ -46,7 +46,7 @@ final readonly class AbandonedCartScenarioResolver implements ProactiveScenarioR
         }
 
         $cart = $this->cartGateway->getCart($context);
-        $itemCount = (int) ($cart['itemCount'] ?? 0);
+        $itemCount = (int) $cart['itemCount'];
         if ($itemCount <= 0) {
             return null;
         }

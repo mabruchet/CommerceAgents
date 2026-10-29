@@ -145,9 +145,10 @@ class AdminHookManager extends BaseHook
      */
     private function isCommerceAgentsScreen(): bool
     {
-        $route = $this->requestStack->getCurrentRequest()?->attributes->get('_route');
+        $request = $this->requestStack->getCurrentRequest();
+        $route = $request?->attributes->get('_route');
 
-        if (!\is_string($route)) {
+        if (null === $request || !\is_string($route)) {
             return false;
         }
 
@@ -156,7 +157,7 @@ class AdminHookManager extends BaseHook
         }
 
         return 'admin.module.configure' === $route
-            && 'commerceagents' === strtolower((string) $this->requestStack->getCurrentRequest()?->attributes->get('module_code'));
+            && 'commerceagents' === strtolower((string) $request->attributes->get('module_code'));
     }
 
     /**

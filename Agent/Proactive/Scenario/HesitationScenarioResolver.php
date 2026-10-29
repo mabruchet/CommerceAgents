@@ -65,7 +65,7 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
 
     private function cartHasItems(ToolContext $context): bool
     {
-        return (int) ($this->cartGateway->getCart($context)['itemCount'] ?? 0) > 0;
+        return (int) $this->cartGateway->getCart($context)['itemCount'] > 0;
     }
 
     private function realStock(mixed $rawProductId, ToolContext $context): ?int
@@ -84,14 +84,14 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
             return null;
         }
 
-        $pses = $product['pses'] ?? [];
+        $pses = $product['pses'];
         if ($pses === []) {
             return null;
         }
 
         $total = 0;
         foreach ($pses as $pse) {
-            $total += max(0, (int) ($pse['stock'] ?? 0));
+            $total += max(0, (int) $pse['stock']);
         }
 
         return $total;

@@ -208,7 +208,7 @@ final readonly class QuickReplySuggestionResolver
             Suggestion::navigate('view-cart', $this->translator->trans('Your cart', [], 'commerceagents', $ctx->locale), $cartUrl),
         ];
 
-        if (($cart['itemCount'] ?? 0) > 0) {
+        if ($cart['itemCount'] > 0) {
             $suggestions[] = Suggestion::navigate('complete-order', $this->translator->trans('Complete my order', [], 'commerceagents', $ctx->locale), $cartUrl);
         }
 

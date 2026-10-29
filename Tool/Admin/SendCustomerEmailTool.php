@@ -79,8 +79,8 @@ final readonly class SendCustomerEmailTool implements AiWriteToolInterface
         $profile = $this->customerAdminGateway->getCustomerProfile($customerId, $context->locale)
             ?? throw new AiToolFailedException(\sprintf('No customer found with id %d.', $customerId));
 
-        $recipient = $profile['email'] ?? null;
-        if (!\is_string($recipient) || '' === $recipient) {
+        $recipient = $profile['email'];
+        if ('' === $recipient) {
             throw new AiToolFailedException(\sprintf('Customer %d has no e-mail address on file.', $customerId));
         }
 
@@ -98,7 +98,7 @@ final readonly class SendCustomerEmailTool implements AiWriteToolInterface
         $recipient = (string) ($change->after['recipient'] ?? '');
 
         $current = $this->customerAdminGateway->getCustomerProfile($customerId, 'en_US');
-        if (null === $current || ($current['email'] ?? null) !== ($change->before['recipient'] ?? null) || '' === $recipient) {
+        if (null === $current || $current['email'] !== ($change->before['recipient'] ?? null) || '' === $recipient) {
             throw new AiStaleChangeException('The customer is gone or no longer has the address this e-mail was written for.');
         }
 

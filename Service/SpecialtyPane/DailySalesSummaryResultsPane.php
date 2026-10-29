@@ -64,7 +64,7 @@ final readonly class DailySalesSummaryResultsPane implements SpecificSpecialtyRe
     }
 
     /**
-     * @param \Propel\Runtime\Collection\ObjectCollection<AgentRun> $runs
+     * @param iterable<AgentRun> $runs
      *
      * @return list<array{runId: int, finishedAt: ?\DateTimeInterface, summaryLines: list<string>, messages: list<array{channel: string, status: string, sentAt: ?\DateTimeInterface}>}>
      */

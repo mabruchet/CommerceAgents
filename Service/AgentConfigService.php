@@ -19,22 +19,22 @@ final readonly class AgentConfigService
 
     public function isFrontChatEnabled(): bool
     {
-        return (bool) CommerceAgents::getConfigValue('enable_front_chat', true);
+        return (bool) CommerceAgents::getConfigValue('enable_front_chat', '1');
     }
 
     public function isCartEnabled(): bool
     {
-        return (bool) CommerceAgents::getConfigValue('enable_cart', true);
+        return (bool) CommerceAgents::getConfigValue('enable_cart', '1');
     }
 
     public function isCheckoutEnabled(): bool
     {
-        return (bool) CommerceAgents::getConfigValue('enable_checkout', true);
+        return (bool) CommerceAgents::getConfigValue('enable_checkout', '1');
     }
 
     public function areOrdersEnabled(): bool
     {
-        return (bool) CommerceAgents::getConfigValue('enable_orders', true);
+        return (bool) CommerceAgents::getConfigValue('enable_orders', '1');
     }
 
     /**
@@ -45,7 +45,7 @@ final readonly class AgentConfigService
      */
     public function getMaxProactivePrompts(): int
     {
-        return max(0, (int) CommerceAgents::getConfigValue('max_proactive_prompts', 2));
+        return max(0, (int) CommerceAgents::getConfigValue('max_proactive_prompts', '2'));
     }
 
     public function setMaxProactivePrompts(int $maxProactivePrompts): void
@@ -67,7 +67,7 @@ final readonly class AgentConfigService
      */
     public function isNewsletterOptinScenarioEnabled(): bool
     {
-        return (bool) CommerceAgents::getConfigValue('enable_newsletter_optin_scenario', false);
+        return (bool) CommerceAgents::getConfigValue('enable_newsletter_optin_scenario', '0');
     }
 
     public function setNewsletterOptinScenarioEnabled(bool $enabled): void
@@ -96,7 +96,7 @@ final readonly class AgentConfigService
      */
     public function getLowStockThreshold(): int
     {
-        return max(1, (int) CommerceAgents::getConfigValue('low_stock_threshold', 5));
+        return max(1, (int) CommerceAgents::getConfigValue('low_stock_threshold', '5'));
     }
 
     public function setLowStockThreshold(int $lowStockThreshold): void
