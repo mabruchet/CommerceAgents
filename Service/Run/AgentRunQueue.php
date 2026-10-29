@@ -39,6 +39,8 @@ final readonly class AgentRunQueue
      * Queues one run. Returns null when an identical dedup_key is already
      * queued or executed for this agent (idempotent triggers), or when the
      * trigger's daily proposal cap is already reached today.
+     *
+     * @param array<string, mixed> $context trigger context persisted as JSON on the run
      */
     public function enqueue(AgentDefinition $definition, array $context = [], ?AgentTrigger $trigger = null, ?string $dedupKey = null): ?AgentRun
     {
@@ -79,6 +81,8 @@ final readonly class AgentRunQueue
      * Queues a manual run ("Run now"). The acting administrator
      * id, when known, is kept in the context so staged changes created by the
      * run carry a human author.
+     *
+     * @param array<string, mixed> $context trigger context persisted as JSON on the run
      */
     public function enqueueManual(AgentDefinition $definition, array $context = [], ?int $adminId = null): AgentRun
     {

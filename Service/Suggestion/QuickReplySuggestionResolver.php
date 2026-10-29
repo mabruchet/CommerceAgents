@@ -57,7 +57,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param list<array{name: string, result: array}> $toolCalls tool calls executed during this turn, in order
+     * @param list<array{name: string, result: array<string, mixed>}> $toolCalls tool calls executed during this turn, in order
      *
      * @return array{suggestions: list<Suggestion>, isDefaultIntent: bool}
      */
@@ -81,7 +81,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      */
     private function detectIntent(?array $last, string $userMessage): string
     {
@@ -115,7 +115,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      *
      * @return list<Suggestion>
      */
@@ -145,7 +145,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array} $last
+     * @param array{name: string, result: array<string, mixed>} $last
      */
     private function categoryIdFromToolCall(array $last): ?int
     {
@@ -219,7 +219,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      *
      * @return list<Suggestion>
      */
@@ -241,7 +241,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      */
     private static function contactPageUrl(?array $last): ?string
     {
@@ -290,9 +290,9 @@ final readonly class QuickReplySuggestionResolver
      * the turn actually resolved; skip trailing `commerceagents_open_page` entries so the
      * resolver still sees it.
      *
-     * @param list<array{name: string, result: array}> $toolCalls
+     * @param list<array{name: string, result: array<string, mixed>}> $toolCalls
      *
-     * @return array{name: string, result: array}|null
+     * @return array{name: string, result: array<string, mixed>}|null
      */
     private static function lastToolCall(array $toolCalls): ?array
     {

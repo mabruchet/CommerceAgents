@@ -17,11 +17,17 @@ use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 class ChannelSettingsValidatorTest extends TestCase
 {
+    /**
+     * @return array<string, mixed>
+     */
     private function mattermostSchema(): array
     {
         return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function mailSchema(): array
     {
         return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();

@@ -221,6 +221,9 @@ final readonly class AgentRunner
         return $codes;
     }
 
+    /**
+     * @param array<string, mixed> $context
+     */
     private function instruction(array $context): string
     {
         $instruction = isset($context['instruction']) && trim((string) $context['instruction']) !== ''
@@ -235,6 +238,9 @@ final readonly class AgentRunner
         return $instruction;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function decodeContext(AgentRun $run): array
     {
         $decoded = json_decode((string) $run->getContext(), true);

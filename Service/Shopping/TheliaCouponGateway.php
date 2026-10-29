@@ -147,6 +147,9 @@ final readonly class TheliaCouponGateway implements CouponGatewayInterface
         return null;
     }
 
+    /**
+     * @return array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate: ?string}
+     */
     private function describe(CouponModel $model, ToolContext $ctx): array
     {
         return [

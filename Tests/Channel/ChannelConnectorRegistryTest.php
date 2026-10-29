@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
  */
 class FakeChannelConnector implements ChannelConnectorInterface
 {
-    /** @var list<array{message: ChannelMessage, settings: array}> */
+    /** @var list<array{message: ChannelMessage, settings: array<string, mixed>}> */
     public array $sent = [];
 
     public function getCode(): string
@@ -29,16 +29,25 @@ class FakeChannelConnector implements ChannelConnectorInterface
         return 'Fake';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getSettingsSchema(): array
     {
         return ['type' => 'object', 'properties' => []];
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function test(array $settings): ConnectorTestResult
     {
         return ConnectorTestResult::success('ok');
     }
 
+    /**
+     * @param array<string, mixed> $settings
+     */
     public function send(ChannelMessage $message, array $settings): void
     {
         $this->sent[] = ['message' => $message, 'settings' => $settings];

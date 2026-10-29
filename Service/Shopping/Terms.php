@@ -39,7 +39,11 @@ final readonly class Terms
      * Best entry of $candidates for $term: most tokens in common, ties broken by
      * the weight column. Returns null when nothing overlaps.
      *
-     * @param list<array<string, mixed>> $candidates
+     * @template TCandidate of array<string, mixed>
+     *
+     * @param list<TCandidate> $candidates
+     *
+     * @return TCandidate|null
      */
     public static function best(string $term, array $candidates, string $titleKey, string $weightKey): ?array
     {

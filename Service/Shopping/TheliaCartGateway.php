@@ -17,6 +17,10 @@ use Thelia\Domain\Catalog\Product\PSEFacade;
 use Thelia\Domain\Taxation\TaxEngine\TaxEngine;
 use Thelia\Model\Cart;
 
+/**
+ * @phpstan-type CartState array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>,
+ *                          totalTaxedAmount: float, currency: ?string, itemCount: int}
+ */
 final readonly class TheliaCartGateway implements CartGatewayInterface
 {
     public function __construct(
@@ -60,6 +64,8 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
     /**
      * Same payload as getCart(), without a tool context: the front chat widget
      * paints its cart preview on the very first render, before any agent call.
+     *
+     * @return CartState
      */
     public function snapshot(): array
     {
@@ -72,6 +78,9 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
         return $this->cartState($cart);
     }
 
+    /**
+     * @return CartState
+     */
     private function cartState(Cart $cart): array
     {
         $country = $this->taxEngine->getDeliveryCountry();

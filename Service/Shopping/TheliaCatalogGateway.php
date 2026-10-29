@@ -18,6 +18,14 @@ use Thelia\Model\ProductQuery;
 use Thelia\Model\ProductSaleElements;
 use Thelia\Model\ProductSaleElementsQuery;
 
+/**
+ * @phpstan-type Pse array{id: int, ref: string, isDefault: bool, attributes: array<string, string>, label: string,
+ *                         price: ?float, promoPrice: ?float, stock: float, inStock: bool, imageUrl: ?string}
+ * @phpstan-type Variant array{id: int, ref: string, productId: int, productTitle: string, url: string|null, label: string,
+ *                             price: float|null, promoPrice: float|null, currency: string|null, inStock: bool, imageUrl: string|null}
+ * @phpstan-type Product array{id: int, ref: string, title: string, description: string, categories: list<string>,
+ *                             price: ?float, promoPrice: ?float, currency: ?string, url: ?string, imageUrl: ?string, inStock: bool}
+ */
 final readonly class TheliaCatalogGateway implements CatalogGatewayInterface
 {
     private const EXCERPT_LENGTH = 200;
@@ -128,6 +136,9 @@ final readonly class TheliaCatalogGateway implements CatalogGatewayInterface
         return $variants;
     }
 
+    /**
+     * @return Variant
+     */
     private function mapVariant(ProductSaleElements $pse, string $locale): array
     {
         $product = $pse->getProduct();
@@ -229,6 +240,11 @@ final readonly class TheliaCatalogGateway implements CatalogGatewayInterface
         return $products;
     }
 
+    /**
+     * @param array<string, mixed> $member one `hydra:member` node of the front products API
+     *
+     * @return Product
+     */
     private function mapMember(array $member, string $locale): array
     {
         $productId = (int) ($member['id'] ?? 0);
@@ -273,6 +289,9 @@ final readonly class TheliaCatalogGateway implements CatalogGatewayInterface
      * DataAccessService flattens i18ns onto the request locale; the raw API keeps
      * one entry per locale. Read both shapes so neither caller silently gets ''.
      */
+    /**
+     * @param array<string, mixed> $node
+     */
     private static function i18nValue(array $node, string $field, string $locale): string
     {
         $i18ns = $node['i18ns'] ?? [];
@@ -300,6 +319,9 @@ final readonly class TheliaCatalogGateway implements CatalogGatewayInterface
         return rtrim(mb_substr($text, 0, self::EXCERPT_LENGTH), " \t\n\r,;:.").'…';
     }
 
+    /**
+     * @return Pse
+     */
     private function mapPse(ProductSaleElements $pse, string $locale): array
     {
         $pricing = $this->taxedPricing($pse);

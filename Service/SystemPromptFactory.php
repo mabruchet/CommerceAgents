@@ -356,7 +356,7 @@ final readonly class SystemPromptFactory
     }
 
     /**
-     * @param array[] $pages
+     * @param list<array{title: string, url: string, ...}> $pages
      */
     private static function pagesBlock(string $heading, array $pages): string
     {

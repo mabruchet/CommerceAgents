@@ -36,6 +36,9 @@ final class NotificationCenterServiceTest extends IntegrationTestCase
         $this->secondAdminId = $factory->admin()->getId();
     }
 
+    /**
+     * @param array<string, mixed> $payloadBefore
+     */
     private function stagedChange(string $toolName, array $payloadBefore = []): AiToolApproval
     {
         return ApprovalRows::create($toolName, 'target:'.random_int(1, 999999), $payloadBefore);

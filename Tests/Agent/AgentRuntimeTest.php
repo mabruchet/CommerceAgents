@@ -33,7 +33,7 @@ use Thelia\Domain\Ai\Stream\TextDelta;
 
 final class RecordingLogger extends AbstractLogger
 {
-    /** @var array<int, array{level: mixed, message: string, context: array}> */
+    /** @var array<int, array{level: mixed, message: string, context: array<string, mixed>}> */
     public array $records = [];
 
     public function log($level, string|\Stringable $message, array $context = []): void
@@ -65,6 +65,9 @@ class RecordingEchoTool implements ToolInterface
         return 'Echoes input';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return ['type' => 'object', 'properties' => ['text' => ['type' => 'string']], 'required' => []];
@@ -75,6 +78,11 @@ class RecordingEchoTool implements ToolInterface
         return true;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         ++$this->executions;
@@ -104,11 +112,17 @@ class AgentRuntimeTest extends TestCase
         $this->actors = new FakeActorResolver();
     }
 
+    /**
+     * @param array<string, mixed> $arguments
+     */
     private function toolCall(string $id = 'tc_1', array $arguments = ['text' => 'hi']): AiToolCall
     {
         return new AiToolCall($id, 'echo', $arguments);
     }
 
+    /**
+     * @return list<\CommerceAgents\Agent\AgentEvent>
+     */
     private function runTurn(ToolRegistry $registry, ?RecordingLogger $logger = null, int $maxIterations = AgentRuntime::DEFAULT_MAX_ITERATIONS, ?AiActor $actor = null, ?ToolContext $context = null, string $usageId = AgentRuntime::SHOPPING_USAGE): array
     {
         $runtime = new AgentRuntime($this->gateway, $this->aiTools, $registry, $this->actors, $logger);

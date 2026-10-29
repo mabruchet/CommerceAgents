@@ -50,6 +50,9 @@ final readonly class TheliaSitePagesGateway implements SitePagesGatewayInterface
         return \array_slice($pages, 0, self::MAX_PAGES);
     }
 
+    /**
+     * @return list<array{title: string, url: string, type: 'static'}>
+     */
     private function staticPages(string $locale): array
     {
         $isFrench = str_starts_with($locale, 'fr');

@@ -16,15 +16,24 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeAbandonedCartGateway implements CartGatewayInterface
 {
+    /**
+     * @param array<string, mixed> $cart
+     */
     public function __construct(private readonly array $cart)
     {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
     {
         return $this->cart;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getCart(ToolContext $ctx): array
     {
         return $this->cart;
@@ -33,10 +42,16 @@ final class FakeAbandonedCartGateway implements CartGatewayInterface
 
 final class FakeAbandonedCartPolicyGateway implements PolicyGatewayInterface
 {
+    /**
+     * @param list<array<string, mixed>> $policies
+     */
     public function __construct(private readonly array $policies = [])
     {
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getPolicies(string $locale): array
     {
         return $this->policies;

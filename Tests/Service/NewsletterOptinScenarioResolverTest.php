@@ -55,6 +55,10 @@ class NewsletterOptinScenarioResolverTest extends TestCase
         return $translator;
     }
 
+    /**
+     * @param list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}> $applicableCoupons
+     * @param array<string, mixed>|null                                                                                           $customerProfile
+     */
     private function resolver(
         array $applicableCoupons = [],
         ?array $customerProfile = null,

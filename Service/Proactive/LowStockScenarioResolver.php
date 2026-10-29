@@ -83,6 +83,8 @@ final readonly class LowStockScenarioResolver implements ProactiveScenarioResolv
 
     /**
      * Sum of the positive stock of every variant: the only figure that is true of the product as a whole.
+     *
+     * @param array{pses?: list<array{stock?: float|int, ...}>, ...} $product a product as returned by CatalogGatewayInterface::getProductDetails()
      */
     private function totalRealStock(array $product): int
     {

@@ -26,6 +26,9 @@ final readonly class AccountSummaryProvider
     ) {
     }
 
+    /**
+     * @return array{loggedIn: bool, loginUrl: string, registerUrl: string}
+     */
     public function forAnonymous(): array
     {
         return [
@@ -35,6 +38,11 @@ final readonly class AccountSummaryProvider
         ];
     }
 
+    /**
+     * @return array{loggedIn: bool, accountUrl: string, ordersUrl: string,
+     *               orders: list<array{ref: string, date: ?string, status: string, statusCode: string, totalAmount: float, currency: string, url: string}>,
+     *               firstName?: string}
+     */
     public function forCustomer(int $customerId, string $locale): array
     {
         $ctx = new ToolContext(customerId: $customerId, locale: $locale);

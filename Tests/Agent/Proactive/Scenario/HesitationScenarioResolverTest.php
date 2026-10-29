@@ -17,10 +17,16 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
 {
+    /**
+     * @param array<string, mixed>|null $product
+     */
     public function __construct(private readonly ?array $product = null)
     {
     }
 
+    /**
+     * @return array{products: list<array<string, mixed>>, matchedCategory: array<string, mixed>|null}
+     */
     public function searchProducts(?string $query, ?int $categoryId, ?int $featureAvId, ?float $minPrice, ?float $maxPrice, bool $promoOnly, int $limit, ToolContext $ctx): array
     {
         return ['products' => [], 'matchedCategory' => null];
@@ -31,6 +37,9 @@ final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
         return [];
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getProductDetails(int $productId, ToolContext $ctx): ?array
     {
         return $this->product;
@@ -44,10 +53,16 @@ final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
 
 final class FakeHesitationPolicyGateway implements PolicyGatewayInterface
 {
+    /**
+     * @param list<array<string, mixed>> $policies
+     */
     public function __construct(private readonly array $policies = [])
     {
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getPolicies(string $locale): array
     {
         return $this->policies;
@@ -60,11 +75,17 @@ final class FakeHesitationCartGateway implements CartGatewayInterface
     {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
     {
         return [];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getCart(ToolContext $ctx): array
     {
         return ['items' => [], 'itemCount' => $this->itemCount];
