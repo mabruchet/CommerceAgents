@@ -9,7 +9,7 @@ use CommerceAgents\CommerceAgents;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Business-facing labels of the agent capabilities (plan MYO-227 §2: never a
+ * Business-facing labels of the agent capabilities (never a
  * raw tool/capability name on screen) and which ones mutate shop data, hence
  * require the "Changements proposés" mention (wizard step 4, spec §4.3).
  */

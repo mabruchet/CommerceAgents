@@ -8,7 +8,7 @@ use CommerceAgents\CommerceAgents;
 
 /**
  * Centralized, per-connector settings ("configure once") for the BO channels
- * panel (MYO-300): one encrypted blob per connector code, stored through
+ * panel: one encrypted blob per connector code, stored through
  * Thelia's module config key/value store (same mechanism AgentConfigService
  * already uses for LLM provider API keys), not per agent_channel row. Every
  * agent that enables a given connector shares these settings — see

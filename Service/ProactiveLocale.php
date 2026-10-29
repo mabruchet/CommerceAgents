@@ -6,7 +6,7 @@ namespace CommerceAgents\Service;
 
 /**
  * Proactive scenario messages are fixed texts of the module's I18n catalogues
- * (never written by the LLM). Only 4 locales are translated today (MYO-274):
+ * (never written by the LLM). Only 4 locales are translated today:
  * if neither the visitor's locale nor the site's default language is covered,
  * English is used — not French — since it is the language most likely to be
  * understood on a store that is configured in neither.

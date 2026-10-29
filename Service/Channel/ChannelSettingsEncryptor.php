@@ -7,8 +7,7 @@ namespace CommerceAgents\Service\Channel;
 /**
  * Encrypts agent_channel.settings (tokens, webhook URLs…) and LLM provider
  * API keys with sodium secretbox before either ever reaches the database, so
- * a dump or an export never carries a usable secret in the clear (plan
- * MYO-226 §3.6, MYO-276). The key is derived from Thelia's kernel secret via
+ * a dump or an export never carries a usable secret in the clear. The key is derived from Thelia's kernel secret via
  * a keyed hash, not stored anywhere else, so a stored blob only decrypts on
  * an install sharing that secret.
  */

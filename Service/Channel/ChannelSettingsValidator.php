@@ -8,7 +8,7 @@ use Thelia\Domain\Webhook\Exception\InvalidWebhookUrlException;
 use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 /**
- * Minimal JSON Schema validation for connector settings (MYO-300): required
+ * Minimal JSON Schema validation for connector settings: required
  * properties and their "format" (email / uri) are all a connector schema
  * uses today, so a hand-rolled check keeps this generic across any current
  * or future connector without pulling in a JSON Schema library. A "uri"

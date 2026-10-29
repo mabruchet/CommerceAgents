@@ -14,7 +14,7 @@ use Thelia\Command\Import\DemoImporterInterface;
 
 /**
  * `bin/install --with-demo` never created the two thematic agents expected
- * by tests/Playwright/recette-v1 (plan MYO-437/439): this importer replays
+ * by tests/Playwright/recette-v1: this importer replays
  * the same preset -> AgentDefinitionManager::save() pipeline the admin
  * wizard uses for "Abandoned cart relaunch" and "Welcome new customers"
  * (AgentsController::new()/save(), preset lookup via AgentPresets::find()),
@@ -45,7 +45,7 @@ final readonly class ThematicAgentsDemoImporter implements DemoImporterInterface
     {
         // A demo import can run against a site where CommerceAgents was
         // never activated (it is not part of the core `bin/install` module
-        // set, MYO-379) -- skip silently rather than fail the whole import.
+        // set) -- skip silently rather than fail the whole import.
         if (!$this->moduleAvailability->isActive('CommerceAgents')) {
             return;
         }

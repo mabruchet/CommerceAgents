@@ -15,7 +15,7 @@ use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * MYO-236/MYO-247 scenarios 1 and 7: fired on a successful add_to_cart
+ * scenarios 1 and 7: fired on a successful add_to_cart
  * (tool_result add_to_cart in the plan). Scenario 1 alone announces a coupon
  * that already matches the cart; scenario 7 is an extension of the very
  * same signal ("extension du scénario 1" in the plan) that additionally

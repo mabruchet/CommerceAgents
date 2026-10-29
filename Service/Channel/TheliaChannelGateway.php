@@ -16,7 +16,7 @@ final readonly class TheliaChannelGateway implements ChannelGatewayInterface
 
     /**
      * Settings come from the centralized, per-connector configuration
-     * (MYO-300: "configure once"), not from agent_channel.settings — a row
+     * ("configure once"), not from agent_channel.settings — a row
      * only records which connector an agent uses and whether it's enabled.
      */
     public function getEnabledChannelsForAgent(int $agentDefinitionId): array

@@ -16,8 +16,7 @@ use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Aggregates the notification center topbar's three sources (MYO-481/483,
- * data layer MYO-484): pending approvals of the core (proposals of the tools of the module), their "Brief now"
+ * Aggregates the notification center topbar's three sources: pending approvals of the core (proposals of the tools of the module), their "Brief now"
  * subset (via {@see BriefUrgencyClassifier} -- not a 4th table, see the
  * parent issue), and `agent_outbound_message` rows. "Unread" is derived from
  * the absence of a matching `agent_notification_ack` row for the requesting
@@ -87,7 +86,7 @@ final readonly class NotificationCenterService
     }
 
     /**
-     * Idempotent upsert (MYO-484 AC1): replaying the same ack never
+     * Idempotent upsert: replaying the same ack never
      * duplicates a row nor errors, it is a no-op past the first call.
      */
     public function ack(int $adminId, string $sourceType, int $sourceId): void

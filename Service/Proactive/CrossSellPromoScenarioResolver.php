@@ -13,7 +13,7 @@ use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Scenario 2 (plan MYO-236, lot 4): on a product or category page, suggest
+ * Scenario 2: on a product or category page, suggest
  * one promo product sharing the same range (default category) as the page
  * being viewed. Reuses the same CatalogGatewayInterface::searchProducts()
  * data as SearchProductsTool, so the price/discount shown is always the

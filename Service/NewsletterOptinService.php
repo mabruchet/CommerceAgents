@@ -14,7 +14,7 @@ use Thelia\Mailer\MailerFactory;
 use Thelia\Model\ConfigQuery;
 
 /**
- * MYO-471/MYO-475: subscribes a visitor's own e-mail to the newsletter and,
+ * subscribes a visitor's own e-mail to the newsletter and,
  * when a welcome coupon is configured, sends its code by e-mail — never in
  * the JSON response nor in the chat conversation.
  *

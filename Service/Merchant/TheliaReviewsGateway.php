@@ -13,7 +13,7 @@ use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Model\ProductQuery;
 
 /**
- * Reads product reviews from the core "Comment" module (MYO-301 preset). Only
+ * Reads product reviews from the core "Comment" module. Only
  * ever called for an agent granted the reviews.* capability, which the
  * "Répondeur d'avis clients" preset only offers when Comment is active — see
  * ModuleAvailability.

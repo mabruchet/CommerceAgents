@@ -18,7 +18,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Thelia\Core\Translation\Translator;
 
 /**
- * MYO-471/MYO-475 T7: opt-in-newsletter-for-a-coupon, fired on the same
+ * Opt-in-newsletter-for-a-coupon, fired on the same
  * add_to_cart signal as CartCouponScenarioResolver (F2/F3). Registered with
  * a higher tag priority so it is tried first in ProactiveScenarioRegistry's
  * iterator — no change to the registry or to CartCouponScenarioResolver
@@ -38,7 +38,7 @@ use Thelia\Core\Translation\Translator;
  * the visitor by e-mail, once they actually opt in (NewsletterOptinService).
  *
  * Off by default (AgentConfigService::isNewsletterOptinScenarioEnabled()):
- * the démo repli decision on MYO-471 (2026-09-21 21:40) is firm that this
+ * the demo fallback decision (2026-09-21 21:40) is firm that this
  * scenario must not fire during démo prep, and its higher tag priority
  * would otherwise preempt F2/F3 the instant this module version deploys to
  * a shared environment. Flip the config flag on once it is safe to ship.
@@ -93,7 +93,7 @@ final readonly class NewsletterOptinScenarioResolver implements ProactiveScenari
      * A known e-mail (logged-in customer) is checked against the real
      * `newsletter` table; an anonymous visitor's e-mail is not known yet at
      * this point in the flow (it is only collected once they opt in), so
-     * they default to not-subscribed, per the conception in MYO-475.
+     * they default to not-subscribed.
      */
     private function isAlreadySubscribed(ToolContext $context): bool
     {

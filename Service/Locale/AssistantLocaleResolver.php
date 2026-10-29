@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Service\Locale;
 
 /**
- * MYO-274: single source of truth for the locale every assistant answers in.
+ * single source of truth for the locale every assistant answers in.
  * The site's default language (Configuration > Languages) is the sole
  * fallback across the module — no locale is ever hard-coded here, so
  * switching the site's default language changes every assistant's language

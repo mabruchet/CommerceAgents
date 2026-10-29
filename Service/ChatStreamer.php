@@ -58,7 +58,7 @@ final readonly class ChatStreamer
 
         $response = new StreamedResponse(function () use ($history, $system, $toolContext, $usageId, $actor, $conversation, $userMessage): void {
             $assistantText = '';
-            // Fed to the quick-reply resolver once the turn ends (MYO-283): the
+            // Fed to the quick-reply resolver once the turn ends: the
             // last tool call of the turn is what drives intent detection.
             $toolCalls = [];
 
@@ -88,7 +88,7 @@ final readonly class ChatStreamer
                     }
 
                     if ($event->type === AgentEvent::DONE && !$toolContext->isAdmin) {
-                        // MYO-283: quick replies are a front (shopping) chat feature only —
+                        // quick replies are a front (shopping) chat feature only —
                         // the merchant back-office chat (MerchantChatController) never asked
                         // for this and keeps its original bare "done" payload.
                         $resolved = $this->suggestionResolver->resolve($toolContext, $toolCalls, $userMessage);

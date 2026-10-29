@@ -14,7 +14,7 @@ use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Scenario 5 (plan MYO-236, lot 4): on a product page whose real stock is
+ * Scenario 5: on a product page whose real stock is
  * below the BO-configurable threshold, tell the visitor the exact
  * remaining count of the whole product (all variants added up: a count read
  * on one variant and worded for the product would be a false scarcity claim),
