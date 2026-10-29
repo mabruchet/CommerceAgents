@@ -76,7 +76,7 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * Queues a manual run (« Exécuter maintenant »). The acting administrator
+     * Queues a manual run ("Run now"). The acting administrator
      * id, when known, is kept in the context so staged changes created by the
      * run carry a human author.
      */
@@ -176,7 +176,7 @@ final readonly class AgentRunQueue
      * server-resolved facts removes the guess entirely instead of adding a
      * tool the model could still skip.
      *
-     * `min_amount` ("ne relancer que les paniers de plus de X €")
+     * `min_amount` (only chase carts above a given amount)
      * is evaluated here against the cart's untaxed total through the same
      * `TriggerConditions::matches()` used for event triggers — carts under
      * the threshold are silently skipped, never queued.

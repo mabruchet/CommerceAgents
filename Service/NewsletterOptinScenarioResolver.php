@@ -39,7 +39,7 @@ use Thelia\Core\Translation\Translator;
  *
  * Off by default (AgentConfigService::isNewsletterOptinScenarioEnabled()):
  * the demo fallback decision (2026-09-21 21:40) is firm that this
- * scenario must not fire during démo prep, and its higher tag priority
+ * scenario must not fire during demo prep, and its higher tag priority
  * would otherwise preempt F2/F3 the instant this module version deploys to
  * a shared environment. Flip the config flag on once it is safe to ship.
  */

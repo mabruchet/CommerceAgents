@@ -9,9 +9,9 @@ use Thelia\Model\ProductSaleElements;
 use Thelia\Model\ProductSaleElementsQuery;
 
 /**
- * Sale elements at or under a stock threshold ("stock bas: requête sur les stocks sous un seuil"), for the `low_stock`
+ * Sale elements at or under a stock threshold (a query on stocks below a threshold), for the `low_stock`
  * cron trigger. The threshold is per-trigger, read from `conditions` JSON by
- * the caller (wizard threshold field, "champ de seuil").
+ * the caller (wizard threshold field).
  */
 final class LowStockFinder
 {

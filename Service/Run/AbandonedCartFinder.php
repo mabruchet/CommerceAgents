@@ -10,8 +10,8 @@ use Thelia\Model\CartQuery;
 use Thelia\Model\OrderQuery;
 
 /**
- * Carts old enough to count as abandoned ("paniers
- * datés"), for the `abandoned_cart` cron trigger. A cart already converted to
+ * Carts old enough to count as abandoned (carts
+ * older than a given age), for the `abandoned_cart` cron trigger. A cart already converted to
  * an order is never abandoned, even if nobody touched it since.
  *
  * A guest cart (no `customer_id`) is never returned either: there

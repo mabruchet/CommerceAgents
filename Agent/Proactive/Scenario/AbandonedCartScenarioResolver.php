@@ -22,7 +22,7 @@ use Thelia\Core\Translation\Translator;
  * (removed, or already checked out), there is nothing to reassure the
  * visitor about, and no message is sent.
  *
- * No coupon code is attached here: "un coupon panier abandonné" needs the
+ * No coupon code is attached here: an abandoned-cart coupon needs the
  * eligibility check the coupon tool delivers. Wiring the promo-code half of scenario 4 to that tool
  * is left to whichever lot lands it, rather than re-deriving Thelia's coupon
  * condition matching here and risking two divergent implementations.

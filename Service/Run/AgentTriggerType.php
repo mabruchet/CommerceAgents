@@ -18,7 +18,7 @@ final class AgentTriggerType
     /** Pure schedule, no detection query ("Planification"). */
     public const CRON = 'cron';
 
-    /** Cron-scheduled detection query, no native Thelia event ("Panier abandonné"). */
+    /** Cron-scheduled detection query, no native Thelia event ("Abandoned cart"). */
     public const ABANDONED_CART = 'abandoned_cart';
 
     /** Cron-scheduled detection query, no native Thelia event ("Stock bas"). */

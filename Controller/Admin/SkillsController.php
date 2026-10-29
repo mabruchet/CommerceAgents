@@ -49,8 +49,8 @@ final readonly class SkillsController
     }
 
     /**
-     * Guided settings card save -- ton/détail, seuils,
-     * heure, plafond quotidien, portée catégories/clients.
+     * Guided settings card save -- tone/detail, thresholds,
+     * time, daily cap, category/customer scope.
      * Same admin write access and CSRF token as {@see self::handle()}, and
      * the same idempotent-on-error JSON contract for the fetch()-driven form.
      */

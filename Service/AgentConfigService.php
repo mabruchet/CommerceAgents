@@ -56,14 +56,14 @@ final readonly class AgentConfigService
     /**
      * The resolver itself ships in the same commit as
      * the rest of the backend, but the scenario stays off by default. The
-     * démo decision is a firm repli:
-     * this scenario must NOT fire during démo prep or the 22/09 démo itself.
+     * demo decision is a firm fallback:
+     * this scenario must NOT fire during demo prep or the 22/09 demo itself.
      * Because it is registered with a higher tag priority than
      * CartCouponScenarioResolver (F2/F3), an enabled-by-default resolver
-     * would have silently preempted F2/F3 (and the F1 repli's add_to_cart
+     * would have silently preempted F2/F3 (and the F1 fallback's add_to_cart
      * traffic) on any shared environment the moment this module version is
      * deployed — which is exactly what must not happen tonight. Flip this on
-     * once the démo has happened and T7 is scheduled for real delivery.
+     * once the demo has happened and T7 is scheduled for real delivery.
      */
     public function isNewsletterOptinScenarioEnabled(): bool
     {

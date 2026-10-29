@@ -156,8 +156,8 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * The ticket's hardest acceptance criterion: "Un agent configuré sur un
-     * canal envoie réellement un message de bout en bout". This drives the
+     * The ticket's hardest acceptance criterion: an agent configured on a
+     * channel really sends a message end to end. This drives the
      * real save endpoint, the real TheliaChannelGateway, and the real
      * SendToChannelTool + MailChannelConnector + Symfony Mailer — every class
      * production uses, no fakes — through a real agent_channel row. Only the

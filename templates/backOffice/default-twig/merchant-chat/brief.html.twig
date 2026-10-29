@@ -131,9 +131,9 @@
     </div>
 {% endmacro %}
 
-{# guided settings modal -- ton/détail (ou bandeau de
-   dérive AC4), seuils/heure du déclencheur, plafond quotidien,
-   portées catégories/clients, badge "Propose"/"Applique" en lecture seule.
+{# guided settings modal -- tone/detail (or the drift
+   banner), threshold/time of the trigger, daily cap,
+   category/customer scope, read-only "Propose"/"Applique" badge.
    One modal per activated, non-protected skill; `merchant_assistant` never
    gets one (skill.guidedSettings is null for it, see SkillCatalog). #}
 {% macro guidedSettingsModal(skill, csrfToken, categories, customerScopes) %}

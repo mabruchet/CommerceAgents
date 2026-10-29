@@ -10,8 +10,8 @@ use Thelia\Test\IntegrationTestCase;
 
 /**
  * CRUD + cap preview of the "Memory" tab. Real fixtures,
- * real Propel queries so the acceptance criterion "ces entrées se retrouvent
- * dans le prompt envoyé au modèle (vérifié par test)" is exercised end to
+ * real Propel queries so the acceptance criterion that the entries show up
+ * in the prompt sent to the model is exercised end to
  * end together with SystemPromptFactoryTest.
  */
 class AgentMemoryManagerTest extends IntegrationTestCase

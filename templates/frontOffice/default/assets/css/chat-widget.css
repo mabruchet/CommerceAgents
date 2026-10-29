@@ -296,7 +296,7 @@ body.caw-body-locked {
     background: var(--caw-strong);
     color: #fff;
     cursor: pointer;
-    /* Halo repris de .caw-glow-dock (mêmes valeurs), intensifié au survol/focus. */
+    /* Halo taken from .caw-glow-dock (same values), intensified on hover/focus. */
     box-shadow: 0 10px 30px -10px rgba(124, 58, 237, 0.35), 0 2px 6px rgba(0, 0, 0, 0.08);
     transition: box-shadow 0.15s ease-out, transform 0.15s ease-out;
 }
@@ -339,9 +339,9 @@ body.caw-body-locked {
     transition: opacity 0.15s ease-out;
 }
 
-/* Point animé : une suggestion proactive est disponible mais hors champ (la
-   bulle est visible, la carte au-dessus peut ne pas l'être). Réutilise
-   caw-proactive-pulse (déclenchée une fois par apparition, pas de boucle). */
+/* Animated dot: a proactive suggestion is available but out of view (the
+   bubble is visible, the card above may not be). Reuses
+   caw-proactive-pulse (fired once per appearance, no loop). */
 #commerce-agents-widget .caw-dock-ping {
     position: absolute;
     top: -0.125rem;
@@ -368,8 +368,8 @@ body.caw-body-locked {
     border: 0;
 }
 
-/* Entrée/sortie de la bulle : mêmes tokens que .caw-proactive-enter/-leave (spec §4),
-   rien de nouveau inventé. */
+/* Bubble enter/leave: same tokens as .caw-proactive-enter/-leave,
+   nothing new invented. */
 #commerce-agents-widget .caw-dock-bubble-enter {
     transition: opacity 0.22s ease-out, transform 0.22s ease-out;
 }
@@ -861,7 +861,7 @@ body.caw-body-locked {
     font-weight: 600;
 }
 
-#commerce-agents-widget .caw-stock.is-in { color: #067a43; } /* 5.25:1 sur --caw-surface-soft (#fbfbfd) */
+#commerce-agents-widget .caw-stock.is-in { color: #067a43; } /* 5.25:1 on --caw-surface-soft (#fbfbfd) */
 #commerce-agents-widget .caw-stock.is-out { color: #b70101; }
 
 #commerce-agents-widget .caw-product-actions {
@@ -1498,9 +1498,9 @@ body.caw-body-locked {
         display: none;
     }
 
-    /* Bulle repliée /panier : mêmes offsets mobiles que le
-       reste du dock (0.75rem), largeur des cartes collapsed/proactive
-       plafonnée pour ne jamais chevaucher la bulle elle-même (spec §3.2). */
+    /* Collapsed /panier bubble: same mobile offsets as the
+       rest of the dock (0.75rem), collapsed/proactive card width
+       capped so it never overlaps the bubble itself. */
     #commerce-agents-widget .caw-dock-cartpage {
         left: 0.75rem;
         bottom: calc(0.75rem + var(--caw-bottom-bar));
@@ -1555,9 +1555,9 @@ body.caw-body-locked {
 /* ---------- Proactive bubble ---------- */
 
 #commerce-agents-widget {
-    /* Identité "suggestion" : reprend le violet du dégradé IA, jamais utilisé
-       ailleurs en aplat statique — garde le dégradé animé de .caw-glow réservé
-       à l'input tout en restant dans la même famille de teinte. */
+    /* "Suggestion" identity: takes the violet of the AI gradient, never used
+       elsewhere as a flat colour -- keeps the animated .caw-glow gradient reserved
+       for the input while staying in the same hue family. */
     --caw-proactive-accent: var(--caw-violet);
     --caw-proactive-badge-bg: var(--caw-violet);
     --caw-proactive-badge-ink: #ffffff; /* 5.70:1 sur #7c3aed — AA */
@@ -1578,8 +1578,8 @@ body.caw-body-locked {
     gap: 0.625rem;
     padding: 0.875rem;
     border: 1px solid var(--caw-line);
-    /* Liseré coloré à gauche : seul rappel visuel discret que ce n'est pas un
-       message de conversation classique, sans dupliquer un avatar animé. */
+    /* Coloured left edge: the only discreet visual cue that this is not a
+       regular conversation message, without duplicating an animated avatar. */
     border-left: 3px solid var(--caw-proactive-accent);
     border-radius: 0.875rem;
     background: var(--caw-surface);
@@ -1627,8 +1627,8 @@ body.caw-body-locked {
     flex: 1 1 0;
 }
 
-/* Variante "inline dans le fil" (overlay déjà ouvert) : même contenu interne
-   (head / text / actions), sans le positionnement fixed. */
+/* "Inline in the thread" variant (overlay already open): same inner content
+   (head / text / actions), without the fixed positioning. */
 #commerce-agents-widget .caw-message-proactive {
     align-self: flex-start;
     max-width: 88%;
@@ -1807,7 +1807,7 @@ body.caw-body-locked {
     opacity: 0;
 }
 
-/* Rappel d'attention ponctuel sur le badge, une seule fois, pas de boucle. */
+/* One-off attention cue on the badge, played once, no loop. */
 #commerce-agents-widget .caw-proactive-badge-icon {
     animation: caw-proactive-pulse 0.6s ease-out 1;
 }
@@ -1835,9 +1835,9 @@ body.caw-body-locked {
         animation: none;
     }
 
-    /* Bulle repliée /panier (spec §4) : transitions ramenées à un fondu
-       instantané, sans transform ni scale ; pulse du point de notification
-       supprimé (affichage statique). */
+    /* Collapsed /panier bubble: transitions reduced to an instant
+       fade, no transform or scale; notification dot pulse
+       removed (static display). */
     #commerce-agents-widget .caw-dock-bubble-enter,
     #commerce-agents-widget .caw-dock-bubble-leave {
         transition: opacity 0.01s linear;

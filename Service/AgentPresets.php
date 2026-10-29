@@ -8,7 +8,7 @@ namespace CommerceAgents\Service;
  * The 4 "agent models" (presets) offered by the empty state and wizard step 1.
  * A preset only pre-fills the wizard fields — it is a
  * static PHP array, never persisted and never a schema concept of its own
- * (§7.3 of the spec: "aucun impact schéma").
+ * (no schema impact).
  */
 final class AgentPresets
 {

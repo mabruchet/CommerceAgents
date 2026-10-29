@@ -19,7 +19,7 @@ use Thelia\Core\Translation\Translator;
  * tool call executed during the turn and, failing that, keywords in the
  * visitor's message. Every navigation suggestion is resolved against a real
  * route or a real category this same call — never a guessed or cached URL
- * (zero suggestion fantôme).
+ * (no phantom suggestion).
  */
 final readonly class QuickReplySuggestionResolver
 {

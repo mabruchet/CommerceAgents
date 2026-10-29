@@ -22,8 +22,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * "Bibliothèque de skills": a
  * presentation layer over the existing {@see AgentPresets} + {@see
  * AgentDefinitionSeeder} + `agent_staged_change` -- no new table, no new
- * concept of its own (plan guardrail: "pas d'état en base = migration
- * déguisée en badge").
+ * concept of its own (guardrail: no state in the database,
+ * that would be a migration disguised as a badge).
  *
  * A skill is "activable" (state `active`/`inactive`) when a written tool
  * chain already backs it: either an {@see AgentPresets} entry the wizard can
