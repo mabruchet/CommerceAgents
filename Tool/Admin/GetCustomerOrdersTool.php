@@ -15,7 +15,7 @@ use Thelia\Domain\Ai\Tool\AsAiTool;
 use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 /**
- * Admin-side per-customer order history (MYO-286 item 2): commerceagents_get_analytics only
+ * Admin-side per-customer order history: commerceagents_get_analytics only
  * gives the shop-wide aggregate, this completes the 360° customer view
  * started by commerceagents_get_customer_profile with the detail an aggregate cannot give.
  */

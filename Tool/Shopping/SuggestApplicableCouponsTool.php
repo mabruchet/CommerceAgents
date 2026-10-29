@@ -14,7 +14,7 @@ use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
  * is a real, enabled Thelia coupon that already matches the current cart
  * (CouponAbstract::isMatching()) and still has usage left for this customer
  * (Coupon::getUsagesLeft()) — the model must never invent or guess a code
- * that is not in this list (MYO-236/MYO-247 guardrail).
+ * that is not in this list (guardrail).
  */
 final readonly class SuggestApplicableCouponsTool implements ToolInterface
 {

@@ -503,7 +503,7 @@ class SystemPromptFactoryTest extends TestCase
     }
 
     /**
-     * MYO-373: a run's action log showed the LLM attempting to call a tool
+     * a run's action log showed the LLM attempting to call a tool
      * named "report" that never existed in the catalogue — the previous
      * wording ("end with a short report") read as an instruction to call a
      * tool. The closing message must be unambiguously plain text.

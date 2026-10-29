@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Thelia\Domain\Ai\Tool\AsAiTool;
 
 /**
- * An agent definition only ever gets the tools whose capability it was granted (plan MYO-226 §3.4): the tools of
+ * An agent definition only ever gets the tools whose capability it was granted: the tools of
  * the registry of the core through the names the runtime passes as the only ones to offer.
  */
 class CapabilityFilteringTest extends TestCase

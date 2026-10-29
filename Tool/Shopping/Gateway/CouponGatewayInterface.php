@@ -33,7 +33,7 @@ interface CouponGatewayInterface
     /**
      * Real, enabled, code-triggered coupons usable by this customer —
      * same eligibility base as findApplicableCoupons(), but without
-     * requiring the coupon to currently match the cart (MYO-502 AC-a).
+     * requiring the coupon to currently match the cart.
      * Needed for scenarios that classify a coupon as a "welcome offer" by
      * its title/code before any cart exists (first visit): a welcome
      * coupon is allowed to carry its own minimum-amount condition, and

@@ -15,7 +15,7 @@ use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MYO-335: ChannelBroadcaster is the fan-out-and-log logic extracted out of
+ * ChannelBroadcaster is the fan-out-and-log logic extracted out of
  * SendToChannelTool so a BO-triggered resend goes through the exact same
  * delivery/audit path. It always sends: the approval happened before.
  */

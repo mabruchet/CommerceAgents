@@ -15,10 +15,10 @@ use Thelia\Domain\Ai\Tool\AsAiTool;
 use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 /**
- * Admin-side counterpart of get_my_profile (MYO-286 item 1): "what do we know
+ * Admin-side counterpart of get_my_profile: "what do we know
  * about this customer" for a merchant agent, given a customer_id rather than
  * the caller's own session. Exposes only what a support/sales conversation
- * needs — never the full Customer entity (MYO-286 architecture constraint 4).
+ * needs — never the full Customer entity.
  */
 #[AsAiTool(
     name: 'commerceagents_get_customer_profile',

@@ -10,7 +10,7 @@ interface SalesVelocityGatewayInterface
 {
     /**
      * Units sold per week for one product variant over a sliding window
-     * ending now (MYO-473).
+     * ending now.
      *
      * @return array{pseId: int, pseRef: string, productId: int, productRef: string,
      *               quantity: float, weeks: int, unitsSold: float, velocityPerWeek: float,

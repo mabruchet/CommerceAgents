@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The registry's resolution order (MYO-327/MYO-328 architecture decision):
+ * The registry's resolution order:
  * preset_code exact match first, then an unambiguous capability signature,
  * then the generic pane as a guaranteed last resort -- never an exception.
  */
@@ -84,7 +84,7 @@ final class SpecialtyResultsPaneRegistryTest extends TestCase
     {
         // cart_abandoned_relaunch and welcome_new_customer share the exact
         // same capability set: neither can be told apart without preset_code
-        // (MYO-327 decision comment) -- guessing wrong would be worse than
+        // -- guessing wrong would be worse than
         // the honest generic pane.
         $pane = $this->registry()->resolve(null, [Capability::CATALOG_READ, Capability::CUSTOMER_READ]);
 

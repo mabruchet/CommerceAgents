@@ -16,7 +16,7 @@ use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-336 lot 2 / MYO-338: the real customer-reviews-reply Results pane,
+ * The real customer-reviews-reply Results pane,
  * built from agent_staged_change rows (target_type = review_reply) decorated
  * live via ReviewsGatewayInterface::findReview() -- never a raw JSON dump of
  * the payload, and never a fatal error when the underlying review was
@@ -140,7 +140,7 @@ final class CustomerReviewsReplyResultsPaneTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-338 scope amendment (CTO arbitration on MYO-336 triage): an agent
+     * amendment: an agent
      * that ran and read reviews but found nothing to draft must not look
      * identical to one that never ran -- hasEverRun distinguishes the two so
      * the template can point to the run history instead of a plain "nothing

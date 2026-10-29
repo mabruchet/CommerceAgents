@@ -181,7 +181,7 @@ class QuickReplySuggestionResolverTest extends TestCase
 
     public function testCatalogIntentOmitsTheSuggestionWhenNoRealSiblingExists(): void
     {
-        // Zero suggestion fantôme (MYO-263): a product with no resolvable sibling
+        // Zero suggestion fantôme: a product with no resolvable sibling
         // category yields no suggestion at all, never a guessed one.
         $resolver = $this->resolver(siblings: [], defaultCategoryId: null);
         $toolCalls = [
@@ -198,7 +198,7 @@ class QuickReplySuggestionResolverTest extends TestCase
 
     public function testCatalogIntentSurvivesAnOpenPageCallChainedAfterTheSearch(): void
     {
-        // Real e2e recette flow (MYO-290): "I am looking for chairs" makes the
+        // Real e2e recette flow: "I am looking for chairs" makes the
         // agent search, then immediately commerceagents_open_page the visitor straight to the
         // matched category. commerceagents_open_page must not shadow the search's intent.
         $resolver = $this->resolver(siblings: [

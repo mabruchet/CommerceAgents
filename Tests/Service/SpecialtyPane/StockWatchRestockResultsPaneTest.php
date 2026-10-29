@@ -14,7 +14,7 @@ use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-336 lot 2 / MYO-338: the real stock-watch-restock Results pane, built
+ * The real stock-watch-restock Results pane, built
  * from agent_staged_change rows (target_type = pse_stock) -- never the
  * "_specialty_stub.html.twig" placeholder.
  */
@@ -81,7 +81,7 @@ final class StockWatchRestockResultsPaneTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-338 scope amendment (CTO arbitration on MYO-336 triage): an agent
+     * amendment: an agent
      * that ran and analyzed stock but found nothing actionable must not look
      * identical to one that never ran -- hasEverRun distinguishes the two so
      * the template can point to the run history instead of a plain "nothing

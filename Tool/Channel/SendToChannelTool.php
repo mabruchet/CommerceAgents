@@ -20,7 +20,7 @@ use Thelia\Domain\Ai\Tool\Exception\AiStaleChangeException;
 use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 /**
- * The single LLM-facing channel tool (plan MYO-226 §3.6): the model only writes a message, it never picks a channel
+ * The single LLM-facing channel tool: the model only writes a message, it never picks a channel
  * or a connector. The channels that receive it are the ones enabled on the agent when an administrator approves
  * the message: if they changed since the proposal, the approval fails instead of sending somewhere else.
  */

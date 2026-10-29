@@ -16,7 +16,7 @@ interface CampaignGatewayInterface
 
     /**
      * Whether the given product is currently attached to an active catalog
-     * sale (MYO-473): raises the urgency of a low-stock restock proposal.
+     * sale: raises the urgency of a low-stock restock proposal.
      */
     public function isProductOnActiveSale(int $productId, ToolContext $ctx): bool;
 }

@@ -50,7 +50,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
 
     public function testWelcomeMessageEvenWhenCouponsMinimumAmountIsNotYetMet(): void
     {
-        // MYO-502 AC-a: first_visit fires on an empty cart, so a welcome
+        // first_visit fires on an empty cart, so a welcome
         // coupon with its own minimum-amount condition (e.g. WELCOME10 >=
         // 25€) never appears in findApplicableCoupons() at that point —
         // the resolver must still find it via findConfiguredCoupons().

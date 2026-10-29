@@ -13,7 +13,7 @@ use CommerceAgents\Service\SpecialtyPane\DailySalesSummaryResultsPane;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-335: the real daily-sales-summary Results pane, built from agent_run +
+ * the real daily-sales-summary Results pane, built from agent_run +
  * agent_outbound_message rows -- never a guessed/invented send status.
  */
 final class DailySalesSummaryResultsPaneTest extends IntegrationTestCase
@@ -120,7 +120,7 @@ final class DailySalesSummaryResultsPaneTest extends IntegrationTestCase
     public function testSkipsADoneRunWithAnEmptySummary(): void
     {
         // AgentRunner::finish() persists null when the LLM produced nothing
-        // to report (MYO-328 doc on the summary column): not a report.
+        // to report: not a report.
         $definition = $this->definition();
         $this->doneRun($definition, '');
 
