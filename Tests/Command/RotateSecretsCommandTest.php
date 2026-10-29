@@ -11,7 +11,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-407 B6: covers the command that replaced "re-enter every value by hand
+ * Covers the command that replaced "re-enter every value by hand
  * after a kernel.secret rotation" (README § Production deployment
  * prerequisites). The end-to-end rotation itself (isolated worktree + real
  * kernel.secret change) was verified manually per the ticket; this test locks

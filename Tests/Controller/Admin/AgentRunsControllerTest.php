@@ -21,7 +21,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Run history" screen (MYO-319/MYO-321): the
+ * End-to-end coverage of the "Run history" screen: the
  * `agent_run` list with its agent/status filters, and the detail page that
  * surfaces the full summary/error plus anything linked via conversation_id.
  */
@@ -95,7 +95,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
     {
         $agent = $this->createAgentDefinition('Failing agent');
         // Longer than the ~150 char excerpt shown on the list page: the
-        // detail page must not truncate it (MYO-321 §2 acceptance criterion).
+        // detail page must not truncate it.
         $longError = trim(str_repeat('boom ', 60));
         $run = $this->createRun($agent, AgentRunQueue::STATUS_FAILED, new \DateTimeImmutable('-5 minutes'), error: $longError);
 
@@ -106,7 +106,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-373: a run that recovers from a failed tool call (e.g. the LLM
+     * a run that recovers from a failed tool call (e.g. the LLM
      * tried an unknown tool) still finishes STATUS_DONE with `error` set to
      * the recovered warning — the list must not badge it as a plain,
      * indistinguishable "Success" the way it used to.

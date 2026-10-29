@@ -7,11 +7,11 @@ namespace CommerceAgents\Tests\Config;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MYO-436: several source strings passed through trans('...', [], 'commerceagents')
+ * several source strings passed through trans('...', [], 'commerceagents')
  * (or the Twig |trans({}, 'commerceagents') filter) but had no entry in the
  * I18n/*.php catalogs, so Symfony fell back to the raw English source no matter
  * the active locale — even fr_FR, a locale the module otherwise fully supports.
- * A manual UX pass (MYO-430) is what caught it, not CI. This scans every call
+ * A manual UX pass is what caught it, not CI. This scans every call
  * site once so a forgotten key fails the test suite instead.
  */
 class I18nCatalogCompletenessTest extends TestCase

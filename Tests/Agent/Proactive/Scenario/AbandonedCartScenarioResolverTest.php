@@ -133,7 +133,7 @@ final class AbandonedCartScenarioResolverTest extends TestCase
 
     public function testNeverAttachesACouponCode(): void
     {
-        // Scenario 4's promo-code half needs MYO-247's eligibility tool: this
+        // Scenario 4's promo-code half needs the coupon eligibility tool: this
         // resolver only ever ships the reassurance text.
         $resolver = $this->resolver(
             new FakeAbandonedCartGateway(['itemCount' => 1]),

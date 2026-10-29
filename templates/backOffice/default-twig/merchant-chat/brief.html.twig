@@ -1,22 +1,20 @@
 {% extends '@BackOfficeDefaultTwig/base.html.twig' %}
 
 {#
-    "Le Brief" (MYO-472, concept MYO-469): read-only digest of the proposals
+    "Le Brief": read-only digest of the proposals
     of the agents, on the route of the former "Proposed changes" console
     (commerceagents_changes) so every existing link into it keeps working.
     The decisions are taken in the approval console of Thelia. Card anatomy, groups and the "Why?"
     panel.
 
-    MYO-507 adds the level-1 "Le Brief" / "Bibliothèque de skills" tabs
-    (mockup lines 98-106 and 354-620, AC6 of MYO-469). The skills tab is
+    The level-1 "Le Brief" / "Bibliothèque de skills" tabs. The skills tab is
     driven entirely by the `skills`
-    variables that the controller (MYO-506, backend) is expected to pass --
+    variables that the controller is expected to pass --
     every reference is guarded with `is defined`/`is not empty` so this
     template renders correctly (empty state) before that lands and picks up
     real data the moment it does, no further Twig change required. Route
     names `commerceagents_skill_activate` / `commerceagents_skill_deactivate`
-    (POST, `{code}` param) are likewise a coordination point with MYO-506 --
-    see the closing comment on MYO-507 for the exact contract.
+    (POST, `{code}` param) are likewise a coordination point with the controller.
 
     The guided settings add a "Réglages guidés" button + modal
     per activated, non-protected skill: tone/detail segmented
@@ -133,7 +131,7 @@
     </div>
 {% endmacro %}
 
-{# MYO-519 (AC2 of MYO-508): guided settings modal -- ton/détail (ou bandeau de
+{# guided settings modal -- ton/détail (ou bandeau de
    dérive AC4), seuils/heure du déclencheur, plafond quotidien,
    portées catégories/clients, badge "Propose"/"Applique" en lecture seule.
    One modal per activated, non-protected skill; `merchant_assistant` never
@@ -295,8 +293,8 @@
     <div class="container-fluid" data-testid="brief-page">
         <h1 class="h3 mb-3">{{ 'The Brief'|trans({}, 'commerceagents') }}</h1>
 
-        {# MYO-507 AC1: level-1 navigation -- mockup lines 98-106. "The Brief" stays the
-           default active tab so the MYO-487 demo rehearsal (T5, mono-page) keeps behaving
+        {# level-1 navigation -- mockup lines 98-106. "The Brief" stays the
+           default active tab so the demo rehearsal keeps behaving
            identically for every repeated step. #}
         <ul class="nav nav-pills mb-3" role="tablist">
             <li class="nav-item" role="presentation">
@@ -366,8 +364,8 @@
 
     </div>
 
-    {# MYO-507 AC2-AC5: skills library -- mockup lines 354-620. `skills` is the render
-       of the backend's SkillCatalog::all() (MYO-506); until that controller wiring
+    {# Skills library -- mockup lines 354-620. `skills` is the render
+       of the backend's SkillCatalog::all(); until that controller wiring
        lands this renders the empty state below, never an error. #}
     <div class="tab-pane fade" id="tab-skills" role="tabpanel" aria-labelledby="brief-tab-skills">
         <p class="text-muted mb-1">{{ 'Activate a skill in one click. Adjust it later without touching any prompt.'|trans({}, 'commerceagents') }}</p>

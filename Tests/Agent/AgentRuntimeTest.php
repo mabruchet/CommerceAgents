@@ -192,7 +192,7 @@ class AgentRuntimeTest extends TestCase
 
     public function testGenericExceptionFromToolIsRecoveredLoggedAndNeverShownToTheModel(): void
     {
-        // MYO-382: a tool can throw a generic exception when it hits a Thelia
+        // a tool can throw a generic exception when it hits a Thelia
         // core service that needs a current HTTP request, absent in a CLI run.
         // The run goes on; the model learns that the tool failed, not why: the
         // message of such an exception can hold a path or a query.

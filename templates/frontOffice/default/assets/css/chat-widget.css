@@ -27,7 +27,7 @@ body.caw-body-locked {
     --caw-surface-soft: #fbfbfd;
     --caw-border: 2px;
     /* Order status tones: each checked at >= 4.5:1 against --caw-surface-soft
-       (WCAG AA for normal-size text), per the MYO-210/211 contrast bar. */
+       (WCAG AA for normal-size text), per the contrast bar of the widget. */
     --caw-status-pending: #6b6b78;
     --caw-status-info: #1d4ed8;
     --caw-status-success: #1a7f37;
@@ -271,7 +271,7 @@ body.caw-body-locked {
     font-size: 0.9375rem;
 }
 
-/* -------------------------------------------- dock bubble (MYO-479/480/493) */
+/* -------------------------------------------- dock bubble */
 /* /panier only: the dock renders as a compact circular bubble anchored
    bottom-left instead of the centered full-width bar, so it never competes
    with the "Order" CTA (always right-aligned, checkout-base.html.twig). */
@@ -649,7 +649,7 @@ body.caw-body-locked {
     }
 }
 
-/* ------------------------------------------------------- quick replies (MYO-282/283) */
+/* ------------------------------------------------------- quick replies */
 
 #commerce-agents-widget .caw-quickreplies {
     display: flex;
@@ -696,7 +696,7 @@ body.caw-body-locked {
     }
 }
 
-/* Anti-collision with .caw-aside (MYO-282 §1.E): on desktop the sidebar
+/* Anti-collision with .caw-aside: on desktop the sidebar
    already shows these exact hero prompts permanently, so the row under the
    message would be a pure visual duplicate — hidden there, restored on
    mobile/tablette where .caw-aside collapses into a top strip instead. */
@@ -861,7 +861,7 @@ body.caw-body-locked {
     font-weight: 600;
 }
 
-#commerce-agents-widget .caw-stock.is-in { color: #067a43; } /* 5.25:1 sur --caw-surface-soft (#fbfbfd), spec MYO-245 */
+#commerce-agents-widget .caw-stock.is-in { color: #067a43; } /* 5.25:1 sur --caw-surface-soft (#fbfbfd) */
 #commerce-agents-widget .caw-stock.is-out { color: #b70101; }
 
 #commerce-agents-widget .caw-product-actions {
@@ -1498,7 +1498,7 @@ body.caw-body-locked {
         display: none;
     }
 
-    /* Bulle repliée /panier (MYO-479/480/493) : mêmes offsets mobiles que le
+    /* Bulle repliée /panier : mêmes offsets mobiles que le
        reste du dock (0.75rem), largeur des cartes collapsed/proactive
        plafonnée pour ne jamais chevaucher la bulle elle-même (spec §3.2). */
     #commerce-agents-widget .caw-dock-cartpage {
@@ -1552,7 +1552,7 @@ body.caw-body-locked {
     }
 }
 
-/* ---------- Proactive bubble (MYO-236, spec doc ux-spec-proactive on MYO-245) ---------- */
+/* ---------- Proactive bubble ---------- */
 
 #commerce-agents-widget {
     /* Identité "suggestion" : reprend le violet du dégradé IA, jamais utilisé
@@ -1643,7 +1643,7 @@ body.caw-body-locked {
     background: #f4f4f8;
 }
 
-/* ---------- Proactive bubble: coupon card (MYO-263, spec MYO-245 composant 3) ---------- */
+/* ---------- Proactive bubble: coupon card ---------- */
 
 #commerce-agents-widget .caw-coupon {
     display: flex;
@@ -1727,7 +1727,7 @@ body.caw-body-locked {
     }
 }
 
-/* ---------- Proactive bubble: newsletter opt-in card (T7, spec MYO-476) ---------- */
+/* ---------- Proactive bubble: newsletter opt-in card ---------- */
 
 #commerce-agents-widget .caw-newsletter {
     display: flex;

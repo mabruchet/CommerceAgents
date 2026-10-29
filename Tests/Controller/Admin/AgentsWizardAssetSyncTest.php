@@ -7,7 +7,7 @@ namespace CommerceAgents\Tests\Controller\Admin;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Guards against MYO-346: `process_assets=0` on this environment means editing
+ * Guards against a stale asset: `process_assets=0` on this environment means editing
  * templates/backOffice/default-twig/assets/**.js does NOT republish
  * public/assets/backOffice/default-twig/CommerceAgents/**.js automatically.
  * A stale published asset fails silently in the browser (no JS error).

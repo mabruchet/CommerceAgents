@@ -13,7 +13,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-301 acceptance criterion: the "Customer reviews replies" preset is
+ * acceptance criterion: the "Customer reviews replies" preset is
  * absent/disabled when the "Comment" module is inactive, present and
  * functional when it is active — both cases verified.
  */

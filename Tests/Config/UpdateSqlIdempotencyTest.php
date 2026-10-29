@@ -7,7 +7,7 @@ namespace CommerceAgents\Tests\Config;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MYO-378: Config/update/*.sql must survive being replayed against a schema
+ * Config/update/*.sql must survive being replayed against a schema
  * where they already ran, because CommerceAgents::update() no longer trusts
  * $currentVersion to skip files it believes are already applied (that value
  * comes from Thelia\Module\ModuleManagement, which can record a version
@@ -49,7 +49,7 @@ class UpdateSqlIdempotencyTest extends TestCase
             self::assertSame(
                 [],
                 $matches[0],
-                basename($file).' has a CREATE TABLE without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "table already exists" (MYO-378).',
+                basename($file).' has a CREATE TABLE without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "table already exists".',
             );
         }
     }
@@ -64,7 +64,7 @@ class UpdateSqlIdempotencyTest extends TestCase
             self::assertSame(
                 [],
                 $matches[0],
-                basename($file).' has an ADD COLUMN without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "duplicate column" (MYO-378).',
+                basename($file).' has an ADD COLUMN without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "duplicate column".',
             );
         }
     }
@@ -79,7 +79,7 @@ class UpdateSqlIdempotencyTest extends TestCase
             self::assertSame(
                 [],
                 $matches[0],
-                basename($file).' has an ADD INDEX without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "duplicate key name" (MYO-378).',
+                basename($file).' has an ADD INDEX without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "duplicate key name".',
             );
         }
     }
@@ -104,7 +104,7 @@ class UpdateSqlIdempotencyTest extends TestCase
             self::assertMatchesRegularExpression(
                 '/(DELIMITER \$\$.*information_schema.*DELIMITER ;|information_schema.*\bPREPARE\b.*\bEXECUTE\b)/is',
                 $sql,
-                basename($file).' has a standalone ALTER TABLE ... ADD CONSTRAINT: replaying it against an already-migrated schema would fail with "duplicate key name" since MariaDB has no ADD CONSTRAINT IF NOT EXISTS (MYO-378) -- guard it with an information_schema check inside a DELIMITER $$ procedure, as 0.3.2.sql does.',
+                basename($file).' has a standalone ALTER TABLE ... ADD CONSTRAINT: replaying it against an already-migrated schema would fail with "duplicate key name" since MariaDB has no ADD CONSTRAINT IF NOT EXISTS -- guard it with an information_schema check inside a DELIMITER $$ procedure, as 0.3.2.sql does.',
             );
         }
     }

@@ -15,7 +15,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-284 M4: MerchantChatController::chat() is a JSON POST from fetch(), the
+ * MerchantChatController::chat() is a JSON POST from fetch(), the
  * only admin route of the module that validated no CSRF token at all --
  * every other admin controller in CommerceAgents does. A classic hidden
  * `_token` form field does not apply to a JSON fetch() call, so the token
@@ -143,7 +143,7 @@ final class MerchantChatControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-325: the per-agent chat route shares the same CSRF gate as the
+     * the per-agent chat route shares the same CSRF gate as the
      * global merchant chat (dedicated to this controller, not the form
      * `_token` used by the rest of the module's admin routes).
      */

@@ -21,7 +21,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Canaux" tab (MYO-300): real routes, real DI
+ * End-to-end coverage of the "Canaux" tab: real routes, real DI
  * container, real DB — not just the unit-level connector/service tests.
  * Proves the full "configure once centrally, an agent picks it up" pipeline
  * the ticket's acceptance criteria describe.
@@ -40,7 +40,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         // rollback, so a value read/written by a previous test would
         // otherwise leak in here as a false positive.
         ModuleConfigQuery::resetConfigCache();
-        // Same leakage risk for the core `config` table (MYO-332): a test
+        // Same leakage risk for the core `config` table: a test
         // writing store_email must not bleed into the next one.
         ConfigQuery::resetCache();
 
@@ -137,7 +137,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-332: a merchant with no store e-mail configured must get a clear,
+     * a merchant with no store e-mail configured must get a clear,
      * explicit failure from the BO "Tester" button — not a mail silently
      * sent without a "From" header (rejected by most MTAs as spam).
      */
@@ -167,7 +167,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
      */
     public function testAnAgentConfiguredOnTheCentralMailChannelSendsEndToEnd(): void
     {
-        // MYO-332: the "From" address comes from the store configuration, not
+        // the "From" address comes from the store configuration, not
         // from this test's DB fixtures — the test DB has no store_email set
         // (unlike the dev DB this test used to accidentally depend on), so it
         // must be posed explicitly here.
@@ -205,7 +205,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
 
         $tool = $this->getService(SendToChannelTool::class);
         $proposal = $tool->propose(
-            ['message' => 'Rapport de test MYO-300'],
+            ['message' => 'Rapport de test'],
             new \Thelia\Domain\Ai\Tool\AiToolContext(\Thelia\Domain\Ai\AiActor::admin(1), 'commerceagents.agent_run', \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()), 'en_US'),
         );
 

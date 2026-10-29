@@ -31,7 +31,7 @@
             <p class="caw-proactive-text" x-show="proactive" x-text="proactive?.text"></p>
             <p class="caw-notice" data-ai-notice x-text="proactive?.notice || i18n.aiNotice">{{ aiNotice }}</p>
 
-            {# Carte coupon (scénarios 6/7, spec MYO-245 composant 3) : un code
+            {# Carte coupon (scénarios 6/7) : un code
                à copier directement et/ou une progression vers un palier de
                remise, selon ce que ProactiveMessage a rempli côté serveur. #}
             <template x-if="proactive?.card?.type === 'coupon'">
@@ -64,7 +64,7 @@
                 </div>
             </template>
 
-            {# Carte opt-in newsletter (MYO-471/MYO-475 backend, T7 spec MYO-476) :
+            {# Carte opt-in newsletter :
                e-mail + case de consentement non pré-cochée. Aucun code promo
                dans ce payload — newsletterOptinCard() ne renvoie jamais que
                conditionLabel, le code (s'il y en a un) part par e-mail côté
@@ -142,7 +142,7 @@
         <p class="caw-notice" data-ai-notice x-show="!proactive && !isCollapsed">{{ aiNotice }}</p>
     </div>
 
-    {# ---------- Dock (bulle repliée, MYO-479/480/493) : uniquement sur /panier,
+    {# ---------- Dock (bulle repliée) : uniquement sur /panier,
        en remplacement de la barre pleine largeur ci-dessus — même état `dock`
        de la machine à états, flag d'affichage orthogonal (spec §2). Pas de champ
        de saisie ni de puce panier (spec §3.3) : un simple bouton d'ouverture. #}
@@ -288,7 +288,7 @@
                                         <div class="caw-message caw-assistant"
                                              x-effect="window.CommerceAgentsMarkdown.render($el, displayText(message, index))"></div>
 
-                                        {# MYO-282/283: contextual quick replies, renewed on every assistant
+                                        {# contextual quick replies, renewed on every assistant
                                            reply — only ever under the very last one, never a historical
                                            message. Real <a href> for navigation, <button> for a relance
                                            message, so "open in a new tab" keeps working natively (§4). #}

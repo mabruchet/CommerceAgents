@@ -21,7 +21,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Agents IA" edit page for MYO-280: the prompt
+ * End-to-end coverage of the "Agents IA" edit page: the prompt
  * preview, the "Memory" tab and its CRUD routes, rendered through the real
  * Twig templates and DI container (not just unit-level string assertions).
  */
@@ -105,7 +105,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-284 B4: the "apply automatically, without review" checkbox did nothing,
+     * The "apply automatically, without review" checkbox did nothing,
      * and the column is dropped now that every write waits for the approval of
      * the core. Posting the old field name must have no effect.
      */
@@ -170,7 +170,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-325: the per-agent page renders a Conversation tab wired to the
+     * the per-agent page renders a Conversation tab wired to the
      * agent-scoped chat endpoint (not the global merchant chat one) and a
      * Run history tab.
      */
@@ -188,7 +188,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-328: the registry must resolve to the generic pane -- never throw
+     * the registry must resolve to the generic pane -- never throw
      * -- for an agent with no preset_code and no granted capabilities
      * (createAgentDefinition() below is exactly that: from_scratch style).
      */
@@ -206,8 +206,8 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-328 lot 0 resolved a recognized preset_code to its own specialty
-     * pane, still a stub back then. MYO-336/MYO-338 (lot 2) replaced that
+     * resolved a recognized preset_code to its own specialty
+     * pane, still a stub back then. The real pane replaced that
      * stub with the real "Propositions à valider" pane -- assert its own
      * empty state now renders instead.
      */
@@ -223,7 +223,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-336/MYO-338: a real proposal for the current agent renders its
+     * a real proposal for the current agent renders its
      * quantity change and a link to the approval console -- through the real
      * Twig template and DI container, not just SpecialtyPane unit coverage.
      */
@@ -272,8 +272,8 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-325 §4: a run history that is not a raw log — a typed status per
-     * row, and a callout pointing to MYO-324's proposal review screen for the
+     * a run history that is not a raw log — a typed status per
+     * row, and a callout pointing to the proposal review screen for the
      * two presets that stage changes (review drafts, restock proposals).
      */
     public function testShowPageOfACustomerReviewsReplyAgentListsItsRunsAndLinksToProposals(): void
@@ -299,7 +299,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-336/MYO-338: a real review-reply proposal renders the original
+     * a real review-reply proposal renders the original
      * review and the agent's draft as readable text -- through the real Twig
      * template and DI container, never a raw json_encode dump.
      */

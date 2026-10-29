@@ -14,9 +14,9 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-484 AC3: the two JSON endpoints backing the notification center
+ * the two JSON endpoints backing the notification center
  * topbar -- access control (module VIEW right), the CSRF header contract
- * (same mechanism as MerchantChatController, MYO-284 M4), and the JSON
+ * (same mechanism as MerchantChatController), and the JSON
  * shape the sister ticket (front) will consume.
  */
 final class NotificationCenterControllerTest extends WebIntegrationTestCase
@@ -134,7 +134,7 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
 
         self::assertSame(['success' => true], $ackOnce());
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
-        // Idempotent replay (MYO-484 AC1/AC2): no error, no duplicate.
+        // Idempotent replay: no error, no duplicate.
         self::assertSame(['success' => true], $ackOnce());
 
         $this->client->request('GET', '/admin/merchant-agent/notifications');
