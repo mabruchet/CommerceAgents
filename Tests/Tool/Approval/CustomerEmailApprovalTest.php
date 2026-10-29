@@ -122,7 +122,7 @@ final class CustomerEmailApprovalTest extends ApprovedToolTestCase
     public function testACustomerWithoutAnAddressIsRefusedAtTheProposalBeforeAnythingIsQueued(): void
     {
         $gateway = new class implements CustomerAdminGatewayInterface {
-            public function getCustomerProfile(int $customerId, string $locale): ?array
+            public function getCustomerProfile(int $customerId, string $locale): array
             {
                 return ['customerId' => $customerId, 'reference' => 'REF', 'firstName' => 'A', 'lastName' => 'B', 'email' => null, 'createdAt' => null, 'defaultAddress' => null, 'adminUrl' => ''];
             }
