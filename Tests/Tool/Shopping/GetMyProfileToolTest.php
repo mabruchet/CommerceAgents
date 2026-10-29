@@ -11,8 +11,12 @@ use PHPUnit\Framework\TestCase;
 
 class FakeCustomerGateway implements CustomerGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param array{firstName: string, lastName: string, email: string, defaultAddress: array{address: string, zipcode: string, city: string, country: ?string}|null, accountUrl: string}|null $profile
+     */
     public function __construct(private readonly ?array $profile = null)
     {
     }
@@ -38,7 +42,7 @@ class GetMyProfileToolTest extends TestCase
 
     public function testCustomerIdComesFromContextNeverFromArguments(): void
     {
-        $gateway = new FakeCustomerGateway(['firstName' => 'Jean', 'email' => 'jean@example.com']);
+        $gateway = new FakeCustomerGateway(['firstName' => 'Jean', 'lastName' => 'Dupont', 'email' => 'jean@example.com', 'defaultAddress' => null, 'accountUrl' => 'https://shop/account']);
         $tool = new GetMyProfileTool($gateway);
 
         $result = $tool->execute(['customer_id' => 999], new ToolContext(customerId: 42, locale: 'fr_FR'));

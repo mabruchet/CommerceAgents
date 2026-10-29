@@ -33,6 +33,9 @@ final class OrderCouponApprovalTest extends ApprovedToolTestCase
         $this->coupon = $factory->coupon(['code' => 'WELCOME10']);
     }
 
+    /**
+     * @return array{order_id: int, coupon_code: string}
+     */
     private function arguments(): array
     {
         return ['order_id' => $this->order->getId(), 'coupon_code' => 'WELCOME10'];

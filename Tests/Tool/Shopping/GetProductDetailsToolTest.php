@@ -15,6 +15,9 @@ class FakeDetailsCatalogGateway implements CatalogGatewayInterface
 {
     public ?int $lastProductId = null;
 
+    /**
+     * @param array{id: int, ref: string, title: string, description: string, categories: list<string>, price: ?float, promoPrice: ?float, currency: ?string, url: ?string, imageUrl: ?string, inStock: bool, pses: list<array{id: int, ref: string, isDefault: bool, attributes: array<string, string>, label: string, price: ?float, promoPrice: ?float, stock: float, inStock: bool, imageUrl: ?string}>}|null $details
+     */
     public function __construct(private readonly ?array $details = null)
     {
     }
@@ -46,7 +49,7 @@ class GetProductDetailsToolTest extends TestCase
 {
     public function testReturnsProductFromGateway(): void
     {
-        $gateway = new FakeDetailsCatalogGateway(['id' => 7, 'title' => 'Chaise', 'pses' => []]);
+        $gateway = new FakeDetailsCatalogGateway(['id' => 7, 'ref' => 'PROD7', 'title' => 'Chaise', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true, 'pses' => []]);
         $tool = new GetProductDetailsTool($gateway);
 
         $result = $tool->execute(['product_id' => 7], ToolTestContext::legacy());

@@ -14,6 +14,9 @@ class FakePolicyGateway implements PolicyGatewayInterface
 {
     public ?string $lastLocale = null;
 
+    /**
+     * @param list<array{title: string, text: string}> $policies
+     */
     public function __construct(private readonly array $policies = [])
     {
     }

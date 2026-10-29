@@ -14,9 +14,17 @@ use PHPUnit\Framework\TestCase;
 
 class FakeCatalogGateway implements CatalogGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastSearch = [];
+
+    /** @var array<string, mixed> */
     public array $lastVariantSearch = [];
 
+    /**
+     * @param list<array{id: int, ref: string, title: string, description: string, categories: list<string>, price: ?float, promoPrice: ?float, currency: ?string, url: ?string, imageUrl: ?string, inStock: bool}>            $results
+     * @param array{id: int, title: string, url: string|null, productCount: int}|null                                                                                                                                          $matchedCategory
+     * @param list<array{id: int, ref: string, productId: int, productTitle: string, url: string|null, label: string, price: float|null, promoPrice: float|null, currency: string|null, inStock: bool, imageUrl: string|null}> $variants
+     */
     public function __construct(
         private readonly array $results = [],
         private readonly ?array $matchedCategory = null,
@@ -67,6 +75,9 @@ class FakeCatalogGateway implements CatalogGatewayInterface
 
 class FakeOptionGateway implements OptionGatewayInterface
 {
+    /**
+     * @param array{id: int, title: string, attribute: string, variantCount: int}|null $value
+     */
     public function __construct(private readonly ?array $value = ['id' => 3, 'title' => 'Orange', 'attribute' => 'Couleur', 'variantCount' => 11])
     {
     }
@@ -84,6 +95,9 @@ class FakeOptionGateway implements OptionGatewayInterface
 
 class FakeFeatureGateway implements FeatureGatewayInterface
 {
+    /**
+     * @param array{id: int, title: string, feature: string, productCount: int}|null $value
+     */
     public function __construct(private readonly ?array $value = ['id' => 1, 'title' => 'Tissu', 'feature' => 'Matière', 'productCount' => 17])
     {
     }
@@ -103,7 +117,7 @@ class SearchProductsToolTest extends TestCase
 {
     public function testSearchDelegatesToGateway(): void
     {
-        $gateway = new FakeCatalogGateway([['id' => 1, 'title' => 'Chaise']]);
+        $gateway = new FakeCatalogGateway([['id' => 1, 'ref' => 'P1', 'title' => 'Chaise', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]]);
         $tool = new SearchProductsTool($gateway, new FakeOptionGateway(), new FakeFeatureGateway());
 
         $result = $tool->execute(['query' => 'chaise', 'limit' => 3], ToolTestContext::legacy());
@@ -176,7 +190,7 @@ class SearchProductsToolTest extends TestCase
     public function testCategoryFallbackIsReportedToTheAgent(): void
     {
         $gateway = new FakeCatalogGateway(
-            [['id' => 14, 'title' => 'Sally']],
+            [['id' => 14, 'ref' => 'P14', 'title' => 'Sally', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]],
             ['id' => 3, 'title' => 'Chairs', 'url' => 'https://shop.example/chairs.html', 'productCount' => 14],
         );
 
@@ -188,7 +202,7 @@ class SearchProductsToolTest extends TestCase
 
     public function testNoFallbackIsReportedOnADirectHit(): void
     {
-        $result = (new SearchProductsTool(new FakeCatalogGateway([['id' => 3, 'title' => 'Stacy']]), new FakeOptionGateway(), new FakeFeatureGateway()))
+        $result = (new SearchProductsTool(new FakeCatalogGateway([['id' => 3, 'ref' => 'P3', 'title' => 'Stacy', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]]), new FakeOptionGateway(), new FakeFeatureGateway()))
             ->execute(['query' => 'stacy'], ToolTestContext::legacy());
 
         $this->assertNull($result['matched_category']);
@@ -197,7 +211,7 @@ class SearchProductsToolTest extends TestCase
     public function testAnOptionSearchReturnsVariantsRatherThanProducts(): void
     {
         $gateway = new FakeCatalogGateway([], null, [
-            ['id' => 12, 'ref' => 'PROD003-2', 'productId' => 3, 'productTitle' => 'Stacy', 'label' => 'Couleur: Orange'],
+            ['id' => 12, 'ref' => 'PROD003-2', 'productId' => 3, 'productTitle' => 'Stacy', 'url' => null, 'label' => 'Couleur: Orange', 'price' => null, 'promoPrice' => null, 'currency' => null, 'inStock' => true, 'imageUrl' => null],
         ]);
 
         $result = (new SearchProductsTool($gateway, new FakeOptionGateway(), new FakeFeatureGateway()))
@@ -241,7 +255,7 @@ class SearchProductsToolTest extends TestCase
 
     public function testABlankOptionFallsBackToAProductSearch(): void
     {
-        $gateway = new FakeCatalogGateway([['id' => 3, 'title' => 'Stacy']]);
+        $gateway = new FakeCatalogGateway([['id' => 3, 'ref' => 'P3', 'title' => 'Stacy', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]]);
 
         $result = (new SearchProductsTool($gateway, new FakeOptionGateway(), new FakeFeatureGateway()))
             ->execute(['option' => '   ', 'query' => 'stacy'], ToolTestContext::legacy());
@@ -252,7 +266,7 @@ class SearchProductsToolTest extends TestCase
 
     public function testAMaterialGoesThroughTheFeatureFilter(): void
     {
-        $gateway = new FakeCatalogGateway([['id' => 3, 'title' => 'Stacy']]);
+        $gateway = new FakeCatalogGateway([['id' => 3, 'ref' => 'P3', 'title' => 'Stacy', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]]);
 
         $result = (new SearchProductsTool($gateway, new FakeOptionGateway(), new FakeFeatureGateway()))
             ->execute(['feature' => 'tissu'], ToolTestContext::legacy());
@@ -264,7 +278,7 @@ class SearchProductsToolTest extends TestCase
 
     public function testAnUnknownFeatureSaysSoRatherThanGuessingACategory(): void
     {
-        $gateway = new FakeCatalogGateway([['id' => 3, 'title' => 'Stacy']]);
+        $gateway = new FakeCatalogGateway([['id' => 3, 'ref' => 'P3', 'title' => 'Stacy', 'description' => '', 'categories' => [], 'price' => null, 'promoPrice' => null, 'currency' => null, 'url' => null, 'imageUrl' => null, 'inStock' => true]]);
 
         $result = (new SearchProductsTool($gateway, new FakeOptionGateway(), new FakeFeatureGateway(null)))
             ->execute(['feature' => 'velours martien'], ToolTestContext::legacy());

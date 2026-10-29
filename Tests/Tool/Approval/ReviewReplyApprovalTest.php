@@ -41,7 +41,7 @@ final class ReviewReplyApprovalTest extends ApprovedToolTestCase
 
             public function findReview(int $commentId): ?array
             {
-                return $this->exists ? ['productRef' => 'REF-1', 'content' => 'Too slow', 'rating' => 2] : null;
+                return $this->exists ? ['id' => 987001, 'productRef' => 'REF-1', 'productTitle' => null, 'rating' => 2, 'title' => null, 'content' => 'Too slow', 'author' => 'Jean', 'createdAt' => null, 'hasReply' => false] : null;
             }
         };
         $modules = new class($commentActive) implements ModuleAvailabilityInterface {

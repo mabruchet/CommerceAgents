@@ -30,7 +30,7 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
  */
 final class ChannelMessageApprovalTest extends ApprovedToolTestCase
 {
-    /** @var list<array{id: int, connectorCode: string, settings: array}> */
+    /** @var list<array{id: int, connectorCode: string, settings: array<string, mixed>}> */
     private array $channels;
 
     private RecordingChannelConnector $webhook;
@@ -61,6 +61,9 @@ final class ChannelMessageApprovalTest extends ApprovedToolTestCase
     {
         $channels = &$this->channels;
         $gateway = new class($channels) implements ChannelGatewayInterface {
+            /**
+             * @param list<array{id: int, connectorCode: string, settings: array<string, mixed>}> $channels
+             */
             public function __construct(private array &$channels)
             {
             }

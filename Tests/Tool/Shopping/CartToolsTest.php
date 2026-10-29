@@ -12,10 +12,14 @@ use PHPUnit\Framework\TestCase;
 
 class FakeCartGateway implements CartGatewayInterface
 {
-    public array $lastAdd = [];
+    /** @var array{productId: int, productSaleElementsId: ?int, quantity: int} */
+    public array $lastAdd = ['productId' => 0, 'productSaleElementsId' => null, 'quantity' => 0];
     public int $getCartCalls = 0;
 
-    public function __construct(private readonly array $cartState = ['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0])
+    /**
+     * @param array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>, totalTaxedAmount: float, currency: ?string, itemCount: int} $cartState
+     */
+    public function __construct(private readonly array $cartState = ['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0])
     {
     }
 
@@ -42,7 +46,7 @@ class CartToolsTest extends TestCase
 {
     public function testAddToCartDelegatesAndReturnsCartState(): void
     {
-        $gateway = new FakeCartGateway(['items' => [['productId' => 3]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1]);
+        $gateway = new FakeCartGateway(['items' => [['productId' => 3, 'title' => 'Chaise', 'quantity' => 1, 'unitTaxedPrice' => 49.9, 'totalTaxedPrice' => 49.9]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1]);
         $tool = new AddToCartTool($gateway);
 
         $result = $tool->execute(['product_id' => 3, 'quantity' => 2], new ToolContext());
@@ -86,7 +90,7 @@ class CartToolsTest extends TestCase
 
     public function testGetCartDelegates(): void
     {
-        $gateway = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0]);
+        $gateway = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0]);
         $tool = new GetCartTool($gateway);
 
         $result = $tool->execute([], new ToolContext());

@@ -7,7 +7,7 @@ namespace CommerceAgents\Tool\Admin\Gateway;
 interface AdminPagesGatewayInterface
 {
     /**
-     * @return array[] each page: {title, url, key}
+     * @return list<array{title: string, url: string, key: string}>
      */
     public function getPages(?string $query, string $locale): array;
 }

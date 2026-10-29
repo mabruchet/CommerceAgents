@@ -7,9 +7,10 @@ namespace CommerceAgents\Tool\Admin\Gateway;
 interface CustomerAdminGatewayInterface
 {
     /**
-     * @return array|null {customerId, reference, firstName, lastName, email, createdAt,
-     *                    defaultAddress: {address, zipcode, city, country}|null, adminUrl}
-     *                    null when no customer exists for that id
+     * @return array{customerId: int, reference: string, firstName: string, lastName: string, email: string,
+     *               createdAt: ?string,
+     *               defaultAddress: array{address: string, zipcode: string, city: string, country: ?string}|null,
+     *               adminUrl: string}|null null when no customer exists for that id
      */
     public function getCustomerProfile(int $customerId, string $locale): ?array;
 }

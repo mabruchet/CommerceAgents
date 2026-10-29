@@ -9,8 +9,8 @@ use CommerceAgents\Agent\Tool\ToolContext;
 interface CampaignGatewayInterface
 {
     /**
-     * @return array {coupons: [{code, title, enabled, expirationDate, usageLeft}],
-     *               sales: [{title, active, startDate, endDate}]}
+     * @return array{coupons: list<array{code: string, title: string, enabled: bool, expirationDate: ?string, usageLeft: int}>,
+     *               sales: list<array{title: string, active: bool, startDate: ?string, endDate: ?string}>}
      */
     public function getCampaigns(bool $activeOnly, ToolContext $ctx): array;
 

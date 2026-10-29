@@ -11,6 +11,11 @@ use PHPUnit\Framework\TestCase;
 
 class FakeCouponGateway implements CouponGatewayInterface
 {
+    /**
+     * @param list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}>                                   $applicable
+     * @param list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string, threshold: float, matching: bool}> $ladder
+     * @param list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}>|null                              $configured
+     */
     public function __construct(
         private readonly array $applicable = [],
         private readonly array $ladder = [],

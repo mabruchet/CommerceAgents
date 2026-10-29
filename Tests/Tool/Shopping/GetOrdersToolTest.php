@@ -11,8 +11,12 @@ use PHPUnit\Framework\TestCase;
 
 class FakeOrderGateway implements OrderGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{ref: string, date: ?string, status: string, statusCode: string, totalAmount: float, currency: string, url: string}> $orders
+     */
     public function __construct(private readonly array $orders = [])
     {
     }
@@ -45,7 +49,7 @@ class GetOrdersToolTest extends TestCase
 
     public function testCustomerIdComesFromContextNeverFromArguments(): void
     {
-        $gateway = new FakeOrderGateway([['ref' => 'ORD-1']]);
+        $gateway = new FakeOrderGateway([['ref' => 'ORD-1', 'date' => '2026-01-01', 'status' => 'Paid', 'statusCode' => 'paid', 'totalAmount' => 42.0, 'currency' => 'EUR', 'url' => 'https://shop/order/1']]);
         $tool = new GetOrdersTool($gateway);
 
         $result = $tool->execute(['customer_id' => 999], new ToolContext(customerId: 42));

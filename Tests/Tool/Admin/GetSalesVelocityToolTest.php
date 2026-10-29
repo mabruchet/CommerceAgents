@@ -14,8 +14,12 @@ use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeSalesVelocityGateway implements SalesVelocityGatewayInterface
 {
+    /** @var list<int|string> */
     public array $lastCall = [];
 
+    /**
+     * @param array{pseId: int, pseRef: string, productId: int, productRef: string, quantity: float, weeks: int, unitsSold: float, velocityPerWeek: float, windowStart: string, windowEnd: string}|array{error: string} $result
+     */
     public function __construct(private readonly array $result = [
         'pseId' => 12,
         'pseRef' => 'BUR-OSLO-01',

@@ -40,6 +40,9 @@ final class ProposeRestockToolTest extends IntegrationTestCase
         $this->pseId = $pse->getId();
     }
 
+    /**
+     * @param array{quantity?: float, velocityPerWeek?: float, error?: string} $velocity
+     */
     private function tool(array $velocity = [], bool $campaign = false): ProposeRestockTool
     {
         return new ProposeRestockTool(
@@ -60,6 +63,10 @@ final class ProposeRestockToolTest extends IntegrationTestCase
         );
     }
 
+    /**
+     * @param array{target: string, before: array<string, mixed>, after: array<string, mixed>} $proposal
+     * @param array<string, mixed>|null                                                        $before
+     */
     private function approved(array $proposal, ?array $before = null): AiApprovedChange
     {
         return new AiApprovedChange(1, 'commerceagents_propose_restock', $proposal['target'], [], $before ?? $proposal['before'], $proposal['after'], 1, AiActorType::Admin);
