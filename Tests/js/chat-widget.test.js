@@ -25,7 +25,7 @@ function loadFactory(config, storage, windowExtras) {
         setItem(key, value) { this.store[key] = value; },
         removeItem(key) { delete this.store[key]; },
     };
-    // MYO-236 Lot 3 instrumentation reads window.location / window.CommerceAgentsPageContext:
+    // instrumentation reads window.location / window.CommerceAgentsPageContext:
     // the source is wrapped as `new Function('window', source)`, so `window` inside it is this
     // object, not Node's (nonexistent) global — tests inject what they need through windowExtras.
     const fakeWindow = Object.assign({ location: { pathname: '/', origin: 'https://shop.example' } }, windowExtras || {});
@@ -43,7 +43,7 @@ function component(config, saved, windowExtras) {
     }
     widget.readConfig();
     widget.restore();
-    // MYO-479/493: real Alpine usage always runs init() before anything else,
+    // real Alpine usage always runs init() before anything else,
     // which is what seeds currentPath from window.location.pathname. These
     // helper-level tests call methods directly without the full init() (its
     // $watch/DOM side effects are out of scope here), so mirror just that one
@@ -737,7 +737,7 @@ test('a section heading that names no product keeps its numbering', () => {
     assert.equal(shown.includes('586,80'), false);
 });
 
-// ---------- MYO-236 Lot 3: proactive signal instrumentation ----------
+// ---------- proactive signal instrumentation ----------
 
 function stubFetch(responsePayload, responseOptions) {
     const calls = [];
@@ -793,7 +793,7 @@ test('the server response ({scenario, text, card}, not {message}) is what actual
     assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 5 en stock.', notice: null, card: null });
 });
 
-test('triggerFirstVisit sends the first_visit signal once per session (MYO-470, F1 welcome coupon)', async () => {
+test('triggerFirstVisit sends the first_visit signal once per session (F1 welcome coupon)', async () => {
     const calls = stubFetch();
     const widget = component({ locale: 'fr_FR' });
 
@@ -808,7 +808,7 @@ test('triggerFirstVisit sends the first_visit signal once per session (MYO-470, 
     assert.equal(calls.length, 1, 'a later call within the same session must not call the server again');
 });
 
-test('a chat-driven add_to_cart also emits the add_to_cart proactive signal (MYO-470, F2/F3)', () => {
+test('a chat-driven add_to_cart also emits the add_to_cart proactive signal', () => {
     const calls = stubFetch();
     const widget = component({ cart: { items: [], totalTaxedAmount: 0, currency: 'EUR', itemCount: 0 } });
 
@@ -926,7 +926,7 @@ test('a native add-to-cart bumps the local item count so an idle check right aft
     assert.equal(widget.cart.itemCount, 1);
 });
 
-test('a native add-to-cart (real shop button) emits the add_to_cart proactive signal (MYO-470)', () => {
+test('a native add-to-cart (real shop button) emits the add_to_cart proactive signal', () => {
     const calls = stubFetch();
     const widget = component({ locale: 'fr_FR', cart: { items: [], totalTaxedAmount: 0, currency: 'EUR', itemCount: 0 } });
     widget.recordCartActivity = () => {};
@@ -993,7 +993,7 @@ test('a proactive message with a card (scenario 4 relaunch, once a coupon exists
     widget.receiveProactiveMessage('cart_abandoned_session', 'Votre panier vous attend.', card);
 
     // The coupon card gets its local widget state (applying/applied/error)
-    // seeded on arrival (MYO-263), on top of whatever the server sent.
+    // seeded on arrival, on top of whatever the server sent.
     assert.deepEqual(widget.proactive.card, {
         type: 'coupon',
         data: { code: 'PANIER10', applying: false, applied: false, appliedDiscount: null, error: null },
@@ -1039,7 +1039,7 @@ test('applyCoupon surfaces the server error message and stays reusable', async (
     assert.equal(cardData.error, "Ce code n'est plus valide");
 });
 
-test('prepareCard seeds the newsletter opt-in card with local widget state (T7, MYO-476)', () => {
+test('prepareCard seeds the newsletter opt-in card with local widget state', () => {
     const widget = component({ locale: 'fr_FR' });
     const card = { type: 'newsletter_optin', data: { conditionLabel: 'Recevez -10% par e-mail' } };
 

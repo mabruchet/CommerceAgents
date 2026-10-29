@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Thelia\Core\Event\TheliaEvents;
 
 /**
- * MYO-344: before this mapping existed, AgentsController::parseTriggers()
+ * before this mapping existed, AgentsController::parseTriggers()
  * stored `type: 'event'` for the two business-cron triggers (invisible to
  * AgentRunQueue::enqueueDueAbandonedCartRuns/DueLowStockRuns, which filter on
  * AgentTriggerType::ABANDONED_CART/LOW_STOCK) and a TriggerCatalog display

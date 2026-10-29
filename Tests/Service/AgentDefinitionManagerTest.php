@@ -20,7 +20,7 @@ use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-304: replaceTriggers() must seed agent_trigger.next_run_at at creation
+ * replaceTriggers() must seed agent_trigger.next_run_at at creation
  * (and on any cron_expression change, since it always recreates the row) or
  * a fresh cron trigger is never picked up by
  * AgentRunQueue::enqueueDueCronRuns() -- dueTriggers() only matches rows

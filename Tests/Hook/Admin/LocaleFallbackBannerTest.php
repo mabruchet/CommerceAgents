@@ -10,9 +10,9 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-435: CommerceAgents ships translations for 4 of the BO's 21 locales
+ * CommerceAgents ships translations for 4 of the BO's 21 locales
  * (en_US, es_ES, fr_FR, it_IT — cf. I18n/*.php). Outside those, screens
- * silently fell back to English with no signal (flagged during the MYO-430
+ * silently fell back to English with no signal (flagged during the
  * UX review). AdminHookManager::onMainBeforeContent() now injects an
  * explicit banner on CommerceAgents screens when the admin's locale isn't
  * covered — this proves it through the real DI container and Twig render,

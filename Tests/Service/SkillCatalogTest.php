@@ -31,7 +31,7 @@ use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-506: `state`, and `acceptanceRate` must all be
+ * `state`, and `acceptanceRate` must all be
  * derived from real rows (`agent_definition`, `agent_staged_change`,
  * `agent_message`) -- never a hardcoded number (AC2/AC3/AC4). A `soon` skill
  * must never become activable just because its code happens to be passed in.
@@ -77,7 +77,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * Regression net for MYO-519: `SkillCatalog::all()` fed `brief.html.twig`
+     * Regression net: `SkillCatalog::all()` fed `brief.html.twig`
      * (`{% if skill.guidedSettings %}`) a `SOON` row with no `guidedSettings`
      * key at all. With `strict_variables: true` (active in `dev`) that is a
      * fatal Twig error, but `phpunit.xml.dist` forces `APP_DEBUG=0`, which
@@ -170,7 +170,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC3: the protected conversational copilot has no guided
+     * the protected conversational copilot has no guided
      * settings button/card, however it is activated.
      */
     public function testGuidedSettingsIsNullForTheProtectedConversationalCopilot(): void
@@ -189,7 +189,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC4: right after activation, `role_prompt` is exactly the
+     * right after activation, `role_prompt` is exactly the
      * preset's own default text, which is always identical to its "warm"
      * tone variant -- so no drift, and the tone selector pre-fills correctly.
      */
@@ -205,7 +205,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC4: a role_prompt hand-edited in the expert wizard no longer
+     * a role_prompt hand-edited in the expert wizard no longer
      * matches any known variant -- strict text equality, no fuzzy match.
      */
     public function testGuidedSettingsDetectsDriftWhenRolePromptWasHandEdited(): void
@@ -269,7 +269,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC2/AC3: full guided save -- variant replaces the whole text,
+     * full guided save -- variant replaces the whole text,
      * scope sentences are appended after it, the matching trigger's
      * threshold/daily-cap persist to the real rows.
      */

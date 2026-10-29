@@ -9,7 +9,7 @@ use CommerceAgents\Service\AgentMemoryManager;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * CRUD + cap preview of the "Memory" tab (plan MYO-280 §2). Real fixtures,
+ * CRUD + cap preview of the "Memory" tab. Real fixtures,
  * real Propel queries so the acceptance criterion "ces entrées se retrouvent
  * dans le prompt envoyé au modèle (vérifié par test)" is exercised end to
  * end together with SystemPromptFactoryTest.

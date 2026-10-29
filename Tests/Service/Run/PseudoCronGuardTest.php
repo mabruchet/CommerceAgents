@@ -9,7 +9,7 @@ use CommerceAgents\Service\Run\PseudoCronGuard;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * Plan MYO-226 §3.3 point 4: the BO pseudo-cron fallback only takes over once
+ * The BO pseudo-cron fallback only takes over once
  * the real `commerce-agents:run-due` cron looks stale, and then respects its
  * own cooldown.
  */
@@ -23,7 +23,7 @@ class PseudoCronGuardTest extends IntegrationTestCase
         // transaction rollback alone resets: phpunit's APP_ENV=test still runs
         // against the shared "db" database here (DDEV injects real DATABASE_*
         // env vars that Dotenv never overrides), and real BO page loads tick
-        // these same keys via PseudoCronFallbackSubscriber (MYO-303). Force a
+        // these same keys via PseudoCronFallbackSubscriber. Force a
         // clean baseline so "no tick ever recorded" is actually true.
         CommerceAgents::setConfigValue('run_due_last_system_tick_at', '');
         CommerceAgents::setConfigValue('run_due_last_pseudo_tick_at', '');

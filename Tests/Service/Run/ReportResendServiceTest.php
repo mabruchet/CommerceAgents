@@ -21,7 +21,7 @@ use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-335: "Resend this report" re-delivers an existing agent_run's summary
+ * "Resend this report" re-delivers an existing agent_run's summary
  * through the same ChannelBroadcaster path SendToChannelTool uses, logged
  * under that same agent_run_id (a resend is a re-delivery, not a new run).
  */
@@ -74,7 +74,7 @@ final class ReportResendServiceTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-345: a run with no administrator (scheduled, event) can be resent through the real gateway: the message
+     * a run with no administrator (scheduled, event) can be resent through the real gateway: the message
      * leaves at once on the channels enabled on the agent, whatever the legacy `mode` column holds.
      */
     public function testResendThroughTheRealGatewaySucceedsForARunWithNoAdmin(): void

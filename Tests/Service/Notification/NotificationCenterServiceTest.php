@@ -15,7 +15,7 @@ use Thelia\Model\AiToolApproval;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-484 AC2: aggregation across the notification center's three groups
+ * aggregation across the notification center's three groups
  * (tool_approval / outbound_message / brief), and the ack/isolation contract
  * `agent_notification_ack` exists to satisfy.
  */

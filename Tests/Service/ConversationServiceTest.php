@@ -9,7 +9,7 @@ use CommerceAgents\Service\ConversationService;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-276: a session id can outlive the identity that created it (login,
+ * a session id can outlive the identity that created it (login,
  * logout, a shared workstation, session fixation). getOrCreate() must never
  * hand a new visitor/admin the conversation history -- and its embedded
  * PII (orders, profile) -- of whoever previously held that session id.

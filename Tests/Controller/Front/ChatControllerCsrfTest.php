@@ -7,7 +7,7 @@ namespace CommerceAgents\Tests\Controller\Front;
 use Thelia\Test\WebIntegrationTestCase;
 
 /**
- * MYO-284 M3: the 4 front JSON routes of ChatController are public and
+ * The 4 front JSON routes of ChatController are public and
  * unauthenticated. They used to rely only on `cookie_samesite: lax` + CORS
  * (infra config outside the module's guarantee) against cross-site request
  * forgery. A simple cross-site <form> POST cannot set a custom header, so

@@ -21,7 +21,7 @@ final class FakeSiteDefaultLocaleProvider implements SiteDefaultLocaleProviderIn
 }
 
 /**
- * MYO-274: the site's default language is the sole fallback of every
+ * the site's default language is the sole fallback of every
  * assistant locale cascade — never a locale hard-coded in the module.
  */
 final class AssistantLocaleResolverTest extends TestCase

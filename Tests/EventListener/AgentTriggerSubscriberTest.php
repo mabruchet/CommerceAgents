@@ -24,7 +24,7 @@ use Thelia\Model\OrderStatusQuery;
 use Thelia\Test\ActionIntegrationTestCase;
 
 /**
- * The whitelist subscriber (plan MYO-226 §3.3 point 3). Acceptance criteria
+ * The whitelist subscriber. Acceptance criteria
  * covered here: a paid order queues exactly one run (dedup), conditions gate
  * a status-change run, and the queued run is never executed synchronously —
  * no LLM call reaches the HTTP request cycle.
@@ -60,7 +60,7 @@ class AgentTriggerSubscriberTest extends ActionIntegrationTestCase
     {
         // Not part of WHITELISTED_EVENTS on purpose: it's the same "new
         // customer" business trigger as CUSTOMER_CREATEACCOUNT, observed via
-        // its other technical path (MYO-362), not a new whitelist entry.
+        // its other technical path, not a new whitelist entry.
         $listeners = $this->dispatcher->getListeners(TheliaEvents::CREATE_CUSTOMER_MINIMAL);
         $found = array_filter($listeners, static fn ($listener) => \is_array($listener) && $listener[0] instanceof AgentTriggerSubscriber);
 
@@ -133,7 +133,7 @@ class AgentTriggerSubscriberTest extends ActionIntegrationTestCase
 
     public function testCustomerCreateMinimalQueuesARun(): void
     {
-        // MYO-362: real front-office signup (/customer/register, flexy)
+        // real front-office signup (/customer/register, flexy)
         // dispatches CREATE_CUSTOMER_MINIMAL, never CUSTOMER_CREATEACCOUNT.
         // The trigger is still stored with the canonical event name.
         $agent = $this->createAgentDefinition();
