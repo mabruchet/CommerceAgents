@@ -80,7 +80,7 @@ final readonly class SendCustomerEmailTool implements AiWriteToolInterface
             ?? throw new AiToolFailedException(\sprintf('No customer found with id %d.', $customerId));
 
         $recipient = $profile['email'];
-        if ('' === $recipient) {
+        if (!\is_string($recipient) || '' === $recipient) {
             throw new AiToolFailedException(\sprintf('Customer %d has no e-mail address on file.', $customerId));
         }
 

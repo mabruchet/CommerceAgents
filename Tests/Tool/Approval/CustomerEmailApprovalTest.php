@@ -119,6 +119,22 @@ final class CustomerEmailApprovalTest extends ApprovedToolTestCase
         }
     }
 
+    public function testACustomerWithoutAnAddressIsRefusedAtTheProposalBeforeAnythingIsQueued(): void
+    {
+        $gateway = new class implements CustomerAdminGatewayInterface {
+            public function getCustomerProfile(int $customerId, string $locale): ?array
+            {
+                return ['customerId' => $customerId, 'reference' => 'REF', 'firstName' => 'A', 'lastName' => 'B', 'email' => null, 'createdAt' => null, 'defaultAddress' => null, 'adminUrl' => ''];
+            }
+        };
+        $tool = new SendCustomerEmailTool($gateway, new ChannelConnectorRegistry([$this->mail]), $this->getService(ToolApprovals::class), $this->trail);
+
+        $this->expectException(AiToolFailedException::class);
+        $this->expectExceptionMessage('has no e-mail address on file');
+
+        $tool->propose(['customer_id' => $this->customer->getId(), 'body' => 'Hello'], ToolTestContext::admin());
+    }
+
     public function testAnUnknownCustomerIsRefusedAtTheProposal(): void
     {
         $this->expectException(AiToolFailedException::class);
