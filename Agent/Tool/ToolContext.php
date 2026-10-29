@@ -21,16 +21,16 @@ final readonly class ToolContext
      *                                        their own isAllowed() rules only
      * @param string            $locale       every production call site passes this
      *                                        explicitly, resolved through
-     *                                        AssistantLocaleResolver (MYO-274); the
+     *                                        AssistantLocaleResolver; the
      *                                        default below only saves tests that don't
      *                                        care about locale from naming one
-     * @param string            $channel      which surface this call came through
-     *                                        (MYO-286 audit log): CHANNEL_CHAT for the
+     * @param string            $channel      which surface this call came through:
+     *                                        CHANNEL_CHAT for the
      *                                        front/merchant chat widgets, CHANNEL_MCP
      *                                        for an external MCP client, CHANNEL_RUN
      *                                        for an autonomous trigger-fired run
-     * @param ?int              $agentRunId   the agent_run this call executes under
-     *                                        (MYO-328); only AgentRunner (CHANNEL_RUN)
+     * @param ?int              $agentRunId   the agent_run this call executes under;
+     *                                        only AgentRunner (CHANNEL_RUN)
      *                                        has a real run to report, every other
      *                                        call site leaves it null
      */

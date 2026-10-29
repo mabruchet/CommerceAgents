@@ -69,7 +69,7 @@ use Thelia\Module\BaseModule;
 use Thelia\Tools\URL;
 
 /**
- * Populates the CommerceAgents demo environment (MYO-468) on top of a fresh
+ * Populates the CommerceAgents demo environment on top of a fresh
  * `bin/install --with-demo`: credible product reviews (AC3), a low-stock
  * active promo campaign with a sales-velocity trail (AC4), and a queue of
  * already-approved-quality proposals (AC6) so the client demo never
@@ -84,7 +84,7 @@ use Thelia\Tools\URL;
  */
 #[AsCommand(
     name: 'commerce-agents:demo-seed',
-    description: 'Seeds credible demo data for CommerceAgents: reviews, a low-stock promo campaign, and pending proposals waiting for approval (MYO-468)',
+    description: 'Seeds credible demo data for CommerceAgents: reviews, a low-stock promo campaign, and pending proposals waiting for approval',
 )]
 final class DemoSeedCommand extends Command
 {
@@ -602,9 +602,9 @@ final class DemoSeedCommand extends Command
     }
 
     /**
-     * MYO-502 AC-b: a plain "3 most recent" pick can miss the low-rated
+     * A plain "3 most recent" pick can miss the low-rated
      * review entirely once enough newer 4/5-star reviews exist (exactly
-     * what happened on `myo468_demo` — the only <=2-star review, the one
+     * what happened on a demo environment — the only <=2-star review, the one
      * the demo script narrates, had no proposal in the queue). Negative
      * reviews are reserved a slot first — that's the one Acte 3 needs a
      * `review_reply` for — the rest of the quota is filled by recency as
@@ -680,7 +680,7 @@ final class DemoSeedCommand extends Command
     }
 
     /**
-     * No preset covers "blocked orders" (plan MYO-467 §3 case C2) yet — built
+     * No preset covers "blocked orders" yet — built
      * directly, like AgentPresets::FROM_SCRATCH, idempotent on exact title
      * match since a freshly created definition has no presetCode to key on.
      */
@@ -754,7 +754,7 @@ final class DemoSeedCommand extends Command
     }
 
     // ------------------------------------------------------------------
-    // Opt-in visitor scenarios (board request on MYO-467, 2026-09-21 evening):
+    // Opt-in visitor scenarios:
     // WelcomeCouponScenarioResolver / CartCouponScenarioResolver read real
     // Coupon rows — nothing to build here, only credible data. The core
     // demo (`thelia:demo:import` -> CouponsImporter) already creates

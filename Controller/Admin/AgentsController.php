@@ -45,7 +45,7 @@ use Thelia\Domain\Order\Service\OrderStatusCatalog;
 use Twig\Environment;
 
 /**
- * "Agents IA" screen (plan MYO-227 §4): card list + empty state, and the
+ * "Agents IA" screen: card list + empty state, and the
  * create/edit form (wizard on create, plain sections on edit, §4.3).
  */
 final readonly class AgentsController
@@ -91,10 +91,10 @@ final readonly class AgentsController
     }
 
     /**
-     * Per-agent page (MYO-325): a "Conversation" tab scoped to this agent
+     * Per-agent page: a "Conversation" tab scoped to this agent
      * (its own role prompt, memory and tools, via MerchantChatController's
      * generalized chat route) and an "Execution history" tab that links to
-     * the agent_run listing delivered by MYO-321, once that route exists.
+     * the agent_run listing (route `commerceagents_agents_runs`), once that route exists.
      */
     #[Route('/admin/module/CommerceAgents/agents/{id}', name: 'commerceagents_agents_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id): Response
@@ -111,7 +111,7 @@ final readonly class AgentsController
         try {
             $runsUrl = $this->urlGenerator->generate('commerceagents_agents_runs', ['agentId' => $id]);
         } catch (RouteNotFoundException) {
-            // MYO-321 (Execution history route) has not shipped yet: the tab
+            // The execution history route may not exist: the tab
             // degrades to a neutral placeholder instead of a broken link.
             $runsUrl = null;
         }
@@ -139,9 +139,9 @@ final readonly class AgentsController
     }
 
     /**
-     * Compact, typed preview of the agent's last runs (MYO-325 §4): a status
+     * Compact, typed preview of the agent's last runs: a status
      * label and duration, never the raw agent_run row. "Open run history"
-     * (see show()) is where the full MYO-321 list/detail screen takes over.
+     * (see show()) is where the full list/detail screen takes over.
      *
      * @return list<array{startedAt: ?\DateTimeInterface, statusLabel: string, statusClass: string, durationLabel: ?string, showUrl: ?string}>
      */
@@ -209,7 +209,7 @@ final readonly class AgentsController
     }
 
     /**
-     * The proposal-review screen (MYO-324) accepts `?agentId=` so the two
+     * The proposal-review screen accepts `?agentId=` so the two
      * presets that stage changes (review drafts, restock proposals) can send
      * the merchant straight to their own pending items instead of the whole
      * shop's queue. Every other agent has nothing staged there, so no link.
@@ -423,7 +423,7 @@ final readonly class AgentsController
     }
 
     /**
-     * "Resend this report" (MYO-335, Results tab): re-delivers an existing
+     * "Resend this report": re-delivers an existing
      * agent_run's summary through the agent's configured channels. A stale
      * or forged run id (wrong agent, or none at all) is ignored, same as the
      * memory actions above.
@@ -647,8 +647,8 @@ final readonly class AgentsController
     /**
      * Everything the "Effective system prompt" preview and the "Memory" tab
      * need: assembled with the exact same SystemPromptFactory + cap logic the
-     * runtime uses, so the preview never lies (MYO-280 §1 acceptance
-     * criterion: "voir l'effet sur l'aperçu").
+     * runtime uses, so the preview never lies (the merchant
+     * must see the effect on the preview).
      *
      * @return array{0: string, 1: list<array<string, mixed>>, 2: array{includedCount: int, totalCount: int, droppedCount: int}, 3: string}
      */
@@ -685,7 +685,7 @@ final readonly class AgentsController
 
     /**
      * A preset whose `requiresModule` is not active is never hidden as a
-     * broken link (MYO-301): it stays visible but `available: false`, with an
+     * broken link: it stays visible but `available: false`, with an
      * `unavailableReason` the template shows instead of letting the merchant
      * click into a preset that would silently fail.
      *

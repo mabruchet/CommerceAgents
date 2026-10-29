@@ -1,7 +1,7 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
--- MYO-484: read-state table backing the notification center topbar
--- (MYO-481/483). No `read_at`/`acknowledged_at` existed anywhere before this
+-- read-state table backing the notification center topbar.
+-- No `read_at`/`acknowledged_at` existed anywhere before this
 -- -- an ack is per-admin, keyed by the source row it acknowledges
 -- (`agent_staged_change` or `agent_outbound_message`), never a 4th
 -- notification-producing table of its own (see BriefUrgencyClassifier reuse

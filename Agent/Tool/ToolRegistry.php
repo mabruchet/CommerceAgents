@@ -36,7 +36,7 @@ class ToolRegistry
     /**
      * Every call — granted, denied or failing — goes through here for both
      * the chat and MCP call sites, so this is also where the agent action
-     * audit log (MYO-286 item 4) is written: what an agent can write must be
+     * audit log is written: what an agent can write must be
      * traceable before its write capabilities are ever extended.
      */
     public function execute(string $name, array $args, ToolContext $ctx): array

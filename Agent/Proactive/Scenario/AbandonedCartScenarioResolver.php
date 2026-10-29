@@ -16,15 +16,14 @@ use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Plan MYO-236 scenario 4: the cart has been sitting non-empty and idle
+ * Scenario 4: the cart has been sitting non-empty and idle
  * since the last addition, within the same session. The cart is read live
  * from CartGatewayInterface — if it is empty by the time this resolves
  * (removed, or already checked out), there is nothing to reassure the
  * visitor about, and no message is sent.
  *
  * No coupon code is attached here: "un coupon panier abandonné" needs the
- * eligibility check the coupon tool of MYO-247 (Lot 2, in progress alongside
- * this lot) delivers. Wiring the promo-code half of scenario 4 to that tool
+ * eligibility check the coupon tool delivers. Wiring the promo-code half of scenario 4 to that tool
  * is left to whichever lot lands it, rather than re-deriving Thelia's coupon
  * condition matching here and risking two divergent implementations.
  */

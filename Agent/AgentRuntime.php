@@ -240,7 +240,7 @@ final readonly class AgentRuntime
         } catch (ToolException $exception) {
             return ['error' => $exception->getMessage()];
         } catch (\Throwable $exception) {
-            // MYO-382: a generic exception (e.g. a Thelia core service
+            // a generic exception (e.g. a Thelia core service
             // implicitly depending on a current HTTP request, absent in a
             // pure-CLI cron run) must fail this tool call, not the whole run.
             // Its message can hold a path or a query: the model only learns

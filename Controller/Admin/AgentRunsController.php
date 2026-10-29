@@ -29,7 +29,7 @@ use Thelia\Core\Translation\Translator;
 use Twig\Environment;
 
 /**
- * "Run history" screen (MYO-319/MYO-321): list + detail of `agent_run` rows,
+ * "Run history" screen: list + detail of `agent_run` rows,
  * the data half of the dashboard CTA the frontend ticket wires up separately.
  */
 final readonly class AgentRunsController
@@ -209,7 +209,7 @@ final readonly class AgentRunsController
     /**
      * A DONE run with a non-null `error` succeeded (no AgentEvent::ERROR was
      * raised) but recovered from at least one failed tool call along the way
-     * (MYO-373: e.g. the LLM tried an unknown tool) — that used to stay
+     * (e.g. the LLM tried an unknown tool) — that used to stay
      * buried in agent_action_log with the run itself badged plain "Success".
      * Surface it as a distinct warning badge instead of a silent success.
      *
@@ -232,7 +232,7 @@ final readonly class AgentRunsController
 
     /**
      * The technical (type, event_name) pair a trigger carries is never a
-     * {@see TriggerCatalog} code by itself (MYO-344:
+     * {@see TriggerCatalog} code by itself:
      * {@see TriggerCatalogMapping} is the single
      * source of truth for that mapping), so it goes through the reverse
      * lookup before it can be turned into a business label.

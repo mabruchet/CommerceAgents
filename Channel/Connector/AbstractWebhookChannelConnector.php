@@ -20,7 +20,7 @@ use Thelia\Domain\Webhook\WebhookUrlValidator;
 /**
  * Incoming-webhook send/test logic shared by every provider that accepts a
  * `{"text": "..."}` JSON body on an incoming webhook URL (Mattermost, Slack —
- * MYO-300 splits what used to be one generic 'webhook' connector into two
+ * splits what used to be one generic 'webhook' connector into two
  * named, registry-visible connectors so the BO screen doesn't force merchants
  * to know they share a wire format; only getCode()/getLabel() differ).
  */

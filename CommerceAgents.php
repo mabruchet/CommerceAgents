@@ -31,7 +31,7 @@ class CommerceAgents extends BaseModule
 
     public function update($currentVersion, $newVersion, ?ConnectionInterface $con = null): void
     {
-        // MYO-378: $currentVersion comes from Thelia\Module\ModuleManagement, which
+        // $currentVersion comes from Thelia\Module\ModuleManagement, which
         // persists the *target* module version to the `module` table before calling
         // update() rather than after -- and MySQL/MariaDB implicitly commit whatever
         // is pending in the current transaction as soon as a DDL statement (the ALTER/
@@ -80,7 +80,7 @@ class CommerceAgents extends BaseModule
         $servicesConfigurator->instanceof(Agent\Proactive\ProactiveScenarioResolverInterface::class)
             ->tag('commerce_agents.proactive_scenario_resolver');
 
-        // MYO-328: only the 5 concrete specialty panes implement this marker
+        // only the 5 concrete specialty panes implement this marker
         // (GenericResultsPane deliberately does not) -- it is wired as the
         // registry's separate, unconditional fallback argument instead (see
         // SpecialtyResultsPaneRegistry) so it can never race the specific
@@ -144,7 +144,7 @@ class CommerceAgents extends BaseModule
             ->autowire(true)->autoconfigure(true)
             ->arg('$lowStockThreshold', new Expression(\sprintf("service('%s').getLowStockThreshold()", $configServiceRef)));
 
-        // MYO-379: Comment is not part of the core `bin/install` module set, so a
+        // Comment is not part of the core `bin/install` module set, so a
         // freshly installed site can have CommerceAgents active without Comment.
         // nullOnInvalid() keeps the container compiling in that case instead of
         // crashing the whole site (BO/FO/console) on a missing service; the hook

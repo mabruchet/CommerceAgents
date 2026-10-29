@@ -1,6 +1,6 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
--- MYO-475: dedicated transactional e-mail for the newsletter opt-in
+-- dedicated transactional e-mail for the newsletter opt-in
 -- scenario (subscribe_to_newsletter tool / NewsletterOptinScenarioResolver).
 -- The coupon code only ever leaves the server through this e-mail, never in
 -- a JSON response or the chat conversation. Content lives directly in
@@ -9,7 +9,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- directory of its own to put .html/.txt files in. Delete-then-insert keeps
 -- this file safely replayable (see the comment on CommerceAgents::update()).
 --
--- MYO-524: this message has no template file, so MailerFactory::getParser()
+-- this message has no template file, so MailerFactory::getParser()
 -- falls back to ParserResolver::getDefaultParser() -- on this install that is
 -- TwigEngine (priority 10) over TheliaSmarty (priority 0), not Smarty. The
 -- original content below was Smarty syntax ({$var}, {config key="..."}),

@@ -8,8 +8,8 @@ namespace CommerceAgents\Agent\Proactive;
  * A proactive message ready to display in the front chat widget, produced by
  * a scenario resolver once real data confirms the signal deserves one.
  *
- * The coupon fields carry the "carte coupon" data contract from the MYO-245
- * UX spec (document ux-spec-proactive): $couponCode/$conditionLabel for the
+ * The coupon fields carry the "carte coupon" data contract from the
+ * UX spec: $couponCode/$conditionLabel for the
  * simple variant, $progressLabel/$progressPercent/$progressAria/$tiers for
  * the amount-tier variant (scenario 7). $couponCode is always a real,
  * already-matching Coupon code (never invented) — the tier data may
@@ -22,7 +22,7 @@ namespace CommerceAgents\Agent\Proactive;
  * ("Plus que 3 en stock") computed server-side from the real PSE quantity —
  * the widget only ever renders it, it never composes stock wording itself.
  *
- * $newsletterOptin (MYO-471/MYO-475) flags the opt-in-for-a-coupon card:
+ * $newsletterOptin flags the opt-in-for-a-coupon card:
  * unlike $couponCode, no code is ever attached here — it only reaches the
  * visitor by e-mail once they actually subscribe.
  */

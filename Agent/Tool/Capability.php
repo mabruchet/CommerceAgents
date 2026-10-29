@@ -7,7 +7,7 @@ namespace CommerceAgents\Agent\Tool;
 /**
  * Capability groups a configurable agent can be granted. Each tool requires
  * exactly one of them; a tool whose capability is not granted to the agent is
- * never exposed to the LLM (plan MYO-226 §3.4).
+ * never exposed to the LLM.
  */
 final class Capability
 {
@@ -23,7 +23,7 @@ final class Capability
     public const CHANNELS_SEND = 'channels.send';
 
     /**
-     * Admin-side "who is this customer" lookup (MYO-286 item 1), kept
+     * Admin-side "who is this customer" lookup, kept
      * distinct from CUSTOMER_READ (the front tool exposing the logged-in
      * customer's own profile) and from ORDERS_READ so an agent can be
      * granted one without the other.
@@ -31,21 +31,21 @@ final class Capability
     public const CUSTOMER_PROFILE_READ = 'customer.profile.read';
 
     /**
-     * Applying an existing coupon to an existing order (MYO-286 item 3).
+     * Applying an existing coupon to an existing order.
      * A write capability, so every grant of it is an approval of the core,
      * never a direct write.
      */
     public const ORDERS_WRITE = 'orders.write';
 
     /**
-     * Reading product reviews from the "Comment" module (MYO-301 preset).
+     * Reading product reviews from the "Comment" module.
      * Only meaningful when that module is active; the preset offering this
      * capability is hidden otherwise.
      */
     public const REVIEWS_READ = 'reviews.read';
 
     /**
-     * Drafting a reply to a product review (MYO-301 preset). A write
+     * Drafting a reply to a product review. A write
      * capability: the reply is always a proposal waiting for
      * approval, never published directly.
      */

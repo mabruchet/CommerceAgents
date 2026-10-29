@@ -9,7 +9,7 @@ namespace CommerceAgents\Channel;
  * are auto-tagged 'commerce_agents.channel_connector' (see
  * CommerceAgents::configureServices()) and picked up by
  * ChannelConnectorRegistry without any further wiring — a third-party module
- * only has to implement this interface (plan MYO-226 §3.6).
+ * only has to implement this interface.
  */
 interface ChannelConnectorInterface
 {

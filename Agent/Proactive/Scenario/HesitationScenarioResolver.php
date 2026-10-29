@@ -17,7 +17,7 @@ use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Plan MYO-236 scenario 3: the visitor spent too long on a product page, or
+ * Scenario 3: the visitor spent too long on a product page, or
  * opened the cart repeatedly without checking out. Real stock comes from
  * CatalogGatewayInterface (the same gateway GetProductDetailsTool uses), and
  * the shipping/returns reassurance only appears when the store actually has
