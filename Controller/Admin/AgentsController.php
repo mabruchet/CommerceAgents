@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
-use CommerceAgents\Agent\Llm\LlmClientFactory;
+use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Hook\Admin\AdminHookManager;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentMemory;
@@ -18,8 +18,6 @@ use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\AgentPresets;
 use CommerceAgents\Service\CapabilityCatalog;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Service\ModelCatalog;
-use CommerceAgents\Service\ModelChoice;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
@@ -42,11 +40,12 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Thelia\Domain\Order\Service\OrderStatusCatalog;
 use Twig\Environment;
 
 /**
- * "Agents IA" screen (plan MYO-227 §4): card list + empty state, and the
+ * "Agents IA" screen: card list + empty state, and the
  * create/edit form (wizard on create, plain sections on edit, §4.3).
  */
 final readonly class AgentsController
@@ -61,7 +60,6 @@ final readonly class AgentsController
         private SystemPromptFactory $systemPromptFactory,
         private AgentConfigService $configService,
         private AssistantLocaleResolver $localeResolver,
-        private ModelCatalog $modelCatalog,
         private CapabilityCatalog $capabilityCatalog,
         private TriggerCatalog $triggerCatalog,
         private OrderStatusCatalog $orderStatusCatalog,
@@ -70,6 +68,7 @@ final readonly class AgentsController
         private ModuleAvailabilityInterface $moduleAvailability,
         private SpecialtyResultsPaneRegistry $specialtyPaneRegistry,
         private ReportResendService $reportResendService,
+        private AiUsageRegistryInterface $usageRegistry,
     ) {
     }
 
@@ -92,10 +91,10 @@ final readonly class AgentsController
     }
 
     /**
-     * Per-agent page (MYO-325): a "Conversation" tab scoped to this agent
+     * Per-agent page: a "Conversation" tab scoped to this agent
      * (its own role prompt, memory and tools, via MerchantChatController's
      * generalized chat route) and an "Execution history" tab that links to
-     * the agent_run listing delivered by MYO-321, once that route exists.
+     * the agent_run listing (route `commerceagents_agents_runs`), once that route exists.
      */
     #[Route('/admin/module/CommerceAgents/agents/{id}', name: 'commerceagents_agents_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function show(int $id): Response
@@ -112,7 +111,7 @@ final readonly class AgentsController
         try {
             $runsUrl = $this->urlGenerator->generate('commerceagents_agents_runs', ['agentId' => $id]);
         } catch (RouteNotFoundException) {
-            // MYO-321 (Execution history route) has not shipped yet: the tab
+            // The execution history route may not exist: the tab
             // degrades to a neutral placeholder instead of a broken link.
             $runsUrl = null;
         }
@@ -124,8 +123,9 @@ final readonly class AgentsController
                 'id' => $definition->getId(),
                 'title' => $definition->getTitle(),
                 'description' => $definition->getDescription(),
+                'actingAdminLogin' => $this->agentManager->actingAdminLogin($definition),
             ],
-            'apiKeyConfigured' => $this->configService->getLlmConfig()->apiKey !== '',
+            'assistantActive' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'chatEndpoint' => $this->urlGenerator->generate('commerceagents_agents_chat', ['id' => $id]),
             'csrfToken' => $this->csrfTokenManager->getToken(MerchantChatController::CSRF_TOKEN_ID)->getValue(),
             'editUrl' => $this->urlGenerator->generate('commerceagents_agents_edit', ['id' => $id]),
@@ -139,9 +139,9 @@ final readonly class AgentsController
     }
 
     /**
-     * Compact, typed preview of the agent's last runs (MYO-325 §4): a status
+     * Compact, typed preview of the agent's last runs: a status
      * label and duration, never the raw agent_run row. "Open run history"
-     * (see show()) is where the full MYO-321 list/detail screen takes over.
+     * (see show()) is where the full list/detail screen takes over.
      *
      * @return list<array{startedAt: ?\DateTimeInterface, statusLabel: string, statusClass: string, durationLabel: ?string, showUrl: ?string}>
      */
@@ -154,11 +154,7 @@ final readonly class AgentsController
             ->limit($limit)
             ->find();
 
-        try {
-            $showUrlFor = fn (AgentRun $run): ?string => $this->urlGenerator->generate('commerceagents_agents_runs_show', ['id' => $run->getId()]);
-        } catch (RouteNotFoundException) {
-            $showUrlFor = static fn (): ?string => null;
-        }
+        $showUrlFor = fn (AgentRun $run): string => $this->urlGenerator->generate('commerceagents_agents_runs_show', ['id' => $run->getId()]);
 
         return array_map(fn (AgentRun $run): array => [
             'startedAt' => $run->getStartedAt(),
@@ -209,7 +205,7 @@ final readonly class AgentsController
     }
 
     /**
-     * The proposal-review screen (MYO-324) accepts `?agentId=` so the two
+     * The proposal-review screen accepts `?agentId=` so the two
      * presets that stage changes (review drafts, restock proposals) can send
      * the merchant straight to their own pending items instead of the whole
      * shop's queue. Every other agent has nothing staged there, so no link.
@@ -239,8 +235,6 @@ final readonly class AgentsController
             title: $preset !== null ? $this->translator->trans($preset['title'], [], 'commerceagents') : '',
             description: $preset !== null ? $this->translator->trans($preset['subtitle'], [], 'commerceagents') : '',
             rolePrompt: $preset !== null ? $preset['rolePrompt'] : '',
-            model: $this->defaultModelForTier($preset !== null ? $preset['tier'] : null),
-            monthlyBudgetUsd: null,
             enabled: true,
             capabilities: $preset !== null ? $preset['capabilities'] : [],
             triggers: $preset !== null ? $preset['triggers'] : [],
@@ -283,10 +277,6 @@ final readonly class AgentsController
             title: $definition->getTitle(),
             description: (string) $definition->getDescription(),
             rolePrompt: (string) $definition->getRolePrompt(),
-            model: $definition->getModel() !== null && $definition->getModel() !== ''
-                ? self::composeModelValue($definition->getProvider() ?? $this->configService->getProvider(), $definition->getModel())
-                : '',
-            monthlyBudgetUsd: $definition->getMonthlyBudgetUsd() !== null ? (float) $definition->getMonthlyBudgetUsd() : null,
             enabled: (bool) $definition->getEnabled(),
             capabilities: $data['capabilities'],
             triggers: $triggers,
@@ -379,18 +369,13 @@ final readonly class AgentsController
         }
 
         $id = (int) $request->request->get('agent_id', 0);
-        $eurBudget = trim((string) $request->request->get('monthly_budget_eur', ''));
         $submitAction = (string) $request->request->get('submit_action', 'keep');
-        [$modelProvider, $modelId] = self::splitModelValue((string) $request->request->get('model', ''));
 
         $definition = $this->agentManager->save($id > 0 ? $id : null, [
             'title' => trim((string) $request->request->get('title')) ?: 'Nouvel agent',
             'description' => trim((string) $request->request->get('description', '')),
             'rolePrompt' => (string) $request->request->get('role_prompt', ''),
             'presetCode' => (string) $request->request->get('preset_code', '') ?: null,
-            'model' => $modelId,
-            'provider' => $modelProvider,
-            'monthlyBudgetUsd' => $eurBudget !== '' ? ModelCatalog::toUsd((float) str_replace(',', '.', $eurBudget), 'EUR') : null,
             'enabled' => $submitAction === 'pause' ? false : ($submitAction === 'activate' || $request->request->get('enabled') === '1'),
             'capabilities' => array_values(array_intersect((array) $request->request->all('capabilities'), array_column($this->capabilityCatalog->all(), 'code'))),
             'triggers' => $this->parseTriggers($request),
@@ -434,7 +419,7 @@ final readonly class AgentsController
     }
 
     /**
-     * "Resend this report" (MYO-335, Results tab): re-delivers an existing
+     * "Resend this report": re-delivers an existing
      * agent_run's summary through the agent's configured channels. A stale
      * or forged run id (wrong agent, or none at all) is ignored, same as the
      * memory actions above.
@@ -539,50 +524,6 @@ final readonly class AgentsController
         return $channels;
     }
 
-    /**
-     * The model picker posts one value for two pieces of data: which model,
-     * from which provider (MYO-421 — several providers can publish models
-     * with unrelated ids, so the provider can never be inferred back from
-     * the model id alone).
-     */
-    private static function composeModelValue(string $provider, string $modelId): string
-    {
-        return $provider.':'.$modelId;
-    }
-
-    /**
-     * @return array{0: string, 1: string} [provider, modelId] — provider is '' when the field is empty (inherit) or predates this format
-     */
-    private static function splitModelValue(string $raw): array
-    {
-        if (!str_contains($raw, ':')) {
-            return ['', $raw];
-        }
-
-        [$provider, $modelId] = explode(':', $raw, 2);
-
-        return [$provider, $modelId];
-    }
-
-    /**
-     * Every model the agent form may offer (MYO-421 AC1): the shop's own
-     * active provider (kept whether or not its key is filled in yet, so the
-     * form is never empty before the merchant visits the Providers tab) plus
-     * every other provider with a configured API key (AC3 — an unusable
-     * provider is never offered).
-     *
-     * @return ModelChoice[]
-     */
-    private function activeModelChoices(): array
-    {
-        $shopProvider = $this->configService->getProvider();
-
-        return array_values(array_filter(
-            $this->modelCatalog->getSelectableModels(),
-            fn (ModelChoice $choice): bool => $choice->provider === $shopProvider || $this->configService->hasApiKey($choice->provider),
-        ));
-    }
-
     private static function timeToCron(string $time): string
     {
         [$hour, $minute] = array_pad(explode(':', $time), 2, '0');
@@ -600,24 +541,6 @@ final readonly class AgentsController
         return \sprintf('%02d:%02d', (int) $parts[1], (int) $parts[0]);
     }
 
-    private function defaultModelForTier(?string $tier): string
-    {
-        if ($tier === null) {
-            return '';
-        }
-        $provider = $this->configService->getProvider();
-        // A preset always suggests a model of the shop's own provider (MYO-228
-        // decision, kept as-is by MYO-421): other providers only ever get
-        // *added* to the picker, they never replace this default.
-        foreach ($this->modelCatalog->getSelectableModels($provider) as $choice) {
-            if ($choice->tier === $tier) {
-                return self::composeModelValue($provider, $choice->modelId);
-            }
-        }
-
-        return '';
-    }
-
     /**
      * @param list<string>               $capabilities
      * @param list<array<string, mixed>> $triggers
@@ -631,8 +554,6 @@ final readonly class AgentsController
         string $title,
         string $description,
         string $rolePrompt,
-        string $model,
-        ?float $monthlyBudgetUsd,
         bool $enabled,
         array $capabilities,
         array $triggers,
@@ -642,26 +563,10 @@ final readonly class AgentsController
         ?string $presetCode = null,
         ?AgentDefinition $definition = null,
     ): array {
-        $shopProvider = $this->configService->getProvider();
-        $shopDefault = null;
-        // Computed from the unfiltered catalog: the "shop default" inherit
-        // option must resolve to the actual configured default even when
-        // that provider's key isn't filled in yet (activeModelChoices() may
-        // legitimately exclude other, key-less providers below).
-        foreach ($this->modelCatalog->getSelectableModels() as $choice) {
-            if ($choice->provider === $shopProvider && $choice->isDefault) {
-                $shopDefault = (array) $choice;
-                break;
-            }
-        }
-        $modelChoices = array_map(static fn (ModelChoice $c): array => (array) $c, $this->activeModelChoices());
-
         $orderStatuses = array_map(
             static fn ($status): array => ['id' => $status->getId(), 'title' => $status->getTitle()],
             $this->orderStatusCatalog->all(),
         );
-
-        $eurBudget = $monthlyBudgetUsd !== null ? round($monthlyBudgetUsd * ModelCatalog::usdToEurRate(), 2) : null;
 
         $triggersByType = [
             TriggerCatalog::CART_ABANDONED => ['checked' => false, 'hours' => 24],
@@ -707,8 +612,6 @@ final readonly class AgentsController
                 'title' => $title,
                 'description' => $description,
                 'rolePrompt' => $rolePrompt,
-                'model' => $model,
-                'monthlyBudgetEur' => $eurBudget,
                 'enabled' => $enabled,
                 'capabilities' => $capabilities,
                 'triggers' => $triggersByType,
@@ -716,9 +619,6 @@ final readonly class AgentsController
             ],
             'startAtStep' => $startAtStep,
             'presets' => $this->presetsForDisplay(),
-            'modelChoices' => $modelChoices,
-            'shopDefaultChoice' => $shopDefault,
-            'modelPricedAt' => $this->modelCatalog->latestPricedAt('mistral')?->format('d/m/Y') ?? (new \DateTimeImmutable())->format('d/m/Y'),
             'orderStatuses' => $orderStatuses,
             'capabilitiesCatalog' => $this->capabilityCatalog->all(),
             'triggerCatalog' => $this->triggerCatalog->all(),
@@ -743,8 +643,8 @@ final readonly class AgentsController
     /**
      * Everything the "Effective system prompt" preview and the "Memory" tab
      * need: assembled with the exact same SystemPromptFactory + cap logic the
-     * runtime uses, so the preview never lies (MYO-280 §1 acceptance
-     * criterion: "voir l'effet sur l'aperçu").
+     * runtime uses, so the preview never lies (the merchant
+     * must see the effect on the preview).
      *
      * @return array{0: string, 1: list<array<string, mixed>>, 2: array{includedCount: int, totalCount: int, droppedCount: int}, 3: string}
      */
@@ -781,7 +681,7 @@ final readonly class AgentsController
 
     /**
      * A preset whose `requiresModule` is not active is never hidden as a
-     * broken link (MYO-301): it stays visible but `available: false`, with an
+     * broken link: it stays visible but `available: false`, with an
      * `unavailableReason` the template shows instead of letting the merchant
      * click into a preset that would silently fail.
      *

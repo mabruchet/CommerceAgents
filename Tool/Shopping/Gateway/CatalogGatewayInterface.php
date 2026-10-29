@@ -9,10 +9,13 @@ use CommerceAgents\Agent\Tool\ToolContext;
 interface CatalogGatewayInterface
 {
     /**
-     * @return array{products: list<array>, matchedCategory: array|null} each product:
-     *                                                                   {id, ref, title, description, categories, price, promoPrice, currency,
-     *                                                                   url, imageUrl, inStock} — taxed prices in session currency, promoPrice
-     *                                                                   null unless the product is actually discounted
+     * Each product carries taxed prices in session currency, promoPrice null unless the
+     * product is actually discounted.
+     *
+     * @return array{products: list<array{id: int, ref: string, title: string, description: string,
+     *               categories: list<string>, price: ?float, promoPrice: ?float, currency: ?string,
+     *               url: ?string, imageUrl: ?string, inStock: bool}>,
+     *               matchedCategory: array{id: int, title: string, url: string|null, productCount: int}|null}
      */
     public function searchProducts(
         ?string $query,
@@ -45,9 +48,10 @@ interface CatalogGatewayInterface
     ): array;
 
     /**
-     * @return array|null {id, ref, title, description, categories, url, imageUrl,
-     *                    pses: [{id, ref, isDefault, attributes, label, price,
-     *                    promoPrice, stock, inStock, imageUrl}]}
+     * @return array{id: int, ref: string, title: string, description: string, categories: list<string>,
+     *               price: ?float, promoPrice: ?float, currency: ?string, url: ?string, imageUrl: ?string, inStock: bool,
+     *               pses: list<array{id: int, ref: string, isDefault: bool, attributes: array<string, string>, label: string,
+     *               price: ?float, promoPrice: ?float, stock: float, inStock: bool, imageUrl: ?string}>}|null
      */
     public function getProductDetails(int $productId, ToolContext $ctx): ?array;
 

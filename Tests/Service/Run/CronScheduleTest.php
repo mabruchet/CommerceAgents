@@ -19,6 +19,9 @@ class CronScheduleTest extends TestCase
         $this->assertSame($expected, $next->format('Y-m-d H:i'));
     }
 
+    /**
+     * @return array<string, array{string, string, string}> label => [cron expression, start date, expected next run]
+     */
     public static function expressions(): array
     {
         return [

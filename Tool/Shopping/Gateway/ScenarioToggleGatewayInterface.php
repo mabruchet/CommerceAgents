@@ -12,7 +12,7 @@ namespace CommerceAgents\Tool\Shopping\Gateway;
 interface ScenarioToggleGatewayInterface
 {
     /**
-     * MYO-475/MYO-471 T7: off by default. See
+     * Off by default. See
      * AgentConfigService::isNewsletterOptinScenarioEnabled() for why.
      */
     public function isNewsletterOptinScenarioEnabled(): bool;

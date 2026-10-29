@@ -25,7 +25,7 @@ function loadFactory(config, storage, windowExtras) {
         setItem(key, value) { this.store[key] = value; },
         removeItem(key) { delete this.store[key]; },
     };
-    // MYO-236 Lot 3 instrumentation reads window.location / window.CommerceAgentsPageContext:
+    // instrumentation reads window.location / window.CommerceAgentsPageContext:
     // the source is wrapped as `new Function('window', source)`, so `window` inside it is this
     // object, not Node's (nonexistent) global — tests inject what they need through windowExtras.
     const fakeWindow = Object.assign({ location: { pathname: '/', origin: 'https://shop.example' } }, windowExtras || {});
@@ -43,7 +43,7 @@ function component(config, saved, windowExtras) {
     }
     widget.readConfig();
     widget.restore();
-    // MYO-479/493: real Alpine usage always runs init() before anything else,
+    // real Alpine usage always runs init() before anything else,
     // which is what seeds currentPath from window.location.pathname. These
     // helper-level tests call methods directly without the full init() (its
     // $watch/DOM side effects are out of scope here), so mirror just that one
@@ -105,7 +105,7 @@ test('a product search becomes a product block and feeds the sidebar', () => {
     const widget = component({});
     const products = [1, 2, 3, 4, 5].map((id) => ({ id: id, title: 'P' + id, price: 10 }));
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: products } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: products } });
 
     assert.equal(widget.messages.length, 1);
     assert.equal(widget.messages[0].kind, 'products');
@@ -117,7 +117,7 @@ test('a product search becomes a product block and feeds the sidebar', () => {
 test('an empty product search adds no block', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: [] } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: [] } });
 
     assert.equal(widget.messages.length, 0);
     assert.equal(widget.highlights.length, 0);
@@ -140,7 +140,7 @@ test('a cart tool result refreshes the cart preview', () => {
 test('a navigation tool result never leaves the store origin', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'open_page', result: { navigation: { url: '/cart' } } });
+    widget.pushToolBlock({ name: 'commerceagents_open_page', result: { navigation: { url: '/cart' } } });
 
     assert.equal(widget.pendingNavigationUrl, '/cart');
     assert.equal(widget.messages.length, 0);
@@ -327,7 +327,7 @@ test('an empty conversation has nothing to summarise', () => {
 
 function detailsPayload(variants) {
     return {
-        name: 'get_product_details',
+        name: 'commerceagents_get_product_details',
         result: {
             product: {
                 id: 1, title: 'Horatio', url: '/horatio.html', currency: 'EUR',
@@ -365,7 +365,7 @@ test('a product with a single variant stays a plain product card', () => {
 test('a product with no variant at all still renders', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'get_product_details', result: { product: { id: 1, title: 'Horatio' } } });
+    widget.pushToolBlock({ name: 'commerceagents_get_product_details', result: { product: { id: 1, title: 'Horatio' } } });
 
     assert.equal(widget.messages[0].kind, 'products');
 });
@@ -405,7 +405,7 @@ test('an option search shows the matching variants, not whole products', () => {
     const widget = component({ i18n: { optionResults: 'Déclinaisons correspondant à' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             count: 2,
             matched_option: { id: 3, title: 'Orange', attribute: 'Couleur', variantCount: 11 },
@@ -428,7 +428,7 @@ test('an option search feeds the sidebar with the product behind each variant', 
     const widget = component({});
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             matched_option: { id: 3, title: 'Orange' },
             variants: [
@@ -445,7 +445,7 @@ test('an option search feeds the sidebar with the product behind each variant', 
 test('an option search with nothing matching leaves the thread alone', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { count: 0, variants: [], matched_option: null, unknown_option: 'fluo' } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { count: 0, variants: [], matched_option: null, unknown_option: 'fluo' } });
 
     assert.equal(widget.messages.length, 0);
 });
@@ -634,7 +634,7 @@ test('a feature search is captioned by its material, not by a category', () => {
     const widget = component({ i18n: { inCategory: 'Dans la catégorie' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: {
             count: 1,
             products: [{ id: 3, title: 'Stacy' }],
@@ -650,7 +650,7 @@ test('a category fallback keeps its own caption', () => {
     const widget = component({ i18n: { inCategory: 'Dans la catégorie' } });
 
     widget.pushToolBlock({
-        name: 'search_products',
+        name: 'commerceagents_search_products',
         result: { products: [{ id: 3, title: 'Stacy' }], matched_category: { id: 3, title: 'Chaises' }, matched_feature: null },
     });
 
@@ -660,7 +660,7 @@ test('a category fallback keeps its own caption', () => {
 test('a plain search has no caption', () => {
     const widget = component({});
 
-    widget.pushToolBlock({ name: 'search_products', result: { products: [{ id: 3, title: 'Stacy' }] } });
+    widget.pushToolBlock({ name: 'commerceagents_search_products', result: { products: [{ id: 3, title: 'Stacy' }] } });
 
     assert.equal(widget.productsCaption(widget.messages[0]), '');
 });
@@ -737,7 +737,7 @@ test('a section heading that names no product keeps its numbering', () => {
     assert.equal(shown.includes('586,80'), false);
 });
 
-// ---------- MYO-236 Lot 3: proactive signal instrumentation ----------
+// ---------- proactive signal instrumentation ----------
 
 function stubFetch(responsePayload, responseOptions) {
     const calls = [];
@@ -790,10 +790,10 @@ test('the server response ({scenario, text, card}, not {message}) is what actual
 
     await widget.triggerHesitation(42);
 
-    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 5 en stock.', card: null });
+    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 5 en stock.', notice: null, card: null });
 });
 
-test('triggerFirstVisit sends the first_visit signal once per session (MYO-470, F1 welcome coupon)', async () => {
+test('triggerFirstVisit sends the first_visit signal once per session (F1 welcome coupon)', async () => {
     const calls = stubFetch();
     const widget = component({ locale: 'fr_FR' });
 
@@ -808,7 +808,7 @@ test('triggerFirstVisit sends the first_visit signal once per session (MYO-470, 
     assert.equal(calls.length, 1, 'a later call within the same session must not call the server again');
 });
 
-test('a chat-driven add_to_cart also emits the add_to_cart proactive signal (MYO-470, F2/F3)', () => {
+test('a chat-driven add_to_cart also emits the add_to_cart proactive signal', () => {
     const calls = stubFetch();
     const widget = component({ cart: { items: [], totalTaxedAmount: 0, currency: 'EUR', itemCount: 0 } });
 
@@ -926,7 +926,7 @@ test('a native add-to-cart bumps the local item count so an idle check right aft
     assert.equal(widget.cart.itemCount, 1);
 });
 
-test('a native add-to-cart (real shop button) emits the add_to_cart proactive signal (MYO-470)', () => {
+test('a native add-to-cart (real shop button) emits the add_to_cart proactive signal', () => {
     const calls = stubFetch();
     const widget = component({ locale: 'fr_FR', cart: { items: [], totalTaxedAmount: 0, currency: 'EUR', itemCount: 0 } });
     widget.recordCartActivity = () => {};
@@ -971,8 +971,19 @@ test('a proactive message shows as a floating card when the widget is closed', (
 
     widget.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.');
 
-    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 3 en stock.', card: null });
+    assert.deepEqual(widget.proactive, { scenario: 'hesitation', text: 'Il reste 3 en stock.', notice: null, card: null });
     assert.equal(widget.messages.length, 0);
+});
+
+test('the AI notice of the server travels with the proactive message, floating or in the thread', () => {
+    const floating = component({ locale: 'fr_FR' });
+    floating.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.', null, 'Vous échangez avec un assistant IA.');
+    assert.equal(floating.proactive.notice, 'Vous échangez avec un assistant IA.');
+
+    const open = component({ locale: 'fr_FR' });
+    open.state = 'open';
+    open.receiveProactiveMessage('hesitation', 'Il reste 3 en stock.', null, 'Vous échangez avec un assistant IA.');
+    assert.equal(open.messages[0].notice, 'Vous échangez avec un assistant IA.');
 });
 
 test('a proactive message with a card (scenario 4 relaunch, once a coupon exists) carries it through', () => {
@@ -982,7 +993,7 @@ test('a proactive message with a card (scenario 4 relaunch, once a coupon exists
     widget.receiveProactiveMessage('cart_abandoned_session', 'Votre panier vous attend.', card);
 
     // The coupon card gets its local widget state (applying/applied/error)
-    // seeded on arrival (MYO-263), on top of whatever the server sent.
+    // seeded on arrival, on top of whatever the server sent.
     assert.deepEqual(widget.proactive.card, {
         type: 'coupon',
         data: { code: 'PANIER10', applying: false, applied: false, appliedDiscount: null, error: null },
@@ -1028,7 +1039,7 @@ test('applyCoupon surfaces the server error message and stays reusable', async (
     assert.equal(cardData.error, "Ce code n'est plus valide");
 });
 
-test('prepareCard seeds the newsletter opt-in card with local widget state (T7, MYO-476)', () => {
+test('prepareCard seeds the newsletter opt-in card with local widget state', () => {
     const widget = component({ locale: 'fr_FR' });
     const card = { type: 'newsletter_optin', data: { conditionLabel: 'Recevez -10% par e-mail' } };
 

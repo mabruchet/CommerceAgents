@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Service;
 
-use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Model\AgentCapability;
 use CommerceAgents\Model\AgentCapabilityQuery;
 use CommerceAgents\Model\AgentChannel;
@@ -19,34 +18,35 @@ use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\CronSchedule;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Psr\Log\LoggerInterface;
+use Thelia\Model\AdminQuery;
 
 /**
  * Back-office CRUD for configurable agents (agent_definition + its
- * capabilities/triggers/channels, schema delivered by MYO-229). Read side
- * feeds the "Agents IA" list (plan MYO-227 §4.1); write side is the wizard
+ * capabilities/triggers/channels). Read side
+ * feeds the "Agents IA" list; write side is the wizard
  * and edit screens (§4.3).
  */
 final readonly class AgentDefinitionManager
 {
-    /** Channel connectors selectable in the wizard, matching ChannelConnectorRegistry codes (MYO-300). */
+    /** Channel connectors selectable in the wizard, matching ChannelConnectorRegistry codes. */
     public const CHANNEL_CONNECTORS = ['mail', 'mattermost', 'slack'];
 
     /** Connectors announced but not selectable yet (V2). */
     public const CHANNEL_CONNECTORS_SOON = ['telegram'];
 
-    /** Server-side backstop for the role/override prompt field cap shown in the UI (MYO-280 §3). */
+    /** Server-side backstop for the role/override prompt field cap shown in the UI. */
     public const MAX_ROLE_PROMPT_CHARS = 8000;
 
     public function __construct(
-        private ModelCatalog $modelCatalog,
         private TriggerCatalog $triggerCatalog,
         private AgentRunQueue $runQueue,
         private LoggerInterface $logger,
+        private ActingAdminRecorder $actingAdmin,
     ) {
     }
 
     /**
-     * True since MYO-300 shipped the central channel connector settings panel:
+     * True now that the central channel connector settings panel:
      * the wizard step renders real channel checkboxes instead of the "coming
      * soon" placeholder. Settings themselves are configured once, centrally,
      * via ChannelConnectorConfigService — not per agent_channel row.
@@ -92,7 +92,6 @@ final readonly class AgentDefinitionManager
             'protected' => \in_array($definition->getCode(), AgentDefinitionSeeder::PROTECTED_CODES, true),
             'triggerChips' => array_map(fn (AgentTrigger $t): array => $this->triggerChip($t), $triggers),
             'channelChips' => array_map(fn (AgentChannel $c): array => $this->channelChip($c), $channels),
-            'modelChip' => $this->modelChip($definition),
             'lastRun' => $lastRun !== null ? $this->lastRunSummary($lastRun) : null,
         ];
     }
@@ -100,7 +99,7 @@ final readonly class AgentDefinitionManager
     /**
      * The protected shopping/merchant assistants are agent_definition rows
      * too (AgentDefinitionSeeder): this is how the chat controllers reach
-     * their editable override and memory (plan MYO-280 §1).
+     * their editable override and memory.
      */
     public function findByCode(string $code): ?AgentDefinition
     {
@@ -150,13 +149,11 @@ final readonly class AgentDefinitionManager
      * form-driven admin screen; agent_run history is untouched).
      *
      * @param array{
-     *     title: string, description: string, rolePrompt: string, model: string,
-     *     monthlyBudgetUsd: ?float, enabled: bool,
+     *     title: string, description: string, rolePrompt: string, enabled: bool,
      *     capabilities: list<string>,
      *     triggers: list<array{type: string, cronExpression?: ?string, eventName?: ?string, conditions?: ?array<string, mixed>}>,
      *     channels: list<array{connectorCode: string, enabled: bool}>,
      *     presetCode?: ?string,
-     *     provider?: ?string,
      * } $data
      */
     public function save(?int $id, array $data): AgentDefinition
@@ -170,7 +167,7 @@ final readonly class AgentDefinitionManager
         if ($isNew) {
             $definition = new AgentDefinition();
             $definition->setCode($this->generateCode($data['title']));
-            // Recorded once at creation so "Reset to preset" (MYO-280 §1) knows
+            // Recorded once at creation so "Reset to preset" knows
             // which AgentPresets entry to restore, whatever is typed afterwards.
             $presetCode = $data['presetCode'] ?? null;
             $definition->setPresetCode($presetCode !== null && AgentPresets::find($presetCode) !== null ? $presetCode : null);
@@ -180,10 +177,10 @@ final readonly class AgentDefinitionManager
             ->setTitle($data['title'])
             ->setDescription($data['description'])
             ->setRolePrompt(mb_substr($data['rolePrompt'], 0, self::MAX_ROLE_PROMPT_CHARS))
-            ->setModel($data['model'] !== '' ? $data['model'] : null)
-            ->setProvider($data['model'] !== '' ? $this->resolveProvider($data['provider'] ?? null) : null)
-            ->setMonthlyBudgetUsd($data['monthlyBudgetUsd'] !== null ? (string) $data['monthlyBudgetUsd'] : null)
             ->setEnabled($data['enabled'] ? 1 : 0);
+        // The agent acts for the administrator who saves it: its scheduled and triggered runs are offered his
+        // tools, read at each call. Nobody logged in (a command, the demo seed) leaves the column as it is.
+        $this->actingAdmin->record($definition);
         $definition->save();
 
         $this->replaceCapabilities($definition, $data['capabilities']);
@@ -193,10 +190,31 @@ final readonly class AgentDefinitionManager
         return $definition;
     }
 
+    /**
+     * The login of the administrator the agent acts for, null when it has none (an agent saved before the
+     * module knew about it, or whose administrator was deleted): the screen of the agent warns about it.
+     */
+    public function actingAdminLogin(AgentDefinition $definition): ?string
+    {
+        $adminId = $definition->getActingAdminId();
+
+        return null === $adminId ? null : AdminQuery::create()->findPk($adminId)?->getLogin();
+    }
+
     public function toggle(int $id): AgentDefinition
     {
         $definition = $this->requireDefinition($id);
-        $definition->setEnabled($definition->getEnabled() ? 0 : 1)->save();
+
+        return $this->setEnabled($definition, !$definition->getEnabled());
+    }
+
+    /**
+     * Switching an agent on or off changes what it does: the administrator who does it becomes the one it acts for.
+     */
+    public function setEnabled(AgentDefinition $definition, bool $enabled): AgentDefinition
+    {
+        $this->actingAdmin->record($definition);
+        $definition->setEnabled($enabled ? 1 : 0)->save();
 
         return $definition;
     }
@@ -213,18 +231,6 @@ final readonly class AgentDefinitionManager
     public function runNow(int $id, ?int $adminId): AgentRun
     {
         return $this->runQueue->enqueueManual($this->requireDefinition($id), [], $adminId);
-    }
-
-    /**
-     * The wizard/edit form always submits the provider alongside its model
-     * (MYO-421): an absent or forged value falls back to the module default
-     * rather than silently persisting garbage.
-     */
-    private function resolveProvider(?string $provider): string
-    {
-        return $provider !== null && \in_array($provider, LlmClientFactory::PROVIDERS, true)
-            ? $provider
-            : LlmClientFactory::DEFAULT_PROVIDER;
     }
 
     private function requireDefinition(int $id): AgentDefinition
@@ -276,7 +282,7 @@ final readonly class AgentDefinitionManager
      * Seeds next_run_at at creation (and on every cron_expression change,
      * since replaceTriggers() always recreates the row) so a fresh cron
      * trigger is picked up by AgentRunQueue::enqueueDueCronRuns() on the next
-     * drain instead of staying NULL forever (MYO-304). Same computation
+     * drain instead of staying NULL forever. Same computation
      * AgentRunQueue::advanceSchedule() uses to roll the schedule forward.
      */
     private function nextRunAt(?string $cronExpression, \DateTimeImmutable $now): ?\DateTime
@@ -349,21 +355,6 @@ final readonly class AgentDefinitionManager
         $code = $channel->getConnectorCode();
 
         return ['icon' => $icons[$code] ?? 'bi-broadcast', 'label' => $labels[$code] ?? $code];
-    }
-
-    /**
-     * @return ?array{icon: string, label: string}
-     */
-    private function modelChip(AgentDefinition $definition): ?array
-    {
-        $modelId = $definition->getModel();
-        if ($modelId === null || $modelId === '') {
-            return null;
-        }
-
-        $model = $this->modelCatalog->find($definition->getProvider() ?? LlmClientFactory::DEFAULT_PROVIDER, $modelId);
-
-        return ['icon' => 'bi-cpu', 'label' => $model !== null ? ($model->getName() ?: $modelId) : $modelId];
     }
 
     /**

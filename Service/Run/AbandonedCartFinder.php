@@ -10,13 +10,13 @@ use Thelia\Model\CartQuery;
 use Thelia\Model\OrderQuery;
 
 /**
- * Carts old enough to count as abandoned (plan MYO-226 §3.3 point 4: "paniers
- * datés"), for the `abandoned_cart` cron trigger. A cart already converted to
+ * Carts old enough to count as abandoned (carts
+ * older than a given age), for the `abandoned_cart` cron trigger. A cart already converted to
  * an order is never abandoned, even if nobody touched it since.
  *
- * A guest cart (no `customer_id`) is never returned either (MYO-363): there
+ * A guest cart (no `customer_id`) is never returned either: there
  * is no legitimate way to identify who to relaunch, and every tool that
- * could reach a real customer -- `get_customer_profile`,
+ * could reach a real customer -- `commerceagents_get_customer_profile`,
  * `send_email_to_customer` -- requires a `customer_id`. Enqueuing it anyway
  * would only invite the agent to guess one.
  */

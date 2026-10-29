@@ -5,44 +5,16 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\FakeCartGateway;
 use CommerceAgents\Tool\Shopping\AddToCartTool;
-use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetCartTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeCartGateway implements CartGatewayInterface
-{
-    public array $lastAdd = [];
-    public int $getCartCalls = 0;
-
-    public function __construct(private readonly array $cartState = ['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0])
-    {
-    }
-
-    public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
-    {
-        $this->lastAdd = [
-            'productId' => $productId,
-            'productSaleElementsId' => $productSaleElementsId,
-            'quantity' => $quantity,
-        ];
-
-        return $this->cartState;
-    }
-
-    public function getCart(ToolContext $ctx): array
-    {
-        ++$this->getCartCalls;
-
-        return $this->cartState;
-    }
-}
 
 class CartToolsTest extends TestCase
 {
     public function testAddToCartDelegatesAndReturnsCartState(): void
     {
-        $gateway = new FakeCartGateway(['items' => [['productId' => 3]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1]);
+        $gateway = new FakeCartGateway(['items' => [['productId' => 3, 'title' => 'Chaise', 'quantity' => 1, 'unitTaxedPrice' => 49.9, 'totalTaxedPrice' => 49.9]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1]);
         $tool = new AddToCartTool($gateway);
 
         $result = $tool->execute(['product_id' => 3, 'quantity' => 2], new ToolContext());
@@ -86,7 +58,7 @@ class CartToolsTest extends TestCase
 
     public function testGetCartDelegates(): void
     {
-        $gateway = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0]);
+        $gateway = new FakeCartGateway(['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0]);
         $tool = new GetCartTool($gateway);
 
         $result = $tool->execute([], new ToolContext());

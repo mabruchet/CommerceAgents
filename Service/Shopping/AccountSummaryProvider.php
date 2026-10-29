@@ -26,6 +26,9 @@ final readonly class AccountSummaryProvider
     ) {
     }
 
+    /**
+     * @return array{loggedIn: bool, loginUrl: string, registerUrl: string}
+     */
     public function forAnonymous(): array
     {
         return [
@@ -35,10 +38,15 @@ final readonly class AccountSummaryProvider
         ];
     }
 
+    /**
+     * @return array{loggedIn: bool, accountUrl: string, ordersUrl: string,
+     *               orders: list<array{ref: string, date: ?string, status: string, statusCode: string, totalAmount: float, currency: string, url: string}>,
+     *               firstName?: string}
+     */
     public function forCustomer(int $customerId, string $locale): array
     {
         $ctx = new ToolContext(customerId: $customerId, locale: $locale);
-        // MYO-282 §5.2: firstName only, never a fallback to email or last name.
+        // firstName only, never a fallback to email or last name.
         $firstName = trim((string) ($this->customerGateway->getProfile($customerId, $locale)['firstName'] ?? ''));
 
         return array_filter([

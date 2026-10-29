@@ -8,15 +8,20 @@ use CommerceAgents\Model\AgentActionLog;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Model\AgentStagedChange;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Run history" screen (MYO-319/MYO-321): the
+ * End-to-end coverage of the "Run history" screen: the
  * `agent_run` list with its agent/status filters, and the detail page that
  * surfaces the full summary/error plus anything linked via conversation_id.
  */
@@ -90,7 +95,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
     {
         $agent = $this->createAgentDefinition('Failing agent');
         // Longer than the ~150 char excerpt shown on the list page: the
-        // detail page must not truncate it (MYO-321 §2 acceptance criterion).
+        // detail page must not truncate it.
         $longError = trim(str_repeat('boom ', 60));
         $run = $this->createRun($agent, AgentRunQueue::STATUS_FAILED, new \DateTimeImmutable('-5 minutes'), error: $longError);
 
@@ -101,7 +106,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-373: a run that recovers from a failed tool call (e.g. the LLM
+     * a run that recovers from a failed tool call (e.g. the LLM
      * tried an unknown tool) still finishes STATUS_DONE with `error` set to
      * the recovered warning — the list must not badge it as a plain,
      * indistinguishable "Success" the way it used to.
@@ -124,6 +129,19 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         self::assertStringNotContainsString('text-bg-danger', $rowWithWarning);
     }
 
+    public function testDetailPageHidesAProposalFromAnAdministratorWithoutTheRightOfItsTool(): void
+    {
+        $agent = $this->createAgentDefinition('Hidden proposal agent');
+        $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: 'Done');
+        ApprovalRows::create('commerceagents_update_stock', 'product_sale_elements:77', ['quantity' => 3], ['quantity' => 10], correlationId: ToolApprovals::runCorrelation($run->getId()))
+            ->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        self::assertStringNotContainsString('product_sale_elements:77', (string) $this->client->getResponse()->getContent());
+    }
+
     public function testDetailPageShowsTheFullSummaryAndLinkedActionsAndChanges(): void
     {
         $agent = $this->createAgentDefinition('Summary agent');
@@ -134,7 +152,7 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: $longSummary, conversationId: $conversation->getId());
 
         (new AgentActionLog())
-            ->setToolName('get_customer_orders')
+            ->setToolName('commerceagents_get_customer_orders')
             ->setStatus('success')
             ->setChannel('agent')
             ->setConversationId($conversation->getId())
@@ -142,14 +160,23 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
             ->setArguments(json_encode(['customerId' => 42], \JSON_THROW_ON_ERROR))
             ->save($this->getPropelConnection());
 
-        (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('pse_stock')
-            ->setTargetId(7)
-            ->setPayloadBefore(json_encode(['quantity' => 3], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['quantity' => 10], \JSON_THROW_ON_ERROR))
+        (new AiToolApproval())
+            ->setToolName('commerceagents_update_stock')
+            ->setModule('commerceagents')
+            ->setAclResource('admin.product')
+            ->setAclAccess('update')
+            ->setTarget('product_sale_elements:7')
+            ->setSummary('Stock of PSE 7')
+            ->setOriginalArguments('{}')
+            ->setArguments('{}')
+            ->setBeforeState(json_encode(['quantity' => 3], \JSON_THROW_ON_ERROR))
+            ->setAfterState(json_encode(['quantity' => 10], \JSON_THROW_ON_ERROR))
+            ->setStatus('pending')
+            ->setChannel('gateway')
+            ->setCorrelationId(ToolApprovals::runCorrelation($run->getId()))
+            ->setProposedByType('system')
+            ->setProposedByHash(str_repeat('a', 64))
+            ->setExpiresAt(new \DateTime('+1 day'))
             ->save($this->getPropelConnection());
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
@@ -157,9 +184,57 @@ final class AgentRunsControllerTest extends WebIntegrationTestCase
         $html = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString($longSummary, $html);
         self::assertStringContainsString('data-testid="commerceagents-run-action-logs"', $html);
-        self::assertStringContainsString('get_customer_orders', $html);
+        self::assertStringContainsString('commerceagents_get_customer_orders', $html);
         self::assertStringContainsString('data-testid="commerceagents-run-staged-changes"', $html);
-        self::assertStringContainsString('pse_stock', $html);
+        self::assertStringContainsString('commerceagents_update_stock', $html);
+        self::assertStringContainsString('product_sale_elements:7', $html);
+    }
+
+    public function testDetailPageHidesTheArgumentsAndTheErrorOfAnActionToAnAdministratorWithoutTheRightOfItsTool(): void
+    {
+        $run = $this->createRunWithActionLog();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('commerceagents_get_customer_orders', $html);
+        self::assertStringContainsString('data-testid="commerceagents-run-action-log-hidden"', $html);
+        self::assertStringNotContainsString('secret-customer-4242', $html);
+        self::assertStringNotContainsString('secret-failure-detail', $html);
+    }
+
+    public function testDetailPageShowsTheArgumentsAndTheErrorOfAnActionToAnAdministratorWhoHoldsTheRightOfItsTool(): void
+    {
+        $run = $this->createRunWithActionLog();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection(), [AdminResources::ORDER => [AccessManager::VIEW]]));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/runs/%d', $run->getId()));
+
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringContainsString('secret-customer-4242', $html);
+        self::assertStringContainsString('secret-failure-detail', $html);
+        self::assertStringNotContainsString('data-testid="commerceagents-run-action-log-hidden"', $html);
+    }
+
+    private function createRunWithActionLog(): AgentRun
+    {
+        $agent = $this->createAgentDefinition('Action log visibility agent');
+        $conversation = (new AgentConversation())->setType('agent')->setSessionRef('test:'.uniqid('', true));
+        $conversation->save($this->getPropelConnection());
+        $run = $this->createRun($agent, AgentRunQueue::STATUS_DONE, new \DateTimeImmutable('-5 minutes'), summary: 'Done', conversationId: $conversation->getId());
+
+        (new AgentActionLog())
+            ->setToolName('commerceagents_get_customer_orders')
+            ->setStatus('error')
+            ->setChannel('agent')
+            ->setConversationId($conversation->getId())
+            ->setAgentDefinitionId($agent->getId())
+            ->setArguments(json_encode(['customer' => 'secret-customer-4242'], \JSON_THROW_ON_ERROR))
+            ->setError('secret-failure-detail')
+            ->save($this->getPropelConnection());
+
+        return $run;
     }
 
     private function createAgentDefinition(string $title): AgentDefinition

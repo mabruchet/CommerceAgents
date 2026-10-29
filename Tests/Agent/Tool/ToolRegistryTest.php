@@ -40,6 +40,9 @@ class FakeEchoTool implements ToolInterface
         return 'Echoes input';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return [
@@ -54,6 +57,11 @@ class FakeEchoTool implements ToolInterface
         return $ctx->isAdmin;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         return ['echo' => $args['text']];

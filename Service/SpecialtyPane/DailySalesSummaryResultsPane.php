@@ -17,8 +17,7 @@ use Thelia\Model\Order;
 use Thelia\Model\OrderQuery;
 
 /**
- * Real "Results" tab for the daily-sales-summary specialty (MYO-335, lot 1 of
- * MYO-326/MYO-334): the report feed is built from agent_run rows (status
+ * Real "Results" tab for the daily-sales-summary specialty: the report feed is built from agent_run rows (status
  * done, non-empty summary) over the last WINDOW_DAYS, each cross-referenced
  * to its agent_outbound_message rows by agent_run_id -- never guessed, a run
  * with no matching row is rendered as untracked (see class doc on
@@ -65,7 +64,7 @@ final readonly class DailySalesSummaryResultsPane implements SpecificSpecialtyRe
     }
 
     /**
-     * @param \Propel\Runtime\Collection\ObjectCollection<AgentRun> $runs
+     * @param iterable<AgentRun> $runs
      *
      * @return list<array{runId: int, finishedAt: ?\DateTimeInterface, summaryLines: list<string>, messages: list<array{channel: string, status: string, sentAt: ?\DateTimeInterface}>}>
      */
@@ -76,8 +75,7 @@ final readonly class DailySalesSummaryResultsPane implements SpecificSpecialtyRe
         foreach ($runs as $run) {
             $summary = trim((string) $run->getSummary());
             if ($summary === '') {
-                // A "done" run with an empty summary reported nothing (MYO-328
-                // schema doc): not a report, silently skipped from the feed.
+                // A "done" run with an empty summary reported nothing: not a report, silently skipped from the feed.
                 continue;
             }
             $runsWithSummary[] = [$run, $summary];
@@ -87,7 +85,7 @@ final readonly class DailySalesSummaryResultsPane implements SpecificSpecialtyRe
         $messagesByRun = [];
         if ($runIds !== []) {
             foreach (AgentOutboundMessageQuery::create()->filterByAgentRunId($runIds, Criteria::IN)->orderBySentAt(Criteria::DESC)->find() as $message) {
-                /** @var AgentOutboundMessage $message */
+                /* @var AgentOutboundMessage $message */
                 $messagesByRun[$message->getAgentRunId()][] = [
                     'channel' => $message->getChannel(),
                     'status' => $message->getStatus(),

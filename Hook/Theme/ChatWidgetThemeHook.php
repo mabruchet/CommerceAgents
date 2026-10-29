@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Hook\Theme;
 
+use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Shopping\AccountSummaryProvider;
 use CommerceAgents\Service\Shopping\TheliaCartGateway;
+use CommerceAgents\Service\Transparency\ChatNotice;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Api\Resource\Product;
@@ -22,7 +24,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
      * Fires within the product page body, well before layout.body.bottom: the
      * inline script it renders sets window.CommerceAgentsPageContext, which
      * chat-widget.js reads once it initialises at the end of the page — so
-     * the JS instrumentation (MYO-236 Lot 3) knows the real product id for
+     * the JS instrumentation knows the real product id for
      * the "time spent on a product page" hesitation signal, instead of
      * guessing it from the (rewritten, unpredictable) URL.
      */
@@ -48,6 +50,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
         private Translator $translator,
         private Environment $twig,
         private AssistantLocaleResolver $localeResolver,
+        private ChatNotice $chatNotice,
     ) {
     }
 
@@ -77,6 +80,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
         $translate = fn (string $id, array $parameters = []): string => $this->translator->trans($id, $parameters, 'commerceagents', $locale);
 
         $assistantName = $this->configService->getAssistantName();
+        $aiNotice = $this->chatNotice->forUsage(AgentRuntime::SHOPPING_USAGE, $locale);
 
         $customerId = $theliaSession?->getCustomerUser()?->getId();
         $account = $customerId !== null
@@ -85,7 +89,7 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
 
         $checkoutUrl = $this->urlGenerator->generate('checkout_cart');
 
-        // MYO-282 §3: the visitor's first name only ever appears at the very
+        // the visitor's first name only ever appears at the very
         // first opening of the panel (this hero title), and only from the
         // profile — a blank first name keeps the existing neutral wording.
         $firstName = trim((string) ($account['firstName'] ?? ''));
@@ -95,7 +99,10 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
 
         return $this->twig->render('@CommerceAgentsModule/theme-hook/chat_widget.html.twig', [
             'assistantName' => $assistantName,
+            // AI Act, article 50(1): shown on every state of the widget, whatever the merchant chose in the core.
+            'aiNotice' => $aiNotice,
             'i18n' => [
+                'aiNotice' => $aiNotice,
                 'itemsLabel' => $translate('item(s)'),
                 'connectionLost' => $translate('Connection lost'),
                 'serviceUnavailable' => $translate('Service unavailable'),
@@ -159,13 +166,13 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
             'locale' => $locale,
             'checkoutUrl' => $checkoutUrl,
             'isCustomerLoggedIn' => $account['loggedIn'],
-            // T7 (spec MYO-476 AC2) asks for a privacy-policy link next to the
+            // T7 asks for a privacy-policy link next to the
             // newsletter opt-in consent checkbox, but no clean, already-wired
             // Thelia source exists for that URL: ConfigQuery::getStoreLegalMentions()
             // is free-text (not a link), flexy's own `cgvLink` prop on
             // Summary/Checkout.html.twig is itself never fed a value, and no
             // CMS/legal-pages convention exists in core or local/modules
-            // (checked before writing this — see MYO-515 closing comment).
+            // (checked before writing this).
             // Left null on purpose: the template hides the link when this is
             // empty rather than hardcoding a URL.
             'privacyPolicyUrl' => null,
@@ -173,9 +180,11 @@ final readonly class ChatWidgetThemeHook implements ThemeHookInterface
     }
 
     /**
-     * The instrumentation (MYO-236 Lot 3) needs a real product id to fire the
+     * The instrumentation needs a real product id to fire the
      * "hesitation" signal with, and never invents one: product.bottom is the
      * only place in the page that actually carries the resolved product.
+     *
+     * @param array<string, mixed> $parameters
      */
     private function renderProductContext(array $parameters): string
     {

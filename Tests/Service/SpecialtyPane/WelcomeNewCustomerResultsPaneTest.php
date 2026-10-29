@@ -13,7 +13,7 @@ use CommerceAgents\Service\SpecialtyPane\WelcomeNewCustomerResultsPane;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-340: the real "Messages envoyés" pane for welcome_new_customer -- no
+ * the real "Messages envoyés" pane for welcome_new_customer -- no
  * longer _specialty_stub.html.twig, built from agent_outbound_message rows
  * like GenericResultsPane, but also exposing bodyExcerpt and error.
  */

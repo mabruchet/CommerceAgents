@@ -7,7 +7,7 @@
  * LLM text is only rendered through the safe Markdown renderer (DOM built from
  * text, never HTML). Conversation display state survives page changes through
  * sessionStorage; the server-side conversation already follows the admin session.
- * An `open_admin_page` tool result navigates the browser to a back-office page
+ * An `commerceagents_open_admin_page` tool result navigates the browser to a back-office page
  * once the turn is done — only same-origin /admin URLs are honoured.
  */
 function commerceAgentsBootBoWidget() {
@@ -192,7 +192,7 @@ function commerceAgentsBootBoWidget() {
             pushMessage({ kind: 'products', items: cards });
         }
 
-        if (payload.name === 'open_admin_page' && result.navigation && result.navigation.url) {
+        if (payload.name === 'commerceagents_open_admin_page' && result.navigation && result.navigation.url) {
             pendingNavigationUrl = result.navigation.url;
         }
     }

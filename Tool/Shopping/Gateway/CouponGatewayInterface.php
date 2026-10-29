@@ -14,7 +14,7 @@ interface CouponGatewayInterface
      * for this customer (Coupon::getUsagesLeft()). Never a guess: only rows
      * that exist in the coupon table and pass both checks are returned.
      *
-     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string}>
+     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}>
      */
     public function findApplicableCoupons(ToolContext $ctx): array;
 
@@ -26,20 +26,20 @@ interface CouponGatewayInterface
      * only exists if two coupons like this are configured in the BO, this
      * gateway never invents intermediate thresholds.
      *
-     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string, threshold: float, matching: bool}>
+     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string, threshold: float, matching: bool}>
      */
     public function findAmountTierLadder(ToolContext $ctx): array;
 
     /**
      * Real, enabled, code-triggered coupons usable by this customer —
      * same eligibility base as findApplicableCoupons(), but without
-     * requiring the coupon to currently match the cart (MYO-502 AC-a).
+     * requiring the coupon to currently match the cart.
      * Needed for scenarios that classify a coupon as a "welcome offer" by
      * its title/code before any cart exists (first visit): a welcome
      * coupon is allowed to carry its own minimum-amount condition, and
      * that condition being unmet on an empty cart must not hide the offer.
      *
-     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string}>
+     * @return list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}>
      */
     public function findConfiguredCoupons(ToolContext $ctx): array;
 }

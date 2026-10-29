@@ -29,10 +29,11 @@
             </header>
 
             <p class="caw-proactive-text" x-show="proactive" x-text="proactive?.text"></p>
+            <p class="caw-notice" data-ai-notice x-text="proactive?.notice || i18n.aiNotice">{{ aiNotice }}</p>
 
-            {# Carte coupon (scénarios 6/7, spec MYO-245 composant 3) : un code
-               à copier directement et/ou une progression vers un palier de
-               remise, selon ce que ProactiveMessage a rempli côté serveur. #}
+            {# Coupon card (scenarios 6/7): a code
+               to copy directly and/or progress towards a discount
+               tier, depending on what ProactiveMessage filled in server-side. #}
             <template x-if="proactive?.card?.type === 'coupon'">
                 <div class="caw-coupon">
                     <p class="caw-coupon-code" x-show="proactive.card.data.code">
@@ -63,11 +64,11 @@
                 </div>
             </template>
 
-            {# Carte opt-in newsletter (MYO-471/MYO-475 backend, T7 spec MYO-476) :
-               e-mail + case de consentement non pré-cochée. Aucun code promo
-               dans ce payload — newsletterOptinCard() ne renvoie jamais que
-               conditionLabel, le code (s'il y en a un) part par e-mail côté
-               backend, jamais dans cette réponse JSON. #}
+            {# Carte opt-in newsletter :
+               e-mail + unchecked consent box. No promo code
+               in this payload: newsletterOptinCard() only ever returns
+               conditionLabel, the code (if any) goes out by e-mail from the
+               backend, never in this JSON response. #}
             <template x-if="proactive?.card?.type === 'newsletter_optin'">
                 <form class="caw-newsletter" x-on:submit.prevent="subscribeNewsletter(proactive.card.data)">
                     <p class="caw-coupon-condition" x-show="proactive.card.data.conditionLabel" x-text="proactive.card.data.conditionLabel"></p>
@@ -137,12 +138,14 @@
                 <button type="submit" class="caw-dock-send" aria-label="{{ i18n.send }}">➤</button>
             </div>
         </form>
+        {# A card above the dock carries its own notice: one is enough, and the bar keeps the height the cards clear. #}
+        <p class="caw-notice" data-ai-notice x-show="!proactive && !isCollapsed">{{ aiNotice }}</p>
     </div>
 
-    {# ---------- Dock (bulle repliée, MYO-479/480/493) : uniquement sur /panier,
-       en remplacement de la barre pleine largeur ci-dessus — même état `dock`
-       de la machine à états, flag d'affichage orthogonal (spec §2). Pas de champ
-       de saisie ni de puce panier (spec §3.3) : un simple bouton d'ouverture. #}
+    {# ---------- Dock (collapsed bubble): only on /panier,
+       replacing the full-width bar above -- same `dock` state of the
+       state machine, orthogonal display flag. No input field or cart
+       chip: a plain opening button. #}
     <div class="caw-dock-cartpage" x-show="!isOpen && isCartPage"
          x-transition:enter="caw-dock-bubble-enter"
          x-transition:enter-start="caw-dock-bubble-enter-start"
@@ -159,6 +162,7 @@
             <span class="caw-dock-bubble-label" aria-hidden="true">{{ i18n.openAssistant }}</span>
         </button>
         <span class="caw-sr-only" aria-live="polite" x-show="proactive" x-text="i18n.newSuggestionAvailable"></span>
+        <p class="caw-notice" data-ai-notice x-show="!proactive && !isCollapsed">{{ aiNotice }}</p>
     </div>
 
     {# ---------- Collapsed: the running conversation, page still readable ---------- #}
@@ -173,6 +177,8 @@
                 <button type="button" class="caw-icon-button" x-on:click="minimise()"
                         x-bind:title="i18n.minimiseAssistant" x-bind:aria-label="i18n.minimiseAssistant">✕</button>
             </header>
+
+            <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
 
             <p class="caw-typing caw-collapsed-typing" x-show="pending" aria-live="polite">
                 <span></span><span></span><span></span>
@@ -227,6 +233,8 @@
                                 title="{{ i18n.closeAssistant }}" aria-label="{{ i18n.closeAssistant }}">✕</button>
                     </header>
 
+                    <p class="caw-notice" data-ai-notice>{{ aiNotice }}</p>
+
                     <div class="caw-spacer"></div>
 
                     <div class="caw-hero" x-show="messages.length === 0">
@@ -280,7 +288,7 @@
                                         <div class="caw-message caw-assistant"
                                              x-effect="window.CommerceAgentsMarkdown.render($el, displayText(message, index))"></div>
 
-                                        {# MYO-282/283: contextual quick replies, renewed on every assistant
+                                        {# contextual quick replies, renewed on every assistant
                                            reply — only ever under the very last one, never a historical
                                            message. Real <a href> for navigation, <button> for a relance
                                            message, so "open in a new tab" keeps working natively (§4). #}
@@ -426,6 +434,7 @@
                                             </span>
                                         </header>
                                         <p class="caw-proactive-text" x-text="message.text"></p>
+                                        <p class="caw-notice" data-ai-notice x-text="message.notice || i18n.aiNotice">{{ aiNotice }}</p>
 
                                         <template x-if="message.card?.type === 'coupon'">
                                             <div class="caw-coupon">

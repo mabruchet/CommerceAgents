@@ -147,6 +147,9 @@ final readonly class TheliaCouponGateway implements CouponGatewayInterface
         return null;
     }
 
+    /**
+     * @return array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate: ?string}
+     */
     private function describe(CouponModel $model, ToolContext $ctx): array
     {
         return [
@@ -154,6 +157,7 @@ final readonly class TheliaCouponGateway implements CouponGatewayInterface
             'title' => (string) $model->getTitle(),
             'shortDescription' => (string) $model->getShortDescription(),
             'discountLabel' => $this->discountLabel($model, $ctx),
+            'expirationDate' => $model->getExpirationDate('Y-m-d'),
         ];
     }
 

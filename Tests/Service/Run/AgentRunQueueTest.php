@@ -12,16 +12,16 @@ use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\LowStockFinder;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * The two business-cron triggers (plan MYO-226 §3.3 point 4) and the event
+ * The two business-cron triggers and the event
  * dedup they share with the event trigger. Real fixtures, real Propel
- * queries — this is exactly the "détecté par les requêtes cron (tests avec
- * fixtures)" acceptance criterion of MYO-230.
+ * queries — this is exactly the that cron queries detect it (tests with
+ * fixtures) acceptance criterion.
  */
 class AgentRunQueueTest extends IntegrationTestCase
 {
@@ -71,7 +71,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC3 "plafond quotidien de propositions": once a trigger has
+     * "plafond quotidien de propositions": once a trigger has
      * queued `max_per_day` runs today, a further match is skipped rather than
      * queued, even though it is a distinct (non-duplicate) dedup_key.
      */
@@ -115,7 +115,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-363: the queued context must carry the real customer_id and the
+     * the queued context must carry the real customer_id and the
      * real cart contents, resolved server-side -- not just the cart_id --
      * so the agent never has to guess a customer_id from the cart_id or
      * invent placeholder items.
@@ -149,7 +149,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-363: a guest cart has no customer to relaunch and no tool can ever
+     * a guest cart has no customer to relaunch and no tool can ever
      * resolve one — enqueuing it would only invite a guess.
      */
     public function testEnqueueDueAbandonedCartRunsSkipsGuestCart(): void
@@ -186,7 +186,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC3: "ne relancer que les paniers de plus de X €" reuses
+     * "only chase carts above a given amount" reuses
      * `min_amount`, until now only ever read for event triggers.
      */
     public function testEnqueueDueAbandonedCartRunsSkipsCartBelowMinAmount(): void
@@ -294,6 +294,8 @@ class AgentRunQueueTest extends IntegrationTestCase
 
     /**
      * @param \CommerceAgents\Model\AgentRun[] $runs
+     *
+     * @return array<string, mixed>
      */
     private function contextFor(array $runs, int $cartId): array
     {

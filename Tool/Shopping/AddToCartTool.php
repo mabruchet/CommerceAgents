@@ -30,13 +30,16 @@ final readonly class AddToCartTool implements ToolInterface
             .'Use product_sale_elements_id when the customer chose a specific variant.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return [
             'type' => 'object',
             'properties' => [
-                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by search_products'],
-                'product_sale_elements_id' => ['type' => 'integer', 'description' => 'Variant id from get_product_details (default variant if omitted)'],
+                'product_id' => ['type' => 'integer', 'description' => 'Product id as returned by commerceagents_search_products'],
+                'product_sale_elements_id' => ['type' => 'integer', 'description' => 'Variant id from commerceagents_get_product_details (default variant if omitted)'],
                 'quantity' => ['type' => 'integer', 'description' => 'Quantity to add (default 1, max 10)'],
             ],
             'required' => ['product_id'],
@@ -53,6 +56,11 @@ final readonly class AddToCartTool implements ToolInterface
         return !$ctx->isAdmin && $this->cartEnabled;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         $quantity = min(max(1, (int) ($args['quantity'] ?? 1)), self::MAX_QUANTITY);

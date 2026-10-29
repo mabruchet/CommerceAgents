@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Agent\Tool;
 
 /**
- * Traceability of every outbound message a channel-sending tool produces
- * (MYO-327/MYO-328): one call per element of SendToChannelTool::execute()'s
+ * Traceability of every outbound message a channel-sending tool produces:
+ * one call per element of SendToChannelTool::execute()'s
  * $results, so a single tool call that fans out to N channels yields N rows,
  * unlike agent_run (one row per execution) or agent_action_log (one row per
  * tool call, arguments only, no delivery outcome).

@@ -9,7 +9,7 @@ use CommerceAgents\Service\ProactiveSessionState;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Gate order per plan MYO-236 / MYO-246: dismissed > frequency (count then
+ * Gate order: dismissed > frequency (count then
  * delay) > scenario repetition > budget. Each test isolates one gate by
  * keeping every other input clean, so a regression that swaps the order
  * fails on the right test.

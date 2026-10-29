@@ -27,6 +27,9 @@ final readonly class GetMyProfileTool implements ToolInterface
             .'Only available when the customer is logged in. Never returns another customer\'s data.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
@@ -42,6 +45,11 @@ final readonly class GetMyProfileTool implements ToolInterface
         return !$ctx->isAdmin && $ctx->customerId !== null;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         if ($ctx->customerId === null) {

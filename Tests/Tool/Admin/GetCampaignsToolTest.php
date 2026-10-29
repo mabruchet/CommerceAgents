@@ -4,52 +4,22 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Tool\Admin\Gateway\CampaignGatewayInterface;
+use CommerceAgents\Tests\Support\FakeCampaignGateway;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\GetCampaignsTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeCampaignGateway implements CampaignGatewayInterface
-{
-    public array $lastCall = [];
-
-    public function __construct(
-        private readonly array $campaigns = ['coupons' => [], 'sales' => []],
-        private readonly array $activeSaleProductIds = [],
-    ) {
-    }
-
-    public function getCampaigns(bool $activeOnly, ToolContext $ctx): array
-    {
-        $this->lastCall = ['activeOnly' => $activeOnly];
-
-        return $this->campaigns;
-    }
-
-    public function isProductOnActiveSale(int $productId, ToolContext $ctx): bool
-    {
-        return \in_array($productId, $this->activeSaleProductIds, true);
-    }
-}
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class GetCampaignsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdmin(): void
-    {
-        $tool = new GetCampaignsTool(new FakeCampaignGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testActiveOnlyDefaultsTrue(): void
     {
-        $gateway = new FakeCampaignGateway(['coupons' => [['code' => 'WELCOME10']], 'sales' => []]);
+        $gateway = new FakeCampaignGateway(['coupons' => [['code' => 'WELCOME10', 'title' => 'Welcome', 'enabled' => true, 'expirationDate' => null, 'usageLeft' => 1]], 'sales' => []]);
         $tool = new GetCampaignsTool($gateway);
 
         $result = $tool->execute([], $this->adminContext());

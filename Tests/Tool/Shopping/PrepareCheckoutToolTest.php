@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\FakeCartGateway;
 use CommerceAgents\Tool\Shopping\Gateway\CheckoutUrlProviderInterface;
 use CommerceAgents\Tool\Shopping\PrepareCheckoutTool;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +20,9 @@ class FakeCheckoutUrlProvider implements CheckoutUrlProviderInterface
 
 class PrepareCheckoutToolTest extends TestCase
 {
+    /**
+     * @param array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>, totalTaxedAmount: float, currency: ?string, itemCount: int} $cartState
+     */
     private function tool(array $cartState, bool $checkoutEnabled = true): PrepareCheckoutTool
     {
         return new PrepareCheckoutTool(
@@ -30,7 +34,7 @@ class PrepareCheckoutToolTest extends TestCase
 
     public function testReturnsSummaryAndCheckoutUrl(): void
     {
-        $cart = ['items' => [['productId' => 3, 'quantity' => 1]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1];
+        $cart = ['items' => [['productId' => 3, 'title' => 'Chaise', 'quantity' => 1, 'unitTaxedPrice' => 49.9, 'totalTaxedPrice' => 49.9]], 'totalTaxedAmount' => 49.9, 'currency' => 'EUR', 'itemCount' => 1];
 
         $result = $this->tool($cart)->execute([], new ToolContext());
 
@@ -40,7 +44,7 @@ class PrepareCheckoutToolTest extends TestCase
 
     public function testEmptyCartReturnsError(): void
     {
-        $result = $this->tool(['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0])
+        $result = $this->tool(['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0])
             ->execute([], new ToolContext());
 
         $this->assertSame('Cart is empty', $result['error']);
@@ -49,7 +53,7 @@ class PrepareCheckoutToolTest extends TestCase
 
     public function testGateRespectsToggleAndAdmin(): void
     {
-        $cart = ['items' => [], 'totalTaxedAmount' => 0, 'currency' => 'EUR', 'itemCount' => 0];
+        $cart = ['items' => [], 'totalTaxedAmount' => 0.0, 'currency' => 'EUR', 'itemCount' => 0];
 
         $this->assertTrue($this->tool($cart)->isAllowed(new ToolContext()));
         $this->assertFalse($this->tool($cart, checkoutEnabled: false)->isAllowed(new ToolContext()));

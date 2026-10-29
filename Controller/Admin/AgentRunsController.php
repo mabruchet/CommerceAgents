@@ -10,8 +10,10 @@ use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
-use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ActionLogVisibility;
+use CommerceAgents\Service\Approval\ApprovalVisibility;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
@@ -27,7 +29,7 @@ use Thelia\Core\Translation\Translator;
 use Twig\Environment;
 
 /**
- * "Run history" screen (MYO-319/MYO-321): list + detail of `agent_run` rows,
+ * "Run history" screen: list + detail of `agent_run` rows,
  * the data half of the dashboard CTA the frontend ticket wires up separately.
  */
 final readonly class AgentRunsController
@@ -49,6 +51,9 @@ final readonly class AgentRunsController
         private TriggerCatalog $triggerCatalog,
         private Translator $translator,
         private Environment $twig,
+        private ToolApprovals $approvals,
+        private ApprovalVisibility $visibility,
+        private ActionLogVisibility $actionLogVisibility,
     ) {
     }
 
@@ -114,19 +119,14 @@ final readonly class AgentRunsController
         }
 
         $actionLogs = [];
-        $stagedChanges = [];
         if ($run->getConversationId() !== null) {
             $actionLogs = AgentActionLogQuery::create()
                 ->filterByConversationId($run->getConversationId())
                 ->orderById(Criteria::ASC)
                 ->find()
                 ->getData();
-            $stagedChanges = AgentStagedChangeQuery::create()
-                ->filterByConversationId($run->getConversationId())
-                ->orderById(Criteria::ASC)
-                ->find()
-                ->getData();
         }
+        $approvals = $this->visibility->visibleToCurrentAdmin($this->approvals->forRun($run->getId()));
 
         $definition = $run->getAgentDefinition();
 
@@ -143,26 +143,31 @@ final readonly class AgentRunsController
                 'summary' => $run->getSummary(),
                 'error' => $run->getError(),
             ],
-            'actionLogs' => array_map(static fn ($log): array => [
-                'id' => $log->getId(),
-                'toolName' => $log->getToolName(),
-                'capability' => $log->getCapability(),
-                'channel' => $log->getChannel(),
-                'status' => $log->getStatus(),
-                'arguments' => json_decode((string) $log->getArguments(), true) ?? [],
-                'error' => $log->getError(),
-                'createdAt' => $log->getCreatedAt(),
-            ], $actionLogs),
-            'stagedChanges' => array_map(static fn ($change): array => [
-                'id' => $change->getId(),
-                'targetType' => $change->getTargetType(),
-                'targetId' => $change->getTargetId(),
-                'payloadBefore' => json_decode((string) $change->getPayloadBefore(), true) ?? [],
-                'payloadAfter' => json_decode((string) $change->getPayloadAfter(), true) ?? [],
-                'status' => $change->getStatus(),
-                'error' => $change->getError(),
-                'createdAt' => $change->getCreatedAt(),
-            ], $stagedChanges),
+            'actionLogs' => array_map(function ($log): array {
+                $detailVisible = $this->actionLogVisibility->visibleToCurrentAdmin($log->getToolName());
+
+                return [
+                    'id' => $log->getId(),
+                    'toolName' => $log->getToolName(),
+                    'capability' => $log->getCapability(),
+                    'channel' => $log->getChannel(),
+                    'status' => $log->getStatus(),
+                    'detailVisible' => $detailVisible,
+                    'arguments' => $detailVisible ? (json_decode((string) $log->getArguments(), true) ?? []) : [],
+                    'error' => $detailVisible ? $log->getError() : null,
+                    'createdAt' => $log->getCreatedAt(),
+                ];
+            }, $actionLogs),
+            'stagedChanges' => array_map(static fn ($approval): array => [
+                'id' => $approval->id,
+                'targetType' => $approval->toolName,
+                'targetId' => $approval->target,
+                'payloadBefore' => $approval->before,
+                'payloadAfter' => $approval->after,
+                'status' => $approval->status,
+                'error' => $approval->error,
+                'createdAt' => $approval->createdAt,
+            ], $approvals),
             'listUrl' => $this->urlGenerator->generate('commerceagents_agents_runs'),
         ]));
     }
@@ -204,7 +209,7 @@ final readonly class AgentRunsController
     /**
      * A DONE run with a non-null `error` succeeded (no AgentEvent::ERROR was
      * raised) but recovered from at least one failed tool call along the way
-     * (MYO-373: e.g. the LLM tried an unknown tool) — that used to stay
+     * (e.g. the LLM tried an unknown tool) — that used to stay
      * buried in agent_action_log with the run itself badged plain "Success".
      * Surface it as a distinct warning badge instead of a silent success.
      *
@@ -227,8 +232,8 @@ final readonly class AgentRunsController
 
     /**
      * The technical (type, event_name) pair a trigger carries is never a
-     * {@see TriggerCatalog} code by itself (MYO-344:
-     * {@see \CommerceAgents\Service\Run\TriggerCatalogMapping} is the single
+     * {@see TriggerCatalog} code by itself:
+     * {@see TriggerCatalogMapping} is the single
      * source of truth for that mapping), so it goes through the reverse
      * lookup before it can be turned into a business label.
      */

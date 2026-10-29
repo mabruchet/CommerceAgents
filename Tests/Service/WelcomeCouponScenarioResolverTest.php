@@ -6,16 +6,20 @@ namespace CommerceAgents\Tests\Service;
 
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Service\WelcomeCouponScenarioResolver;
-use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
-use CommerceAgents\Tests\Tool\Shopping\FakeOrderGateway;
+use CommerceAgents\Tests\Support\FakeCouponGateway;
+use CommerceAgents\Tests\Support\FakeOrderGateway;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use PHPUnit\Framework\TestCase;
 
 class WelcomeCouponScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     public function testIgnoresOtherSignals(): void
     {
-        $resolver = new WelcomeCouponScenarioResolver(new FakeCouponGateway(), new FakeOrderGateway());
+        $resolver = new WelcomeCouponScenarioResolver(new FakeCouponGateway(), new FakeOrderGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('add_to_cart'), new ToolContext()));
     }
@@ -25,7 +29,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(applicable: [
             ['code' => 'SUMMER10', 'title' => 'Soldes été', 'shortDescription' => '', 'discountLabel' => '-10%'],
         ]);
-        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway());
+        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext()));
     }
@@ -35,7 +39,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(applicable: [
             ['code' => 'BIENVENUE10', 'title' => 'Remise de bienvenue', 'shortDescription' => 'Sur votre 1ère commande', 'discountLabel' => '-10%'],
         ]);
-        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway());
+        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext(customerId: null));
 
@@ -46,7 +50,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
 
     public function testWelcomeMessageEvenWhenCouponsMinimumAmountIsNotYetMet(): void
     {
-        // MYO-502 AC-a: first_visit fires on an empty cart, so a welcome
+        // first_visit fires on an empty cart, so a welcome
         // coupon with its own minimum-amount condition (e.g. WELCOME10 >=
         // 25€) never appears in findApplicableCoupons() at that point —
         // the resolver must still find it via findConfiguredCoupons().
@@ -56,7 +60,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
                 ['code' => 'WELCOME10', 'title' => 'Bienvenue', 'shortDescription' => 'Dès 25€ d\'achat', 'discountLabel' => '-10%'],
             ],
         );
-        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway());
+        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext(customerId: null));
 
@@ -70,8 +74,8 @@ class WelcomeCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(applicable: [
             ['code' => 'BIENVENUE10', 'title' => 'Remise de bienvenue', 'shortDescription' => '', 'discountLabel' => '-10%'],
         ]);
-        $orderGateway = new FakeOrderGateway([['ref' => 'ORD-1']]);
-        $resolver = new WelcomeCouponScenarioResolver($gateway, $orderGateway);
+        $orderGateway = new FakeOrderGateway([['ref' => 'ORD-1', 'date' => null, 'status' => 'Paid', 'statusCode' => 'paid', 'totalAmount' => 0.0, 'currency' => 'EUR', 'url' => '/order/1']]);
+        $resolver = new WelcomeCouponScenarioResolver($gateway, $orderGateway, $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $this->assertNull($resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext(customerId: 42)));
     }
@@ -81,7 +85,7 @@ class WelcomeCouponScenarioResolverTest extends TestCase
         $gateway = new FakeCouponGateway(applicable: [
             ['code' => 'WELCOME', 'title' => 'Welcome offer', 'shortDescription' => '', 'discountLabel' => '-5€'],
         ]);
-        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway());
+        $resolver = new WelcomeCouponScenarioResolver($gateway, new FakeOrderGateway(), $this->moduleTranslator(), new CouponConditionLabel($this->moduleTranslator()));
 
         $message = $resolver->resolve(new ProactiveSignal('first_visit'), new ToolContext(customerId: 42));
 

@@ -31,6 +31,9 @@ final readonly class GetOrdersTool implements ToolInterface
             .'Only available when the customer is logged in.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return [
@@ -52,6 +55,11 @@ final readonly class GetOrdersTool implements ToolInterface
         return !$ctx->isAdmin && $this->ordersEnabled && $ctx->customerId !== null;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         if ($ctx->customerId === null) {

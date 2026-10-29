@@ -7,8 +7,7 @@ namespace CommerceAgents\Service\Run;
 use Thelia\Core\Event\TheliaEvents;
 
 /**
- * The closed set of `agent_trigger.type` values (plan MYO-226 §3.3, wizard
- * MYO-227 §4.3). Each maps to a business-facing label — never a technical
+ * The closed set of `agent_trigger.type` values. Each maps to a business-facing label — never a technical
  * event name — in the trigger wizard.
  */
 final class AgentTriggerType
@@ -19,15 +18,15 @@ final class AgentTriggerType
     /** Pure schedule, no detection query ("Planification"). */
     public const CRON = 'cron';
 
-    /** Cron-scheduled detection query, no native Thelia event ("Panier abandonné"). */
+    /** Cron-scheduled detection query, no native Thelia event ("Abandoned cart"). */
     public const ABANDONED_CART = 'abandoned_cart';
 
     /** Cron-scheduled detection query, no native Thelia event ("Stock bas"). */
     public const LOW_STOCK = 'low_stock';
 
     /**
-     * The Thelia event whitelist a trigger of type EVENT may subscribe to
-     * (plan MYO-226 §3.3 point 3). Never extend this ad hoc: any new event
+     * The Thelia event whitelist a trigger of type EVENT may subscribe to.
+     * Never extend this ad hoc: any new event
      * must be a deliberate architecture decision, not a side effect of a
      * feature ticket.
      */

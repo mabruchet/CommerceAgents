@@ -13,13 +13,13 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Thelia\Core\Translation\Translator;
 
 /**
- * Resolves up to 3 contextual quick replies for the chat front widget
- * (MYO-282 §1, MYO-283). Purely deterministic: the fallback rules named in
+ * Resolves up to 3 contextual quick replies for the chat front widget.
+ * Purely deterministic: the fallback rules named in
  * the CEO arbitrage (no dedicated LLM call for this), keyed off the last
  * tool call executed during the turn and, failing that, keywords in the
  * visitor's message. Every navigation suggestion is resolved against a real
  * route or a real category this same call — never a guessed or cached URL
- * (zero suggestion fantôme, lesson MYO-263).
+ * (no phantom suggestion).
  */
 final readonly class QuickReplySuggestionResolver
 {
@@ -57,7 +57,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param list<array{name: string, result: array}> $toolCalls tool calls executed during this turn, in order
+     * @param list<array{name: string, result: array<string, mixed>}> $toolCalls tool calls executed during this turn, in order
      *
      * @return array{suggestions: list<Suggestion>, isDefaultIntent: bool}
      */
@@ -81,15 +81,15 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      */
     private function detectIntent(?array $last, string $userMessage): string
     {
         if ($last !== null) {
-            if ('search_products' === $last['name'] && (!empty($last['result']['products']) || !empty($last['result']['variants']))) {
+            if ('commerceagents_search_products' === $last['name'] && (!empty($last['result']['products']) || !empty($last['result']['variants']))) {
                 return 'catalog';
             }
-            if ('get_product_details' === $last['name'] && isset($last['result']['product'])) {
+            if ('commerceagents_get_product_details' === $last['name'] && isset($last['result']['product'])) {
                 return 'catalog';
             }
             if (\in_array($last['name'], ['get_my_profile', 'get_orders'], true)) {
@@ -115,7 +115,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      *
      * @return list<Suggestion>
      */
@@ -145,11 +145,11 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array} $last
+     * @param array{name: string, result: array<string, mixed>} $last
      */
     private function categoryIdFromToolCall(array $last): ?int
     {
-        if ('search_products' === $last['name']) {
+        if ('commerceagents_search_products' === $last['name']) {
             $matchedCategory = $last['result']['matched_category'] ?? null;
             if (\is_array($matchedCategory) && isset($matchedCategory['id'])) {
                 return (int) $matchedCategory['id'];
@@ -163,7 +163,7 @@ final readonly class QuickReplySuggestionResolver
             return null;
         }
 
-        if ('get_product_details' === $last['name']) {
+        if ('commerceagents_get_product_details' === $last['name']) {
             $product = $last['result']['product'] ?? null;
             if (\is_array($product) && isset($product['id'])) {
                 return $this->catalogGateway->getDefaultCategoryId((int) $product['id']);
@@ -208,7 +208,7 @@ final readonly class QuickReplySuggestionResolver
             Suggestion::navigate('view-cart', $this->translator->trans('Your cart', [], 'commerceagents', $ctx->locale), $cartUrl),
         ];
 
-        if (($cart['itemCount'] ?? 0) > 0) {
+        if ($cart['itemCount'] > 0) {
             $suggestions[] = Suggestion::navigate('complete-order', $this->translator->trans('Complete my order', [], 'commerceagents', $ctx->locale), $cartUrl);
         }
 
@@ -219,7 +219,7 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      *
      * @return list<Suggestion>
      */
@@ -241,11 +241,11 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * @param array{name: string, result: array}|null $last
+     * @param array{name: string, result: array<string, mixed>}|null $last
      */
     private static function contactPageUrl(?array $last): ?string
     {
-        if ($last === null || 'get_site_pages' !== $last['name']) {
+        if ($last === null || 'commerceagents_get_site_pages' !== $last['name']) {
             return null;
         }
 
@@ -283,21 +283,21 @@ final readonly class QuickReplySuggestionResolver
     }
 
     /**
-     * `open_page` (MYO-283 recette, MYO-290) always navigates using a URL an
+     * `commerceagents_open_page` always navigates using a URL an
      * earlier tool call already produced — it never carries intent of its
-     * own. When the agent chains e.g. `search_products` then `open_page` to
+     * own. When the agent chains e.g. `commerceagents_search_products` then `commerceagents_open_page` to
      * jump the visitor straight to a category, the *previous* call is what
-     * the turn actually resolved; skip trailing `open_page` entries so the
+     * the turn actually resolved; skip trailing `commerceagents_open_page` entries so the
      * resolver still sees it.
      *
-     * @param list<array{name: string, result: array}> $toolCalls
+     * @param list<array{name: string, result: array<string, mixed>}> $toolCalls
      *
-     * @return array{name: string, result: array}|null
+     * @return array{name: string, result: array<string, mixed>}|null
      */
     private static function lastToolCall(array $toolCalls): ?array
     {
         for ($i = \count($toolCalls) - 1; $i >= 0; --$i) {
-            if ($toolCalls[$i]['name'] !== 'open_page') {
+            if ($toolCalls[$i]['name'] !== 'commerceagents_open_page') {
                 return $toolCalls[$i];
             }
         }

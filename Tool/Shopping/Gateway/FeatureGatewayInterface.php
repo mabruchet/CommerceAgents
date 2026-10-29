@@ -7,7 +7,7 @@ namespace CommerceAgents\Tool\Shopping\Gateway;
 interface FeatureGatewayInterface
 {
     /**
-     * Every feature value the catalog uses ("Matière: Tissu"), most used first.
+     * Every feature value the catalog uses ("Material: Fabric"), most used first.
      * Features sit on the product, unlike options which sit on its variants.
      *
      * @return list<array{id: int, title: string, feature: string, productCount: int}>

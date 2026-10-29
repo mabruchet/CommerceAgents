@@ -8,22 +8,32 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Proactive\Scenario\AbandonedCartScenarioResolver;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 use PHPUnit\Framework\TestCase;
 
 final class FakeAbandonedCartGateway implements CartGatewayInterface
 {
+    /**
+     * @param array<string, mixed> $cart
+     */
     public function __construct(private readonly array $cart)
     {
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
     {
         return $this->cart;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getCart(ToolContext $ctx): array
     {
         return $this->cart;
@@ -32,10 +42,16 @@ final class FakeAbandonedCartGateway implements CartGatewayInterface
 
 final class FakeAbandonedCartPolicyGateway implements PolicyGatewayInterface
 {
+    /**
+     * @param list<array<string, mixed>> $policies
+     */
     public function __construct(private readonly array $policies = [])
     {
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getPolicies(string $locale): array
     {
         return $this->policies;
@@ -44,9 +60,11 @@ final class FakeAbandonedCartPolicyGateway implements PolicyGatewayInterface
 
 final class AbandonedCartScenarioResolverTest extends TestCase
 {
+    use ModuleCatalogues;
+
     private function resolver(CartGatewayInterface $cart, PolicyGatewayInterface $policy, string $siteDefaultLocale = 'fr_FR'): AbandonedCartScenarioResolver
     {
-        return new AbandonedCartScenarioResolver($cart, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)));
+        return new AbandonedCartScenarioResolver($cart, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)), $this->moduleTranslator());
     }
 
     public function testIgnoresOtherSignalTypes(): void
@@ -130,7 +148,7 @@ final class AbandonedCartScenarioResolverTest extends TestCase
 
     public function testNeverAttachesACouponCode(): void
     {
-        // Scenario 4's promo-code half needs MYO-247's eligibility tool: this
+        // Scenario 4's promo-code half needs the coupon eligibility tool: this
         // resolver only ever ships the reassurance text.
         $resolver = $this->resolver(
             new FakeAbandonedCartGateway(['itemCount' => 1]),
@@ -139,6 +157,6 @@ final class AbandonedCartScenarioResolverTest extends TestCase
 
         $message = $resolver->resolve(new ProactiveSignal('cart_abandoned_session'), new ToolContext(locale: 'fr_FR'));
 
-        $this->assertStringNotContainsString('code', strtolower($message?->message ?? ''));
+        $this->assertStringNotContainsString('code', strtolower(null === $message ? '' : $message->message));
     }
 }

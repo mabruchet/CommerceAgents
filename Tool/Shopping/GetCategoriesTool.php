@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CategoryGatewayInterface;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AsAiTool;
 
-final readonly class GetCategoriesTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_get_categories',
+    description: 'List the product categories of the store with their product count and public URL. '
+            .'Use it to know what the store actually sells before answering that something does not '
+            .'exist, then pass a category_id to commerceagents_search_products to list its products.',
+    audiences: [AiAudience::Public],
+)]
+final readonly class GetCategoriesTool implements AiReadToolInterface
 {
     private const MAX_CATEGORIES = 40;
 
@@ -18,36 +27,16 @@ final readonly class GetCategoriesTool implements ToolInterface
     ) {
     }
 
-    public function getName(): string
+    public function inputSchema(): array
     {
-        return 'get_categories';
+        return ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass()];
     }
 
-    public function getDescription(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return 'List the product categories of the store with their product count and public URL. '
-            .'Use it to know what the store actually sells before answering that something does not '
-            .'exist, then pass a category_id to search_products to list its products.';
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function getInputSchema(): array
-    {
-        return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
-    }
-
-    public function getRequiredCapability(): string
-    {
-        return Capability::CATALOG_READ;
-    }
-
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return !$ctx->isAdmin;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $categories = $this->categoryGateway->getCategories($ctx->locale, self::MAX_CATEGORIES);
+        $categories = $this->categoryGateway->getCategories($toolContext->locale, self::MAX_CATEGORIES);
 
         return ['count' => \count($categories), 'categories' => $categories];
     }

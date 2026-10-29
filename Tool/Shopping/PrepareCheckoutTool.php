@@ -30,6 +30,9 @@ final readonly class PrepareCheckoutTool implements ToolInterface
             .'Never triggers any payment: the customer completes the order in the checkout pages.';
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getInputSchema(): array
     {
         return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
@@ -45,11 +48,16 @@ final readonly class PrepareCheckoutTool implements ToolInterface
         return !$ctx->isAdmin && $this->checkoutEnabled;
     }
 
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
     public function execute(array $args, ToolContext $ctx): array
     {
         $cart = $this->cartGateway->getCart($ctx);
 
-        if (($cart['itemCount'] ?? 0) === 0) {
+        if ($cart['itemCount'] === 0) {
             return ['error' => 'Cart is empty'];
         }
 

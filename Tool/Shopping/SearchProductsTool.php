@@ -4,33 +4,18 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\FeatureGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\OptionGatewayInterface;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AsAiTool;
 
-final readonly class SearchProductsTool implements ToolInterface
-{
-    private const DEFAULT_LIMIT = 5;
-    private const MAX_LIMIT = 10;
-
-    public function __construct(
-        private CatalogGatewayInterface $catalogGateway,
-        private OptionGatewayInterface $optionGateway,
-        private FeatureGatewayInterface $featureGateway,
-    ) {
-    }
-
-    public function getName(): string
-    {
-        return 'search_products';
-    }
-
-    public function getDescription(): string
-    {
-        return 'Search the store catalog. Returns matching products with their taxed price in the '
+#[AsAiTool(
+    name: 'commerceagents_search_products',
+    description: 'Search the store catalog. Returns matching products with their taxed price in the '
             .'customer currency, categories, public URL and image; promo_price is only present on '
             .'products that are actually discounted. Product titles are usually model names, not '
             .'product types, so a type word ("chair", "sofa") is matched against category names: '
@@ -42,16 +27,29 @@ final readonly class SearchProductsTool implements ToolInterface
             .'as option ("orange", "taille M") and the answer lists the matching variants under '
             .'"variants" instead of whole products, each with its own reference and price. '
             .'A material, a style or any property of the product itself is a feature, not a category: '
-            .'pass it as feature ("tissu", "bois") rather than guessing a category_id.';
+            .'pass it as feature ("tissu", "bois") rather than guessing a category_id.',
+    audiences: [AiAudience::Public],
+)]
+final readonly class SearchProductsTool implements AiReadToolInterface
+{
+    private const DEFAULT_LIMIT = 5;
+    private const MAX_LIMIT = 10;
+
+    public function __construct(
+        private CatalogGatewayInterface $catalogGateway,
+        private OptionGatewayInterface $optionGateway,
+        private FeatureGatewayInterface $featureGateway,
+    ) {
     }
 
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
                 'query' => ['type' => 'string', 'description' => 'Keywords matched against product titles, then against category names'],
-                'category_id' => ['type' => 'integer', 'description' => 'Restrict to one category, as returned by get_categories'],
+                'category_id' => ['type' => 'integer', 'description' => 'Restrict to one category, as returned by commerceagents_get_categories'],
                 'option' => ['type' => 'string', 'description' => 'An option value such as a colour or a size. Returns the variants carrying it, not whole products.'],
                 'feature' => ['type' => 'string', 'description' => 'A feature value of the product itself, such as a material ("tissu", "bois", "cuir") or a style.'],
                 'promo' => ['type' => 'boolean', 'description' => 'Only products currently on sale'],
@@ -59,33 +57,24 @@ final readonly class SearchProductsTool implements ToolInterface
                 'max_price' => ['type' => 'number', 'description' => 'Dearest acceptable pre-tax price. Use it for "under", "less than", "up to", "cheap", "budget". Leave it out for "over X".'],
                 'limit' => ['type' => 'integer', 'description' => 'Max results (default 5, max 10)'],
             ],
-            'required' => [],
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return Capability::CATALOG_READ;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return !$ctx->isAdmin;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $limit = min(max(1, (int) ($args['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT);
-        $option = trim((string) ($args['option'] ?? ''));
+        $limit = min(max(1, (int) ($arguments['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT);
+        $option = trim((string) ($arguments['option'] ?? ''));
 
         if ($option !== '') {
-            return $this->searchByOption($option, $args, $limit, $ctx);
+            return $this->searchByOption($option, $arguments, $limit, $toolContext);
         }
 
-        $feature = trim((string) ($args['feature'] ?? ''));
+        $feature = trim((string) ($arguments['feature'] ?? ''));
         $matchedFeature = null;
         if ($feature !== '') {
-            $matchedFeature = $this->featureGateway->findValueByName($feature, $ctx->locale);
+            $matchedFeature = $this->featureGateway->findValueByName($feature, $toolContext->locale);
             if ($matchedFeature === null) {
                 // Saying so beats falling back on whatever category looks close.
                 return ['count' => 0, 'products' => [], 'matched_category' => null, 'unknown_feature' => $feature];
@@ -93,14 +82,14 @@ final readonly class SearchProductsTool implements ToolInterface
         }
 
         $search = $this->catalogGateway->searchProducts(
-            query: isset($args['query']) ? (string) $args['query'] : null,
-            categoryId: isset($args['category_id']) ? (int) $args['category_id'] : null,
+            query: isset($arguments['query']) ? (string) $arguments['query'] : null,
+            categoryId: isset($arguments['category_id']) ? (int) $arguments['category_id'] : null,
             featureAvId: $matchedFeature['id'] ?? null,
-            minPrice: isset($args['min_price']) ? (float) $args['min_price'] : null,
-            maxPrice: isset($args['max_price']) ? (float) $args['max_price'] : null,
-            promoOnly: (bool) ($args['promo'] ?? false),
+            minPrice: isset($arguments['min_price']) ? (float) $arguments['min_price'] : null,
+            maxPrice: isset($arguments['max_price']) ? (float) $arguments['max_price'] : null,
+            promoOnly: (bool) ($arguments['promo'] ?? false),
             limit: $limit,
-            ctx: $ctx,
+            ctx: $toolContext,
         );
 
         return [
@@ -111,23 +100,28 @@ final readonly class SearchProductsTool implements ToolInterface
         ];
     }
 
-    private function searchByOption(string $option, array $args, int $limit, ToolContext $ctx): array
+    /**
+     * @param array<string, mixed> $arguments
+     *
+     * @return array<string, mixed>
+     */
+    private function searchByOption(string $option, array $arguments, int $limit, ToolContext $toolContext): array
     {
-        $value = $this->optionGateway->findValueByName($option, $ctx->locale);
+        $value = $this->optionGateway->findValueByName($option, $toolContext->locale);
 
         if ($value === null) {
             return ['count' => 0, 'variants' => [], 'matched_option' => null, 'unknown_option' => $option];
         }
 
         $variants = $this->catalogGateway->searchVariants(
-            query: isset($args['query']) ? (string) $args['query'] : null,
+            query: isset($arguments['query']) ? (string) $arguments['query'] : null,
             attributeAvId: $value['id'],
-            categoryId: isset($args['category_id']) ? (int) $args['category_id'] : null,
-            minPrice: isset($args['min_price']) ? (float) $args['min_price'] : null,
-            maxPrice: isset($args['max_price']) ? (float) $args['max_price'] : null,
-            promoOnly: (bool) ($args['promo'] ?? false),
+            categoryId: isset($arguments['category_id']) ? (int) $arguments['category_id'] : null,
+            minPrice: isset($arguments['min_price']) ? (float) $arguments['min_price'] : null,
+            maxPrice: isset($arguments['max_price']) ? (float) $arguments['max_price'] : null,
+            promoOnly: (bool) ($arguments['promo'] ?? false),
             limit: $limit,
-            ctx: $ctx,
+            ctx: $toolContext,
         );
 
         return ['count' => \count($variants), 'variants' => $variants, 'matched_option' => $value];

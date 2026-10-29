@@ -11,26 +11,26 @@ use CommerceAgents\Model\AgentDefinitionQuery;
 use CommerceAgents\Model\AgentStagedChangeQuery;
 use CommerceAgents\Model\AgentTrigger;
 use CommerceAgents\Model\AgentTriggerQuery;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\TriggerCatalogMapping;
 use CommerceAgents\Service\Run\TriggerConditions;
-use CommerceAgents\StagedChange\StagedChangeData;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * "Bibliothèque de skills" (AC6 of MYO-469, delivered here by MYO-506): a
+ * "Bibliothèque de skills": a
  * presentation layer over the existing {@see AgentPresets} + {@see
  * AgentDefinitionSeeder} + `agent_staged_change` -- no new table, no new
- * concept of its own (plan guardrail: "pas d'état en base = migration
- * déguisée en badge", lesson of MYO-481).
+ * concept of its own (guardrail: no state in the database,
+ * that would be a migration disguised as a badge).
  *
  * A skill is "activable" (state `active`/`inactive`) when a written tool
  * chain already backs it: either an {@see AgentPresets} entry the wizard can
  * turn into an `agent_definition`, or one of the two protected assistants
  * seeded by {@see AgentDefinitionSeeder}. A skill with no tool written yet
- * stays `soon` and is never activable (maquette `myo-469-le-brief.html`
- * l.497-499: A2, A4, B3, B4, C3, D1).
+ * stays `soon` and is never activable (the design mockup,
+ * lines 497-499: A2, A4, B3, B4, C3, D1).
  */
 final readonly class SkillCatalog
 {
@@ -59,16 +59,16 @@ final readonly class SkillCatalog
 
     public function __construct(
         private AgentDefinitionManager $definitionManager,
-        private AgentSpendRepository $spendRepository,
         private UrlGeneratorInterface $urlGenerator,
         private CapabilityCatalog $capabilityCatalog,
+        private ToolApprovals $approvals,
     ) {
     }
 
     /**
      * @return list<array{
      *     code: string, labelKey: string, icon: string, color: string, state: string,
-     *     agentDefinitionId: ?int, acceptanceRate: ?float, costPerProposalEur: ?float, editUrl: ?string,
+     *     agentDefinitionId: ?int, acceptanceRate: ?float, editUrl: ?string,
      *     guidedSettings: ?array<string, mixed>
      * }>
      */
@@ -87,7 +87,6 @@ final readonly class SkillCatalog
                 'state' => 'soon',
                 'agentDefinitionId' => null,
                 'acceptanceRate' => null,
-                'costPerProposalEur' => null,
                 'editUrl' => null,
                 'guidedSettings' => null,
             ];
@@ -112,7 +111,7 @@ final readonly class SkillCatalog
         $existing = $this->findExisting($code);
         if ($existing !== null) {
             if (!$existing->getEnabled()) {
-                $existing->setEnabled(1)->save();
+                $this->definitionManager->setEnabled($existing, true);
             }
 
             return;
@@ -130,9 +129,6 @@ final readonly class SkillCatalog
             'title' => $preset['title'],
             'description' => $preset['subtitle'],
             'rolePrompt' => $preset['rolePrompt'],
-            'model' => '',
-            'provider' => null,
-            'monthlyBudgetUsd' => null,
             'enabled' => true,
             'capabilities' => $preset['capabilities'],
             'triggers' => $this->technicalTriggers($preset['triggers']),
@@ -143,18 +139,18 @@ final readonly class SkillCatalog
 
     /**
      * Disables the skill's `agent_definition` without deleting it or its
-     * history (staged changes, runs, memory) -- MYO-506 AC5.
+     * history (staged changes, runs, memory).
      */
     public function deactivate(string $code): void
     {
         $existing = $this->findExisting($code);
         if ($existing !== null && $existing->getEnabled()) {
-            $existing->setEnabled(0)->save();
+            $this->definitionManager->setEnabled($existing, false);
         }
     }
 
     /**
-     * Applies the guided-settings card's save (MYO-508 AC2/AC4): the chosen
+     * Applies the guided-settings card's save: the chosen
      * tone/detail variant (full-text replace, never a fragment) plus the
      * category/customer scope sentences {@see ScopeCatalog} appends, the
      * matching trigger's threshold/delay/schedule/min_amount/daily-cap, and
@@ -171,7 +167,7 @@ final readonly class SkillCatalog
      *
      * @param array{
      *     variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float,
-     *     time: ?string, dailyCap: ?int, monthlyBudgetUsd: ?float,
+     *     time: ?string, dailyCap: ?int,
      *     categoryTitles: list<string>, customerScope: ?string
      * } $input
      */
@@ -202,9 +198,6 @@ final readonly class SkillCatalog
             'title' => $definition->getTitle(),
             'description' => (string) $definition->getDescription(),
             'rolePrompt' => $rolePrompt,
-            'model' => (string) $definition->getModel(),
-            'provider' => $definition->getProvider(),
-            'monthlyBudgetUsd' => $input['monthlyBudgetUsd'],
             'enabled' => (bool) $definition->getEnabled(),
             'capabilities' => $this->definitionManager->capabilitiesFor($definition->getId()),
             'triggers' => $this->triggersDataWithGuidedEdits($definition, $input),
@@ -296,7 +289,7 @@ final readonly class SkillCatalog
     /**
      * @param array{labelKey: string, icon: string, color: string} $meta
      *
-     * @return array{code: string, labelKey: string, icon: string, color: string, state: string, agentDefinitionId: ?int, acceptanceRate: ?float, costPerProposalEur: ?float, editUrl: ?string, guidedSettings: ?array<string, mixed>}
+     * @return array{code: string, labelKey: string, icon: string, color: string, state: string, agentDefinitionId: ?int, acceptanceRate: ?float, editUrl: ?string, guidedSettings: ?array<string, mixed>}
      */
     private function buildActivableRow(string $code, array $meta): array
     {
@@ -313,14 +306,13 @@ final readonly class SkillCatalog
             'state' => $representative !== null && $representative->getEnabled() ? 'active' : 'inactive',
             'agentDefinitionId' => $agentDefinitionId,
             'acceptanceRate' => $this->acceptanceRate($ids),
-            'costPerProposalEur' => $this->costPerProposalEur($ids),
             'editUrl' => $agentDefinitionId !== null ? $this->urlGenerator->generate('commerceagents_agents_edit', ['id' => $agentDefinitionId]) : null,
             'guidedSettings' => $representative !== null ? $this->guidedSettingsFor($code, $representative) : null,
         ];
     }
 
     /**
-     * Guided-edition card contract (MYO-508 AC2/AC3/AC4): built once per
+     * Guided-edition card contract: built once per
      * activated skill from the real `agent_definition`/`agent_trigger` rows,
      * never from the preset defaults -- those only seeded the row once at
      * {@see self::activate()} time. `null` for the protected conversational
@@ -351,7 +343,6 @@ final readonly class SkillCatalog
             'drift' => $variantKind !== null && $currentVariant === null,
             'trigger' => $trigger !== null ? self::triggerSettings($trigger) : ['kind' => null],
             'dailyCap' => $trigger !== null ? TriggerConditions::option($trigger->getConditions(), 'max_per_day') : null,
-            'monthlyBudgetEur' => $definition->getMonthlyBudgetUsd() !== null ? round((float) $definition->getMonthlyBudgetUsd() * ModelCatalog::usdToEurRate(), 2) : null,
             'isStagedChange' => self::anyStagedChange($capabilities, $this->capabilityCatalog),
             'saveUrl' => $this->urlGenerator->generate('commerceagents_skill_guided_settings', ['code' => $code]),
         ];
@@ -366,7 +357,7 @@ final readonly class SkillCatalog
             return null;
         }
 
-        return array_key_exists(AgentPresets::TONE_WARM, $variants) ? 'tone' : 'detail';
+        return \array_key_exists(AgentPresets::TONE_WARM, $variants) ? 'tone' : 'detail';
     }
 
     /**
@@ -509,8 +500,10 @@ final readonly class SkillCatalog
     }
 
     /**
-     * Real acceptance rate (MYO-506 AC3): applied vs rejected `agent_staged_change`
-     * rows across every `agent_definition` this skill has ever had. `null`
+     * Real acceptance rate: applied vs rejected decisions across every
+     * `agent_definition` this skill has ever had: the approvals of the core, plus the
+     * decided rows of the retired `agent_staged_change` history (the ones closed by
+     * the migration to the approvals are not decisions and do not count). `null`
      * when neither ever happened -- never a made-up number.
      *
      * @param list<int> $agentDefinitionIds
@@ -523,55 +516,29 @@ final readonly class SkillCatalog
 
         $rows = AgentStagedChangeQuery::create()
             ->filterByAgentDefinitionId($agentDefinitionIds)
-            ->filterByStatus([StagedChangeData::STATUS_APPLIED, StagedChangeData::STATUS_REJECTED], Criteria::IN)
+            ->filterByStatus(['applied', 'rejected'], Criteria::IN)
+            ->condition('noError', 'agent_staged_change.error IS NULL')
+            ->condition('notMigrated', 'agent_staged_change.error <> ?', 'migrated')
+            ->where(['noError', 'notMigrated'], Criteria::LOGICAL_OR)
             ->groupByStatus()
             ->select(['Status'])
             ->withColumn('COUNT(id)', 'Cnt')
             ->find();
 
-        $applied = 0;
-        $rejected = 0;
+        $decisions = $this->approvals->decisions($agentDefinitionIds);
+        $applied = $decisions['applied'];
+        $rejected = $decisions['rejected'];
         foreach ($rows as $row) {
-            if ($row['Status'] === StagedChangeData::STATUS_APPLIED) {
-                $applied = (int) $row['Cnt'];
-            } elseif ($row['Status'] === StagedChangeData::STATUS_REJECTED) {
-                $rejected = (int) $row['Cnt'];
+            if ($row['Status'] === 'applied') {
+                $applied += (int) $row['Cnt'];
+            } elseif ($row['Status'] === 'rejected') {
+                $rejected += (int) $row['Cnt'];
             }
         }
 
         $total = $applied + $rejected;
 
         return $total > 0 ? round($applied / $total, 4) : null;
-    }
-
-    /**
-     * Real cost per proposal in EUR (MYO-506 AC4): lifetime LLM spend of
-     * every `agent_definition` this skill has ever had (existing {@see
-     * AgentSpendRepository} pipeline, USD), divided by how many proposals it
-     * produced, converted with the fixed-in-code rate ({@see
-     * ModelCatalog::usdToEurRate()}, MYO-489/495) -- never re-derived here.
-     * `null` when it never proposed anything.
-     *
-     * @param list<int> $agentDefinitionIds
-     */
-    private function costPerProposalEur(array $agentDefinitionIds): ?float
-    {
-        if ($agentDefinitionIds === []) {
-            return null;
-        }
-
-        $proposalCount = AgentStagedChangeQuery::create()->filterByAgentDefinitionId($agentDefinitionIds)->count();
-        if ($proposalCount === 0) {
-            return null;
-        }
-
-        $epoch = new \DateTimeImmutable('@0');
-        $totalCostUsd = 0.0;
-        foreach ($agentDefinitionIds as $id) {
-            $totalCostUsd += $this->spendRepository->costSince($id, $epoch);
-        }
-
-        return round($totalCostUsd / $proposalCount * ModelCatalog::usdToEurRate(), 4);
     }
 
     /**

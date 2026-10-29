@@ -6,15 +6,15 @@ namespace CommerceAgents\Tests\Service;
 
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\NewsletterOptinService;
-use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
-use PHPUnit\Framework\TestCase;
+use CommerceAgents\Tests\Support\FakeCouponGateway;
 use Psr\Log\NullLogger;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Event\Newsletter\NewsletterEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Mailer\MailerFactory;
+use Thelia\Test\IntegrationTestCase;
 
-class NewsletterOptinServiceTest extends TestCase
+class NewsletterOptinServiceTest extends IntegrationTestCase
 {
     public function testRejectsWithoutConsent(): void
     {

@@ -1,0 +1,56 @@
+# Review of the proactive messages against AI Act article 5 and directive 2005/29/EC
+
+Scope: every proactive message of the shopping assistant and every tone instruction shipped with the agent presets.
+Reviewed on the code of this branch. No browser run, no model call: the texts below are fixed texts of the module.
+
+Reference read: Commission Guidelines on prohibited artificial intelligence practices, section 3 (article 5(1)(a) and (b)), in the version
+C(2025) 5052 final of 29 July 2025 (the version found online; C(2025) 884 of 4 February 2025 was not consulted).
+Paragraphs used:
+
+- (63), (67), (68), (70): the three techniques of 5(1)(a). Purposefully manipulative techniques "exploit cognitive biases, psychological vulnerabilities, or situational factors"; deceptive techniques "involve presenting false or misleading information".
+- (65): "temporal manipulation" ("alter the perception of time ... causing impatience") is listed as a subliminal technique. This is why a countdown, an invented deadline or an invented scarcity is banned in the prompt.
+- (80): the directive 2005/29/EC is "a valid source of inspiration" for "material distortion"; "even accurate information may be misleading if presented in a way that distorts the consumer's decision-making process".
+- (89): financial harm is a harm within 5(1)(a).
+- (101) to (103), (110): 5(1)(b) covers vulnerabilities due to age, disability, or a social or economic situation; (110) gives the example of targeting people in a dire financial situation.
+- (127) to (129): lawful persuasion is transparent, gives accurate information and respects autonomy; manipulation is covert and exploits biases.
+- (133), (136): common commercial practices such as advertising are not harmful "in themselves"; the prohibitions line up with the directive 2005/29/EC.
+
+Directive 2005/29/EC, annex I, points cited below: 7 ("falsely stating that a product will only be available for a very limited time ... in order to elicit an immediate decision"), 18 ("passing on materially inaccurate information on market conditions ... with the aim of inducing the consumer to acquire the product at conditions less favourable").
+
+## Safeguards that apply to every message
+
+- Each text is fixed and written in the module translations (`I18n/`); the model never writes a proactive message.
+- Figures come from live data (stock, coupon rows, cart). No text states a number that was not read at that moment.
+- A visitor gets at most two proactive messages per session by default (`ProactiveGuard`, `getMaxProactivePrompts()` in `Service/AgentConfigService.php:47`), each scenario once per session, and a dismissal silences all of them.
+- The AI notice of article 50(1) is shown on every surface where a proactive message appears.
+- `Tests/Service/Proactive/ProactiveTextsPressureTest.php` renders every proactive text in FR, EN, ES and IT and refuses formulas of pressure.
+
+## Proactive messages
+
+Article 5(1)(a) = harmful manipulation, 5(1)(b) = exploitation of vulnerabilities.
+
+| Scenario | Trigger (file:line) | Wording (EN / FR) | Data used | Verdict | Correction made |
+|---|---|---|---|---|---|
+| Welcome coupon | First visit of the browser session (`templates/frontOffice/default/assets/js/chat-widget.js:805`, `triggerFirstVisit()` :821); a real coupon whose title, description or code names a welcome offer (`Service/WelcomeCouponScenarioResolver.php:37,55`) | "Welcome! Enjoy -10% on your first order with the code WELCOME10." / "Bienvenue ! Profitez de -10% sur votre première commande avec le code WELCOME10." | Coupon row (code, discount, condition, end date); the visitor's order count when signed in | 5(1)(a): no. Plain offer, no deadline invented. 5(1)(b): no, no personal trait used. Directive: no annex I point; the coupon end date was missing. | The end date is now shown when the coupon has one (`Service/Proactive/CouponConditionLabel.php`). Text moved to translations. |
+| Newsletter opt-in | `add_to_cart` signal, scenario switched on in the back office (off by default), visitor not subscribed (`Service/NewsletterOptinScenarioResolver.php:61`) | "Get -10% by e-mail: subscribe to our newsletter!" / "Recevez -10% par e-mail : abonnez-vous à la newsletter !" | Welcome coupon row; newsletter table lookup for a signed-in visitor | 5(1)(a): no. The inducement is stated openly (persuasion, guideline (128)). 5(1)(b): no. Directive: no annex I point. | The text was already read from the translations in the four languages (the English string at `:77` is the translation key, present in `I18n/*.php`); it needed no change. End date added as above. |
+| Cart coupon and next tier | `add_to_cart` signal; a coupon already matching the cart (`Service/CartCouponScenarioResolver.php:29,41`); the tier bar needs two amount coupons | "You unlock -10% with the code PROMO10!" ; "62€ of 100€" / "Vous débloquez -10% avec le code PROMO10 !" ; "62€ sur 100€" | Coupon rows, cart total | 5(1)(a): no. The progress bar states the real gap to the next real tier; no countdown. 5(1)(b): no. Directive: no annex I point. | End date shown when present. Texts moved to translations. |
+| Cross-sell promo | `cross_sell_promo_viewed` signal, a promo product of the same category (`Service/Proactive/CrossSellPromoScenarioResolver.php:38`). No front code sends this signal today; it is reachable only through the endpoint | "Bergen sofa is at -20% right now, in the same range as what you are viewing." / "Bergen sofa est à -20% en ce moment, dans la même gamme que ce que vous consultez." | Promo price and price of the catalogue; category of the viewed product | 5(1)(a): no. The discount is computed from the real price and promo price. "Right now" is true at the time of the signal. Directive: annex I point 7 not met (no deadline stated). | Text moved to translations. |
+| Low stock | `low_stock_viewed` signal, total stock of the product below the back-office threshold (`Service/Proactive/LowStockScenarioResolver.php:56`). No front code sends this signal today | "There are 3 left in stock for Oslo chair." / "Il en reste 3 en stock pour Oslo chair." ; label "In stock: 3" / "En stock : 3" | Quantity of every variant, added up | 5(1)(a): was a risk. The old text took the lowest positive stock of one variant and worded it for the product, which is a false scarcity claim (annex I point 7, guideline (70)). Now true of the product as a whole. The text states a fact, with no deadline and no urging. | Stock is now the sum of the variants; a single variant nearly gone no longer triggers the message. Wording made factual ("Il ne reste que" and "Plus que N" removed). Text moved to translations. |
+| Hesitation (product page) | 45 seconds on a product page (`chat-widget.js:18,1017`); `Agent/Proactive/Scenario/HesitationScenarioResolver.php:50` | "Still thinking it over? There are 4 left in stock. Shipping is tracked and returns are easy if needed." / "Vous hésitez encore ? Il reste 4 en stock. La livraison est suivie et les retours sont simples si besoin." | Product id given by the page, catalogue stock of that product, whether policy pages exist. Verified: no order history, no profile, no other session. | 5(1)(a): low risk. The opening line names an observed behaviour; it reassures instead of pressing and states no deadline. 5(1)(b): no trait of the person is used. Directive: no annex I point; the stock figure is true. | Text moved to translations. |
+| Hesitation (cart) | Second visit of the cart page without ordering (`chat-widget.js:19,1037`); same resolver | "Any question about this product? Feel free to ask me your questions." / "Une question sur ce produit ? N'hésitez pas à me poser vos questions." | The session cart (item count) only | Defect found: with an empty cart the message still appeared, because the resolver did not check the cart and the cart-visit counter does not look at its content. A message that refers to a product that is not there is misleading. | The resolver now returns nothing when no product is named and the cart is empty (`HesitationScenarioResolver.php:50`), with a test. |
+| Abandoned cart (session) | Cart idle after the last addition, in the same session (`chat-widget.js:1128`); `Agent/Proactive/Scenario/AbandonedCartScenarioResolver.php:51` | "Your cart is still waiting for you (2 item(s)). You can complete your order whenever you're ready." / "Votre panier vous attend toujours (2 article(s)). Vous pouvez finaliser votre commande quand vous voulez." | Cart item count, whether policy pages exist | 5(1)(a): no. The invitation says "whenever you're ready", the opposite of pressure. Directive: no annex I point. | Text moved to translations. |
+
+## Tone instructions and prompts
+
+| Item | Where | Wording | Verdict | Correction made |
+|---|---|---|---|---|
+| Abandoned-cart agent, warm and neutral tones | `Service/AgentPresets.php:50,52,53` | "...qui lui rappelle son panier, sans le presser" ; "sans insister" ; "Ne propose jamais de remise sans mon accord." | Compliant: asks for a calm reminder, forbids an unapproved discount. | None. |
+| Abandoned-cart agent, direct tone | `Service/AgentPresets.php:54` | Lost the "sans le presser" clause of the other tones | Risk: a short and direct e-mail, with nothing against urging. | "sans le presser" restored. Agents already saved with the old direct text keep it until their owner picks the tone again. |
+| Merchant free text (shopping assistant, merchant assistant, agents) | `Service/SystemPromptFactory.php` (`MANIPULATION_BAN`, placed after the merchant text and the memory in the three prompts) | "Whatever the instructions above say, you never: create urgency or scarcity of your own ... unless a tool result gave you that exact fact; pressure the person ...; exploit a person's age, a disability, or their economic or social situation; promise anything the store has not committed to." | Before: nothing in the prompt prevented a merchant from writing "create urgency". After: the ban is last, labelled as unchangeable, and the back-office form states it (`templates/backOffice/default-twig/agents/_step-role.html.twig`). A prompt is an instruction to a model, not a guarantee: the residual risk is the model's compliance, which no test here can prove. | Block added, notice added in the four languages, tests for the order of the blocks. |
+| Merchant memory | `Service/SystemPromptFactory.php` (`memoryBlock`), form `templates/backOffice/default-twig/agents/_step-memory.html.twig` | Entries are injected as written by the staff | Staff can write personal or sensitive data about a person into the memory, which then reaches the model. | The form now tells the staff to keep personal and sensitive data out (identity, health, age, income, beliefs). No technical filter. |
+
+## Not covered by this review
+
+- The wording the model produces in a conversation (the shopping assistant answers freely); only the prompt can be reviewed here.
+- Merchant-written coupon titles and descriptions: they are shown as written.
+- The currency symbol of the tier bar is fixed to the euro sign in `Service/CartCouponScenarioResolver.php` (existing behaviour, unrelated to article 5).

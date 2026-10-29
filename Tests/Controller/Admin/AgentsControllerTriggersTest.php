@@ -15,7 +15,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-344: a trigger checkbox saved from the real wizard form must actually
+ * a trigger checkbox saved from the real wizard form must actually
  * be picked up by the run pipeline (AgentRunQueue), not just persisted with
  * a plausible-looking row. Before the fix, every trigger but "Planification"
  * was stored as `type: 'event'` with a TriggerCatalog display code as

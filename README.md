@@ -3,10 +3,10 @@
 AI assistants for a Thelia 3 store, powered by LLM agents with tool calling:
 
 - **Shopping assistant** (front office): a chat widget that searches the catalog, explains products, fills the cart, points to the checkout, tracks the customer's orders and answers policy questions.
-- **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that a human approves before anything is written.
-- **MCP server**: the merchant tools exposed to Claude Desktop, Claude Code or any Model Context Protocol client, with the same gates and approval flow.
+- **Merchant assistant** (back office): a chat for administrators that reads sales analytics, listings, stock, prices and campaigns, and proposes price or stock changes that an administrator approves, in the approval console of Thelia, before anything is written.
+- **MCP**: the administrator tools of the module are declared to the AI tool registry of Thelia, so the MCP server of the core offers them to Claude Desktop, Claude Code or any Model Context Protocol client, with the rights of the administrator who created the token. A write tool called this way only proposes the change: it waits for the approval of an administrator in the approval console of Thelia.
 
-Providers: **Mistral (`ministral-3b-latest`, default)**, Anthropic, and any OpenAI-compatible API (OpenAI, OpenRouter…). The chat assistants use one active provider at a time, picked in the **Providers** configuration tab; configurable agents (below) can each be set to any provider that has a configured API key, independently of the shop's active one. Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
+Models and keys: the module has no LLM client of its own. It reaches the models through the AI layer of Thelia (connections, ranges, budgets and the call journal are set in the AI settings of Thelia), under three usages: `commerceagents.shopping_assistant` (visitors), `commerceagents.merchant_assistant` (back office) and `commerceagents.agent_run` (scheduled and triggered agents). Prompts and UI in English, French, Spanish and Italian; the assistants answer in the session language.
 
 Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/commerce-agents) blueprint, ported natively to PHP so it runs wherever Thelia runs.
 
@@ -14,48 +14,43 @@ Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/comme
 
 - Thelia 3.0 with the `default-twig` back-office theme (the merchant pages extend its layout and use its repositories)
 - PHP 8.3 or later
-- An API key for at least one provider
+- A connection to an AI provider in the AI settings of Thelia, with a model assigned to the "fast" and "standard" ranges
 - The core **Comment** module, **activated before CommerceAgents** (see [Installation](#installation) below) — it is not part of the module set `bin/install` activates by default on a fresh Thelia install, so this is a manual step
 
 ## Installation
 
-> **⚠️ Production warning.** Never expose `/agent/chat*` on the public internet without an upstream rate-limit. The module's own daily-message limit is per conversation, not per IP — a bare `curl` loop that opens a new conversation on every request bypasses it entirely and burns LLM budget. See [Production deployment prerequisites](#production-deployment-prerequisites) below before going live.
+> **⚠️ Production warning.** Never expose `/agent/chat*` on the public internet without an upstream rate-limit. The limit of the AI layer is per actor, and the actor of a visitor is the session: a bare `curl` loop that drops its cookie on every request gets a fresh window and burns LLM budget. See [Production deployment prerequisites](#production-deployment-prerequisites) below before going live.
 
-> **⚠️ Comment is a hard prerequisite (MYO-379).** `Hook\Admin\ReviewsTabHook` reads the core `Comment` module's back-office presenter to add the product "Reviews" tab. Activate `Comment` **before** `CommerceAgents` — on a fresh `bin/install`, `Comment` is not among the modules the core installer activates, so this is always a manual step. If Comment ends up inactive anyway, the container still compiles (the dependency is wired with `nullOnInvalid()`) and the tab simply doesn't render — but the "Customer reviews replies" configurable agent preset stays unavailable too (see `ModuleAvailability`).
+> **⚠️ Comment is a hard prerequisite.** `Hook\Admin\ReviewsTabHook` reads the core `Comment` module's back-office presenter to add the product "Reviews" tab. Activate `Comment` **before** `CommerceAgents` — on a fresh `bin/install`, `Comment` is not among the modules the core installer activates, so this is always a manual step. If Comment ends up inactive anyway, the container still compiles (the dependency is wired with `nullOnInvalid()`) and the tab simply doesn't render — but the "Customer reviews replies" configurable agent preset stays unavailable too (see `ModuleAvailability`).
 
 ```bash
 # from the Thelia project root
 php Thelia module:activate Comment
 
-git clone https://github.com/emmanuelnurit/CommerceAgents.git local/modules/CommerceAgents
+# put the module in local/modules/CommerceAgents (copy or clone it there)
 php Thelia module:refresh
 php Thelia module:activate CommerceAgents
 php Thelia cache:clear
 ```
 
-Activation creates the module's tables (see **Database** below) and seeds the model catalog. Upgrades run the SQL files in `Config/update/` and re-seed the catalog without touching rows edited by hand.
+Activation creates the module's tables (see **Database** below). Upgrades run the SQL files in `Config/update/`.
 
-Then open **Modules › CommerceAgents › Configure** in the back office and set a provider key. The front widget and both assistants stay silent until a key is configured.
+Then set up an AI connection in the AI settings of Thelia (key, model for the "fast" and "standard" ranges) and give the shopping assistant a monthly budget: a public usage without a budget stays inactive. The front widget and both assistants stay silent until their usage is active; **Modules › CommerceAgents › Configure** shows which ones are.
 
-> **⚠️ `module:refresh` is not just an install step — run it on every release too (MYO-461/MYO-463).** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A `git pull`/deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely — nothing else re-reads `Config/module.xml` on its own. This bit a real deployment: the BO showed `0.3.8` while the code was already at `0.4.2`, three releases (0.4.0/0.4.1/0.4.2) after the last `module:refresh`. Treat `module:refresh` as a mandatory step of **every** deploy that updates this module's code, not a one-time install action:
+> **⚠️ `module:refresh` is not just an install step: run it on every release too.** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely, and the files of `Config/update/` are not applied. Treat it as a mandatory step of **every** deploy that updates this module's code:
 >
 > ```bash
-> git -C local/modules/CommerceAgents pull   # or however the deploy updates the module's code
-> php Thelia module:refresh                  # mandatory on every release, not just first install
+> php Thelia module:refresh   # mandatory on every release, not just first install
 > php Thelia cache:clear
 > ```
->
-> `scripts/check-module-db-drift.sh` (cron filet, MYO-463) detects when this step was skipped by comparing `Config/module.xml` to the live `module.version` row and alerting via the same notification path as `check-version-drift.sh` — but it only catches the drift after the fact. Running `module:refresh` as part of the deploy procedure itself is what actually prevents it.
 
 ## Production deployment prerequisites
 
-The module's own guardrails (daily message limit per conversation, monthly budget, server-side scope checks) assume the surrounding environment is sane. Three prerequisites below are **not implemented in the module's code on purpose** — they are operational, not application concerns — and were called out by the [security audit](docs/security-audit-commerceagents.md) (findings M1, B1, B6). Apply all three before pointing a real domain at a store running CommerceAgents.
+The module's own guardrails (the rate limit and the budgets of the AI layer of Thelia, server-side scope checks) assume the surrounding environment is sane. Three prerequisites below are **not implemented in the module's code on purpose** — they are operational, not application concerns — and were called out by the [security audit](docs/security-audit-commerceagents.md) (findings M1, B1, B6). Apply all three before pointing a real domain at a store running CommerceAgents.
 
 ### M1 — Rate-limit `/agent/chat*` by IP
 
-**✅ En place ici, prouvé le 2026-09-15 (MYO-406).** Appliqué dans la config nginx versionnée de ce dépôt : `.ddev/nginx_full/nginx-site.conf` (zone `limit_req_zone` + `location ~ ^/agent/chat`). Preuve par exécution réelle : boucle `curl` de 30 requêtes consécutives sur `/agent/chat` → les 21 premières passent (403 applicatif, en-tête `X-Requested-With` manquant), la 22ᵉ et les suivantes reçoivent **429** de nginx ; navigation FO normale (accueil, sitemap, `/admin/login`) restée en 200 pendant et après le test. Transcript complet en commentaire sur le ticket.
-
-**Risk.** The module limits messages per *conversation* per day, but a client can open a fresh conversation on every request (no login required for the shopping assistant). Without an upstream limit, a simple loop drives unbounded LLM spend and can exhaust the LLM provider's own rate limit for the whole store.
+**Risk.** The AI layer limits the calls of a visitor per minute and per day, and the monthly budget of the public usage caps the spend, but an anonymous visitor is identified by the session: a client that drops its cookie on every request gets a fresh window (the limiter falls back to the IP only when there is no session). The server-side limit is a second line, not a replacement for this one.
 
 **Recommended value.** Something in the region of 10 requests/minute per IP with a small burst allowance — adjust to real traffic once you have some.
 
@@ -78,8 +73,6 @@ Equally valid: a Symfony `RateLimiter` wired at the kernel/firewall level, or a 
 
 ### B1 — Cap the request body size
 
-**✅ En place ici, prouvé le 2026-09-15 (MYO-406).** Même fichier, même `location` : `client_max_body_size 64k;`. Preuve par exécution réelle : POST de 200 015 octets sur `/agent/chat` rejeté avec **413** par nginx (page d'erreur nginx brute, pas le JSON applicatif) ; un POST de taille normale continue d'atteindre PHP (403 applicatif attendu, en-tête manquant, pas 413/429). Transcript complet en commentaire sur le ticket.
-
 **Risk.** `/agent/chat*` validates message length in PHP, after the body has already been read into memory. An oversized POST forces the server to buffer and parse it before that check ever runs.
 
 **Recommended value.** Chat messages are short text — a few KB is enough headroom; 64 KB is a comfortable, still-tight ceiling.
@@ -101,7 +94,7 @@ upload_max_filesize = 1M
 
 ### B6 — Strong `kernel.secret` entropy + rotation procedure
 
-**This is the most important of the three.** Every channel connector's settings (mail, Mattermost, Slack — stored centrally as module config values since MYO-300, see **Channels**) and, since the H4 fix, every LLM provider API key saved in the **Providers** tab are encrypted at rest with sodium `secretbox` (`Service/Channel/ChannelSettingsEncryptor` — key derived from Symfony's `kernel.secret`). A default or low-entropy `kernel.secret` (e.g. a fresh Symfony skeleton's placeholder value, never regenerated) makes that encryption decorative: anyone who can read the codebase's default can derive the same key.
+**This is the most important of the three.** Every channel connector's settings (mail, Mattermost, Slack — stored centrally as module config values, see **Channels**) are encrypted at rest with sodium `secretbox` (`Service/Channel/ChannelSettingsEncryptor` — key derived from Symfony's `kernel.secret`). A default or low-entropy `kernel.secret` (e.g. a fresh Symfony skeleton's placeholder value, never regenerated) makes that encryption decorative: anyone who can read the codebase's default can derive the same key.
 
 **Generate a strong value:**
 
@@ -114,30 +107,32 @@ Set it as `APP_SECRET` in `.env.local` (never commit this file) and confirm `ker
 **Rotation procedure — and what it breaks.** `kernel.secret` rotation is a one-way operation for anything already encrypted with the old value:
 
 1. Generate a new value with the command above.
-2. **Before overwriting `APP_SECRET`**, run `bin/console commerce-agents:rotate-secrets --old-secret=<current value> --new-secret=<new value>` (add `--dry-run` first to preview). This re-encrypts every stored provider API key and every connector's Channels settings in place, in the database, using the old secret to decrypt and the new one to re-encrypt — both secrets are passed explicitly on the command line because the running container is only ever compiled against one of them. A row that fails to decrypt with `--old-secret` (already rotated, corrupted, or a pre-encryption legacy plaintext row) is reported and left untouched rather than silently dropped.
+2. **Before overwriting `APP_SECRET`**, run `bin/console commerce-agents:rotate-secrets --old-secret=<current value> --new-secret=<new value>` (add `--dry-run` first to preview). This re-encrypts every connector's Channels settings in place, in the database, using the old secret to decrypt and the new one to re-encrypt — both secrets are passed explicitly on the command line because the running container is only ever compiled against one of them. A row that fails to decrypt with `--old-secret` (already rotated, corrupted, or a pre-encryption legacy plaintext row) is reported and left untouched rather than silently dropped.
 3. Only then update `APP_SECRET` in `.env.local` to the new value and clear the cache (`bin/console cache:clear`; also clear `var/propel/<env>` if Propel's cached DSN needs to pick up an unrelated database change at the same time). Doing this before step 2 would compile the kernel against the new secret while the rows are still encrypted with the old one, and the rotation command would then have neither secret available from `%kernel.secret%` to decrypt with.
-4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels** or run a provider's connection test in **Configuration › Providers**. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this remains the fallback for anything the command can't decrypt — it is no longer the primary path).
+4. Confirm the rotation worked: reload a connector's settings in **Configuration › Channels**. Provider keys are not the module's business: the AI layer of Thelia stores them. If a row was reported as skipped in step 2, it was not migrated and must be re-entered by hand (this is the fallback for anything the command can't decrypt).
 5. Rotate on suspected compromise of the secret or the database at minimum; the module does not enforce or track a fixed rotation schedule.
 
-**Verified by execution, 2026-09-15 (MYO-407):** the procedure above was run end-to-end in an isolated worktree + dedicated database (never against the shared dev database, following the safe-install.sh guardrail) — `commerce-agents:rotate-secrets` did not exist beforehand (the previous revision of this section documented manual re-entry as "the supported path" because no bulk command existed; it was built for this drill and is now the documented default). A synthetic provider API key and a synthetic mail-connector setting were seeded, `kernel.secret` was rotated, and both rows were confirmed to decrypt correctly to their original values under the new secret — and confirmed to *no longer* decrypt under the old one, proving the rotation is real and one-way as described above.
-
-**Entropy audit, 2026-09-15 (MYO-407):** this workspace's `APP_SECRET` was audited (length, distinct-character count, character-class mix, longest contiguous readable run, repeated substrings) without ever recording the value itself. Verdict: **not acceptable for production** — 32 characters but only 13 distinct (lowercase + digits only), including a 9-character contiguous run of plain lowercase letters and a repeated 3-character substring. That profile is consistent with a hand-typed placeholder, not `bin2hex(random_bytes(32))` output (which would show close to the full hex alphabet spread evenly, no long readable run, and no repeats over a 32-character sample beyond coincidence). Any install carrying a secret with this profile should rotate it via the procedure above before going live. Consequently, this workspace's own `APP_SECRET` was rotated too (after `scripts/backup-secrets.sh` + `scripts/backup-database.sh`): no `channel_connector_*_settings` row existed yet on this install, and its one stored provider API key predates the encryption fix (plain text, unaffected by `kernel.secret`), so the rotation had nothing encrypted left to migrate here — it only replaced the weak secret with a freshly generated one.
+Before going live, check that `APP_SECRET` is a random value (for example the output of the command above) and not a hand-typed placeholder: the encryption is only as strong as that secret.
 
 ## Configuration
 
-Everything lives in the module configuration page (`/admin/module/configure?module_code=CommerceAgents`). The top of the page is always visible: a **Mistral hero card** (API key, default model, connection test, key-configured status badge) and a **spend follow-up card** (spend this month, budget bar, AI calls this month). The gear icon opens a **General settings** panel with five tabs:
+The AI connection, the models and the budgets live in the AI settings of Thelia. The module configuration page (`/admin/module/configure?module_code=CommerceAgents`) shows whether each of the three usages is active, a banner when settings of the former AI layer are still to be moved (see [Upgrading](#upgrading-to-050)), and a **General settings** panel (gear icon) with two tabs:
 
 | Tab | Settings |
 |---|---|
-| Providers | One API key, base URL and model per provider; the active provider; a connection test against the configured model |
-| Models | Catalog of models with prices and context window (prices are per-provider currency — EUR for Mistral, USD for Anthropic and OpenAI-compatible; see below). Bundled from `Config/models.php`, refreshable from the provider API, editable by hand. Only enabled models are offered in the provider tab |
-| Assistants | Assistant name, front chat on/off, cart / checkout / orders capabilities, daily message limit per visitor session, ids of the contents used as policies |
-| Budget | Monthly budget for both assistants together, warning threshold, optional hard pause when the budget is reached |
-| Usage | Calls, tokens and cost today, this month and per model over 30 days |
+| Shop assistant | Assistant name, front chat on/off, cart / checkout / orders capabilities, ids of the contents used as policies, proactive prompts per session, low stock threshold |
+| Channels | Settings of each channel connector (mail, Mattermost, Slack), shared by every agent that uses it |
 
-Settings are stored as module config values (`CommerceAgents::getConfigValue()`); API keys never reach the browser after being saved.
+Settings are stored as module config values (`CommerceAgents::getConfigValue()`); channel secrets never reach the browser after being saved.
 
-Mistral publishes its tariffs in EUR; `Service/ModelCatalog` converts them to USD (rate maintained in `Config/models.php`) so the shopping/merchant assistants' budget, spend and usage figures stay in one currency (USD) internally, regardless of which provider is active. The **Models** tab still shows each model's price in the currency its provider bills in (EUR for Mistral, USD for Anthropic and OpenAI-compatible). Configurable agents (below) are the one place a merchant enters a budget directly in EUR — it is converted to USD on save for the same internal accounting.
+## Upgrading to 0.5.0
+
+Version 0.5.0 removes the module's own LLM layer (provider clients, model catalogue, cost tracking, monthly budget). What changes for the merchant:
+
+1. Provider keys, models and budgets are set in the AI settings of Thelia, not in the module any more. Run once, after the update, to move what is already stored: `php bin/console commerceagents:migrate-ai-settings` (add `--dry-run` to preview). It creates one connection per provider key (the key goes through the key vault of Thelia and is never printed), carries the monthly budget over to the shopping assistant and the sum of the per-agent budgets to the scheduled agents, then deletes the old rows. Run again, it does nothing and says so. Its report also warns about the two budgets it cannot carry: the merchant assistant (`commerceagents.merchant_assistant`) gets no budget, so its spending is not capped until you set one; and a former monthly budget of 0, which meant unlimited, gives the shopping assistant no budget, so the public chat stays inactive until you set one.
+2. After the command, give the "fast" and "standard" ranges a model in the AI settings of Thelia: the command moves keys, it does not choose models.
+3. Dropped, with no replacement: the model chosen per agent (the range of the usage decides), the daily message limit per visitor (the AI layer of Thelia limits the rate), the budget warning threshold and the hard-pause switch, the per-agent monthly cap (the budget is per usage), and the cost, token and model columns of stored messages. The call journal of Thelia records only the calls made after the upgrade: the token, model and cost history of the messages written before 0.5.0 is deleted by the update and is not copied to it. Export the `tokens_in`, `tokens_out`, `model` and `cost` columns of `agent_message` before updating to keep them.
+4. Every write now waits for the approval of the core: the "apply automatically" option (`agent_definition.auto_apply`) is dropped, the proposals still pending in `agent_staged_change` are closed (`rejected`, error `migrated`: ask the agents again) and the approval screen of the module is replaced by the approval console of Thelia. Each agent gets an acting administrator when it is next saved from the back office (see [Who an agent acts for](#who-an-agent-acts-for)). The module's own MCP server is removed: the MCP server is the one of the core (see [MCP](#mcp)).
 
 ## Shopping assistant (front office)
 
@@ -157,6 +152,36 @@ Tools available to the model:
 | `get_policies` | terms, shipping and return contents |
 | `get_site_pages`, `open_page` | find store pages and navigate the visitor's browser to them |
 
+### Lethal trifecta of the visitor chat
+
+An assistant that reads private data, reads a text a third party can write, and can act outside the conversation can be turned against the shop. The core reports that combination for the tools of its registry (`lethalTrifecta`); the tools that act with the visitor's own session are local to the module and are reviewed here, one by one.
+
+The untrusted input is the visitor's message, which is always present. Product, category, policy and page texts are written by the store team and are treated as trusted, which assumes nobody outside the team can edit them.
+
+| Tool | Private data | Action | Decision |
+|---|---|---|---|
+| `search_products`, `get_product_details`, `get_categories`, `get_policies`, `get_site_pages` | no (public catalogue and pages) | no | kept |
+| `open_page` | no | navigates the visitor's own browser, store URLs only (`SiteUrlValidatorInterface`) | kept |
+| `get_cart` | the visitor's own session cart | no | kept |
+| `get_my_profile` | the logged-in customer's name, e-mail and default address | no | kept, offered to a logged-in customer only; there is no outbound channel in the chat for it to leave through |
+| `get_orders` | the logged-in customer's own orders | no | kept, logged-in customer only, scoped to that customer by the gateway |
+| `suggest_applicable_coupons` | codes usable by this visitor for this cart | no | kept |
+| `add_to_cart` | no | writes the visitor's own cart: reversible, free, no data leaves | kept, accepted risk: a hostile text can fill the cart but not check out |
+| `prepare_checkout` | summary of the own cart | returns the checkout link; no payment, no order | kept: the visitor clicks the link |
+| `subscribe_to_newsletter` | no | subscribes an address and sends a mail with a coupon to it: an effect on a third party | **removed from the chat**: a visitor action that has an effect outside the session happens only after the visitor's click, here on the opt-in card (`/agent/chat/proactive-subscribe-newsletter`, which revalidates the address and the consent server-side) |
+
+No tool of the visitor chat sends a message, a mail or a request out of the shop, so the third leg is never complete. A new tool that does so must either be removed from the public chat or wait for a click of the visitor.
+
+### Moderation
+
+The visitor chat declares the Mistral moderation guardrail of the core in **annotate** mode: a message the moderation flags is logged by the AI layer of Thelia and the conversation goes on. A blocking mode by default would refuse every message of the public chat on a shop that has no Mistral connection. Once a Mistral connection is in place, the merchant can switch the guardrail of the usage to **block** in **Configuration > Artificial intelligence > Usages**: a flagged message then stops the turn and the visitor gets a neutral refusal.
+
+### AI notice (AI Act, article 50(1))
+
+Every place where a person reads the assistant says it is an AI: the dock, the closed bubble of the cart page, the collapsed card, the open panel (so the first message, an error and a lost connection all show it), every proactive bubble (floating or in the thread, and the `notice` field of the `proactive-check` answer), the merchant chat page, the chat of one agent and the merchant popup of the back office. The e-mails an agent writes end with a line saying an AI helped write them, in text and in HTML, added by the code after the agent's text.
+
+The core lets the merchant turn the notice off for each AI use. This module does not follow that choice, on purpose: the notice is a legal duty of the shop towards the person who reads, and a setting that removes it would leave the shop in breach with no sign on the screen. The wording is the one of the core when it gives one, and the module's own translation otherwise (English, French, Spanish, Italian). No setting of the module removes it, and an agent cannot remove the e-mail line through what it writes. This is a technical measure, not legal advice: check the wording against the text of the regulation for your shop.
+
 ### Proactive assistant
 
 Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor behaviour in `sessionStorage` and calls `POST /agent/chat/proactive-check` to surface an unprompted bubble for one of seven scenarios, each a `ProactiveScenarioResolverInterface` implementation registered under `commerce_agents.proactive_scenario_resolver`:
@@ -175,7 +200,7 @@ Alongside the reactive chat, the widget's JS (`chat-widget.js`) watches visitor 
 
 ## Merchant assistant (back office)
 
-Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the `commerceagents` module permission (view to chat, update to approve proposals).
+Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat available on every admin screen. Restricted to administrators with the update permission on the `commerceagents` module, for the page and for both chat routes (a profile that can only view the module is refused). Each write tool also asks for the native right of what it changes (products, customers, orders), checked again when the change is approved.
 
 | Tool | Role |
 |---|---|
@@ -185,16 +210,19 @@ Menu entry **Merchant Agent** (`/admin/merchant-agent`), plus a popup chat avail
 | `get_pricing` | prices and promo per variant |
 | `get_campaigns` | coupons and catalog sales |
 | `get_admin_pages`, `open_admin_page` | find back-office screens and navigate to them |
-| `update_price`, `update_stock` | **create a pending proposal**, nothing is written |
+| `update_price`, `update_stock`, `propose_restock` | **create a pending proposal**, nothing is written |
+| `apply_coupon_to_order`, `draft_review_reply` | **create a pending proposal** to attach an existing coupon to an order, or to store a reply to a review |
 | `send_email_to_customer` | **create a pending proposal** to e-mail a customer, resolved by `customer_id` only — the model never supplies an address, so it can never reach a hallucinated or copied one |
 
 ### Proposed changes
 
-Every write lands in `agent_staged_change` with the before/after payload and the proposing administrator. The **Proposed changes** console (`/admin/merchant-agent/changes`) lists them; approving applies the change through the standard Thelia event (`PRODUCT_UPDATE_PRODUCT_SALE_ELEMENT`), so caches, hooks and listeners run as if the change came from the product form. Rejections and application errors are kept for audit.
+Every write is a tool of the registry of the core that implements `AiWriteToolInterface` (`commerceagents_update_price`, `_update_stock`, `_propose_restock`, `_apply_coupon_to_order`, `_draft_review_reply`, `_send_email_to_customer`, `_send_to_channel`). A call only **proposes**: the core stores it in its approval table (`ai_tool_approval`) with the before and after state the tool wrote. Nothing changes in the shop until an administrator who holds the right of the tool approves it in the approval console of Thelia; the module has no approval screen of its own.
 
-Adding a new kind of write: one tool that stages a change, plus one `ChangeApplierInterface` implementation for its `target_type`. Both are auto-registered.
+At approval the core calls the tool again (`apply()`), which compares the current state with the state the proposal saw and refuses with a stale-change error when they differ (price or promotion changed, stock moved, coupon already attached, customer address changed, channels reconfigured). A second decision on the same proposal is refused by the core, so a change is never applied twice. A failed application keeps its reason in the approval row.
 
-`GET /admin/merchant-agent/changes/agent/{agentDefinitionId}/suggestions` returns pending changes for one configurable agent as pre-formatted JSON (`{"suggestions": [{id, targetType, icon, accent, title, body, ctaLabel, createdAt}, ...]}`) — no business logic ships to the client. This is the data contract the back-office dashboard's "AI agents" card and suggestions popup (`default-twig` theme, outside this module) consume. `POST /admin/merchant-agent/changes/{id}/approve|reject` accept the same AJAX call the popup makes, returning HTTP 409 (`already_handled`) for a double-click and 422 for a real error, so the popup can stay non-blocking.
+**The Brief** (`/admin/merchant-agent/changes`, route `commerceagents_changes`) is a read-only digest of the proposals waiting, by urgency, with the skills library tab. The agent page and the run detail list the proposals of that agent or run, read from the approval table through `Service/Approval/ToolApprovals`.
+
+Adding a new kind of write: one tool class with `#[AsAiTool]` and `AiWriteToolInterface`, plus its entry in `Agent/Tool/RegistryToolCapabilities`. It is discovered by the container.
 
 ## Configurable agents
 
@@ -213,7 +241,7 @@ Creating one starts from either a blank form or one of six presets (`Service/Age
 
 Each preset gets its own results view on the agent's page (`Service/SpecialtyPane/`): `DailySalesSummaryResultsPane`, `CartAbandonedResultsPane`, `WelcomeNewCustomerResultsPane`, `StockWatchRestockResultsPane`, `CustomerReviewsReplyResultsPane`, and a `GenericResultsPane` fallback for "start from scratch" agents or a preset the registry can't resolve unambiguously.
 
-Capabilities (`agent_capability`, catalog in `Service/CapabilityCatalog`) are grouped **read** (catalog, content, customers, orders, analytics — no approval needed) and **write** (prices, stock, cart, checkout — every write still lands as a pending `agent_staged_change`, same approval flow as the merchant chat). `channels.send` is its own capability, ungrouped.
+Capabilities (`agent_capability`, catalog in `Service/CapabilityCatalog`) are grouped **read** (catalog, content, customers, orders, analytics — no approval needed) and **write** (prices, stock, coupons, review replies, cart, checkout — every write waits for the approval of the core, same flow as the merchant chat). `channels.send` is its own capability, ungrouped.
 
 The card list shows each agent's last run with a status badge: queued (hourglass), running (spinner), done (green check), failed or skipped for budget (red warning), or "never run yet". **Run now** executes an agent immediately, bypassing its triggers, from the same card.
 
@@ -240,143 +268,119 @@ Without one, a **pseudo-cron fallback** drains the queue from back-office traffi
 
 ### Execution history
 
-A dedicated screen (`/admin/module/CommerceAgents/agents/runs`) lists every `agent_run`, paginated and filterable by agent and status. Each run's detail page (`/admin/module/CommerceAgents/agents/runs/{id}`) shows its trigger, duration, the tool calls it made (`agent_action_log`) and the staged changes it produced. Each agent's own page (`/admin/module/CommerceAgents/agents/{id}`) shows a compact preview of its last 5 runs with a link into this screen; the card list's "Last run" badge stays the quick-glance summary.
+A dedicated screen (`/admin/module/CommerceAgents/agents/runs`) lists every `agent_run`, paginated and filterable by agent and status. Each run's detail page (`/admin/module/CommerceAgents/agents/runs/{id}`) shows its trigger, duration, the tool calls it made (`agent_action_log`) and the proposals it produced. Each agent's own page (`/admin/module/CommerceAgents/agents/{id}`) shows a compact preview of its last 5 runs with a link into this screen; the card list's "Last run" badge stays the quick-glance summary.
 
 ### Guardrails on automated runs
 
-Runs enqueued by a trigger (`event`, `cron`, `abandoned_cart`, `low_stock`) never carry an administrator id — only a manual "Run now" does. `admin_id` is nullable throughout the staging and channel gateways for that reason; it is distinct from `approved_by`, which is always set by the human who approves a proposal. Self-approval is not blocked: a staged change is always proposed by an agent, never by the approving administrator, so there is nothing to self-approve. If a tool call is refused (missing capability) or fails mid-run, the agent is instructed to stop that part of its mission and report exactly which tool was refused and why — never to guess the value the tool would have returned and reuse it in a further write call.
+### Who an agent acts for
+
+An agent definition carries an **acting administrator** (`agent_definition.acting_admin_id`): the connected administrator who last changed what the agent does or where its output goes. Saving the agent, writing, switching or deleting one of its memory entries, enabling or disabling it (or the skill it backs), and saving the settings of a channel it sends to (the channel applies to every agent that uses it) all make the administrator who does it the acting administrator. The rule never raises a right: an administrator with few rights who edits an agent of a super administrator narrows the agent to his own rights. A command or the demo seed, with nobody logged in, leaves the column as it is. A manual "Run now" acts for the administrator who clicks; a scheduled or event run acts for the acting administrator of the definition. The tools offered to a run are the rights of that administrator **intersected** with the capabilities granted to the agent, and each tool keeps its own rules: a super administrator does not give every tool, an agent without capability gets none, and a run is never offered the tools of the visitor (cart, checkout link, own account), whatever its capabilities. The agent page shows "Acts for <login>". An agent whose administrator was deleted (the column becomes `NULL`) or that was never saved from the back office acts as `system`: it gets no tool of the registry and the agent page warns about it. The column is `NULL` after the upgrade to 0.5.0, so open and save each existing agent once.
+
+If a tool call is refused (missing capability, missing right) or fails mid-run, the agent is instructed to stop that part of its mission and report exactly which tool was refused and why — never to guess the value the tool would have returned and reuse it in a further write call. The proposals of a run are linked to it through the correlation id `commerceagents.run.<id>`.
 
 ## Channels
 
 A configurable agent can push a message out through `send_to_channel`, the single channel tool exposed to the model (capability `channels.send`), or, for customer-facing replies (e.g. review responses), `send_email_to_customer`. The channel — mail, Mattermost, Slack, or a third-party connector — is picked by the agent's `agent_channel` configuration, never by the model.
 
-| `agent_channel.mode` | Behaviour |
-|---|---|
-| `draft` (default) | The message becomes a pending `agent_staged_change` (`target_type = channel_message`). Nothing leaves until an administrator approves it in **Proposed changes**; approval runs the same connector as `direct` would have. |
-| `direct` | The connector sends the message immediately. |
+`send_to_channel` is a write tool: it only proposes the message, and nothing leaves until an administrator approves it in the approval console. One approval is one message to every channel enabled on the agent; if the channels changed between the proposal and the approval, the approval fails instead of sending elsewhere. The tool exists only inside a scheduled or triggered run (it is not offered in the chat and not exposed to MCP clients). The former `agent_channel.mode` (`draft`/`direct`) is no longer read: a message always waits for approval, and the "Resend this report" action of the run history, a decision of the administrator who clicks, sends at once.
 
 Built-in connectors, each its own class under `Channel/Connector/`: `MailChannelConnector` (Thelia's mailer), `MattermostChannelConnector` and `SlackChannelConnector` (dedicated incoming-webhook integrations, sharing a common `AbstractWebhookChannelConnector` base rather than one generic webhook POST).
 
-Connector settings (mail from-address, Mattermost/Slack webhook URLs, tokens…) are configured **once for the whole store**, not per agent, in the module configuration's **Channels** tab (`Controller/Admin/ChannelsConfigController.php`, routes `commerceagents_channels_test` and `commerceagents_channels_save`): pick a connector, fill its settings form, test the connection, save. The agent wizard's Channels step only checks which connectors an agent is allowed to use; it links to this panel for the actual settings. Everything is encrypted with sodium `secretbox` before it reaches the database (`ChannelSettingsEncryptor`, key derived from `kernel.secret`); the gateways decrypt it transparently when a tool or applier needs it. The mail connector requires an explicit sender address (`store_email`) — sending without one raises a `ChannelException` rather than falling back to a transport default, both when sending for real and when testing the connection from the Channels tab.
+Connector settings (mail from-address, Mattermost/Slack webhook URLs, tokens…) are configured **once for the whole store**, not per agent, in the module configuration's **Channels** tab (`Controller/Admin/ChannelsConfigController.php`, routes `commerceagents_channels_test` and `commerceagents_channels_save`): pick a connector, fill its settings form, test the connection, save. The agent wizard's Channels step only checks which connectors an agent is allowed to use; it links to this panel for the actual settings. Everything is encrypted with sodium `secretbox` before it reaches the database (`ChannelSettingsEncryptor`, key derived from `kernel.secret`); the gateways decrypt it transparently when a tool needs it. The mail connector requires an explicit sender address (`store_email`) — sending without one raises a `ChannelException` rather than falling back to a transport default, both when sending for real and when testing the connection from the Channels tab.
 
-Registering a connector from any module: implement `Channel\ChannelConnectorInterface` under an autowired/autoconfigured service — the `commerce_agents.channel_connector` tag is applied automatically to every implementation, exactly like `ToolInterface` and `ChangeApplierInterface`, so `ChannelConnectorRegistry` picks it up with no further wiring.
+Registering a connector from any module: implement `Channel\ChannelConnectorInterface` under an autowired/autoconfigured service — the `commerce_agents.channel_connector` tag is applied automatically to every implementation, exactly like `ToolInterface`, so `ChannelConnectorRegistry` picks it up with no further wiring.
 
-## MCP server
+## MCP
 
-```bash
-php Thelia commerceagents:mcp:serve --admin=<login> [--locale=fr_FR] [--base-url=https://store.tld] [--debug]
-```
+The module no longer runs an MCP server. Its administrator tools are declared with `#[AsAiTool]` (names `commerceagents_*`), so the AI tool registry of Thelia lists them, and the MCP server of the core (`/api/mcp`, tokens created in the back office) serves them to external clients with the rights of the token's administrator.
 
-- Transport: stdio, newline-delimited JSON-RPC 2.0. Protocol versions 2024-11-05 through 2025-11-25.
-- Exposes the merchant tools above except the navigation ones. Writes go through the same proposal flow.
-- `--admin` is required: the client acts as that administrator. `--base-url` fixes generated links, since the CLI has no request (defaults to the `url_site` setting).
-- No LLM call is made by the store: the MCP client brings its own model.
-- The back office documents it, with ready-to-paste Claude Desktop and Claude Code configuration, under **Merchant Agent › MCP server**.
-
-Claude Desktop entry:
-
-```json
-{
-  "mcpServers": {
-    "thelia": {
-      "command": "php",
-      "args": ["/path/to/thelia/Thelia", "commerceagents:mcp:serve", "--admin=thelia", "--base-url=https://store.tld"]
-    }
-  }
-}
-```
-
-Security model: whoever can run the command acts as the given administrator. There is no HTTP transport and no API key; keep it to local or containerized access.
+- Read tools (catalogue, pages, analytics, customers, reviews, stock, prices) answer directly.
+- Write tools (`commerceagents_update_price`, `commerceagents_update_stock`, `commerceagents_propose_restock`, `commerceagents_draft_review_reply`, `commerceagents_apply_coupon_to_order`, `commerceagents_send_email_to_customer`) keep the default `mcp: true`: an MCP client can call them, and each call only records a proposal that waits for the approval of an administrator in the approval console of Thelia. Nothing is written before that approval.
+- `commerceagents_send_to_channel` and the two navigation tools (`commerceagents_open_page`, `commerceagents_open_admin_page`) are declared with `mcp: false`: no MCP client can call them.
+- The tools of the visitor (cart, checkout link, own account and orders) are not in the registry of the core: no MCP client can reach them.
 
 ## Architecture
 
 ```
-Agent/          AgentRuntime (LLM loop + tool calls, streaming events), LLM clients, ToolRegistry, ToolContext, Proactive/ resolver interface + 2 resolvers
+Agent/          AgentRuntime (tool loop on the AI gateway of Thelia, streaming events), History/, ToolRegistry (local tools), ToolContext, RegistryToolCapabilities, Proactive/ resolver interface + 2 resolvers
 Tool/           Shopping/*, Admin/* and Channel/* tools; each depends on a gateway interface
 Channel/        ChannelConnectorInterface, registry, Connector/ (mail, Mattermost, Slack)
-Service/        Thelia gateways (Propel, DataAccessService, events), config, budget, cost, conversations, streaming,
+Service/        Thelia gateways (Propel, DataAccessService, events), config, conversations, streaming,
                  configurable agents (AgentDefinitionManager, presets, capability/trigger catalogs, run queue),
-                 SpecialtyPane/ (per-preset results views + registry), channel connector config service,
+                 Approval/ (read side of the approvals of the core), SpecialtyPane/ (per-preset results views + registry), channel connector config service,
                  proactive guard/session and the remaining scenario resolvers (Proactive/, plus two at the Service/ root)
-StagedChange/   proposal manager, appliers, repository contract
-Mcp/            JSON-RPC framing, MCP server, stdio transport, tool catalog
-Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, proposals console, channels config, MCP page, configuration actions
+Controller/     Front chat + proactive endpoints; admin chat, agents CRUD, run history, the Brief, channels config, configuration actions
 Hook/           Back-office hooks (menu, popup chat, configuration page) and the front theme hook
-Command/        commerceagents:mcp:serve, commerce-agents:run-due
-Config/         module.xml, Propel schema, SQL, bundled model catalog
+Command/        commerceagents:migrate-ai-settings, commerce-agents:run-due
+Config/         module.xml, Propel schema, SQL
 templates/      Twig for the back office (default-twig) and the front widget assets
 Tests/          PHPUnit unit tests with fake gateways
-docs/design/    Committed HTML mockups (e.g. the dashboard suggestions popup)
+docs/           Operator guide, security audit, AI Act article 5 review
 ```
 
 Key points:
 
-- **One tool catalog, three consumers.** The chat runtimes and the MCP server all call `ToolRegistry::getToolSpecs()` and `ToolRegistry::execute()`. A tool is exposed to the model only if `isAllowed(ToolContext)` says so, and its arguments are validated against its JSON schema before execution.
+- **Two tool sources.** The read tools (catalogue, pages, analytics, customers, reviews) are declared to the AI tool registry of Thelia with `#[AsAiTool]`: the registry offers a tool only when the audience of the usage and the rights of the actor (read at each call) allow it, validates the arguments against the JSON schema, and journals the call. `AgentRuntime` asks the registry for its offer and calls it; the capabilities of an agent definition only narrow that offer (`RegistryToolCapabilities`). The write tools are in the same registry: they implement the proposal interface of the core, so a call records a proposal that waits for the approval of an administrator, whatever the caller (chat, run or MCP client). The tools carried by the visitor (cart, checkout link, own profile and orders) stay in the module's own `ToolRegistry`, outside the registry of the core and outside MCP.
 - **ToolContext** carries who is talking (admin id or customer id), the conversation, the locale and the currency. Tools never read the session themselves.
 - **Gateways** isolate Thelia access behind interfaces (`Tool/*/Gateway/*Interface.php`), which keeps tools unit-testable with fakes.
 - **Streaming**: `ChatStreamer` freezes a copy of the session before opening the SSE stream, so mid-stream readers (tax engine, security context) never restart the PHP session after headers are sent.
-- **LLM clients** normalize Anthropic, Mistral and OpenAI-style tool calling to one `LlmEvent` stream; `HistorySanitizer` keeps tool call / result pairs consistent across providers.
-- **Costs**: every assistant message stores tokens, model and cost; `BudgetGuard` blocks new turns when the monthly budget is exhausted and blocking is enabled.
+- **AI gateway**: every model call goes through `AiGatewayInterface` of Thelia under one of the three usages, which decides whether it runs (switch, budget, rate limit, guardrails) and journals its tokens and cost; `HistorySanitizer` keeps tool call / result pairs consistent in the stored history.
 
 ### Database
 
 | Table | Content |
 |---|---|
 | `agent_conversation` | type (`shopping` / `merchant`), customer or admin id, session reference, locale, proactive bubble state |
-| `agent_message` | role, content, tool calls, tokens in/out, model, cost |
-| `agent_staged_change` | conversation or agent definition, admin, target type and id, before/after payloads, status, approver, error |
-| `agent_model` | provider, model id, name, prices, currency, context window, enabled, source |
-| `agent_definition` | title, role prompt, model, monthly budget, auto-apply, enabled — a configurable agent |
+| `agent_message` | role, content, tool calls |
+| `agent_staged_change` | read-only history of the proposals of the former approval screen; the pending ones were closed (`rejected`, error `migrated`) by the upgrade to 0.5.0 |
+| `agent_definition` | title, role prompt, acting administrator, enabled — a configurable agent |
 | `agent_capability` | agent definition, capability code (read/write) |
 | `agent_trigger` | agent definition, type (`event`/`cron`/`abandoned_cart`/`low_stock`), cron expression, `conditions` JSON |
 | `agent_run` | agent definition, trigger, status (`queued`/`running`/`done`/`failed`/`skipped_budget`), `dedup_key`, timestamps |
-| `agent_channel` | agent definition, connector code, encrypted settings, mode (`draft`/`direct`), enabled |
+| `agent_channel` | agent definition, connector code, encrypted settings, enabled (the `mode` column is kept but no longer read) |
 | `agent_outbound_message` | agent run, agent definition, channel, recipient, status, business reference, body excerpt, error, sent-at — one row per outbound message, feeding the execution history and the specialty result panes |
 
 ### Schema migrations
 
-`Config/update/*.sql` are applied by `CommerceAgents::update()` when `bin/console module:refresh` (or module activation) detects a version bump. **`module.version` in the database is not sufficient proof that the schema is actually up to date** — do not use it as evidence in an incident, a deploy check, or a CI gate without also checking `information_schema`. Two independent ways it can go stale, both observed in production (see [MYO-378](../../../../MYO/issues/MYO-378)):
+`Config/update/*.sql` are applied by `CommerceAgents::update()` when `bin/console module:refresh` (or module activation) detects a version bump. **`module.version` in the database is not sufficient proof that the schema is actually up to date** — do not use it as evidence in an incident, a deploy check, or a CI gate without also checking `information_schema`. Two independent ways it can go stale, both observed in production:
 
 1. **Implicit commit inside `ModuleManagement::updateModule()`.** That core Thelia method calls `$module->setVersion($newVersion)->save($con)` *before* `$instance->update($currentVersion, $newVersion, $con)`, all inside one Propel transaction. MySQL/MariaDB implicitly commit the current transaction as soon as a DDL statement (`CREATE TABLE`, `ALTER TABLE`) runs — so the first DDL statement in `update()` permanently commits the version bump too, regardless of whether a later statement in the same run then fails. `$con->rollBack()` in the `catch` block cannot undo it. Mitigation here: every `Config/update/*.sql` file is written to be idempotent/replayable (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `ADD INDEX IF NOT EXISTS`, and a guarded `information_schema` check for foreign keys, which have no `IF NOT EXISTS` form in MariaDB). `update()` replays *all* of them on every call instead of trusting `$currentVersion` to skip files, so the schema converges to what the current code describes even if the recorded version is wrong or several versions behind.
-2. **Stale vendor copy — fixed, see below.** `ModuleManagement::updateModules()` scans both `local/modules/` and `vendor/thelia/modules/` for `module.xml`, and this module used to be tracked as two *independent* copies (two separate `.git` checkouts of the same repo, `local/modules/CommerceAgents` on `myorg`, `vendor/thelia/modules/CommerceAgents` stuck on `main`, several commits behind). If the vendor copy fell behind — an older declared `<version>`, missing `Config/update/*.sql` files — a `module:refresh` run could process the vendor copy *after* the local one and write that older version number back into `module.version`, even though the schema and the local copy were already current. This was a distinct, real bug from #1 above (not fixed by SQL idempotency); found live while verifying that fix, tracked and resolved in [MYO-384](../../../../MYO/issues/MYO-384).
+2. **Stale vendor copy.** `ModuleManagement::updateModules()` scans both `local/modules/` and `vendor/thelia/modules/` for `module.xml`. If the module exists in both places and the `vendor/` copy is older (an older declared `<version>`, missing `Config/update/*.sql` files), a `module:refresh` run can process it after the current one and write the older version number back into `module.version`, even though the schema is already current. Keep a single copy of the module on disk: when it must be reachable from both directories, make one a symlink to the other.
 
 If you ever need to *prove* the schema matches the code (not just trust the version column), compare `information_schema.columns` / `information_schema.tables` for the tables in the table above against what a fresh replay of every `Config/update/*.sql` file produces.
-
-### Keeping `vendor/thelia/modules/CommerceAgents` in sync (MYO-384)
-
-Nothing in this repo (`composer.json`, `bin/install`, DDEV provisioning) actually populates or refreshes `vendor/thelia/modules/CommerceAgents` — it isn't a composer dependency (no `path` repository declares it) and it is entirely `.gitignore`d, like `local/modules/`. On this shared machine it existed only because someone had, at some point, manually cloned the module a second time into `vendor/thelia/modules/`, and nothing ever kept that second clone in sync with `local/modules/CommerceAgents` afterwards — which is exactly how it silently drifted to a `module.xml` several versions behind.
-
-Since there is no install-time process that recreates this directory, the fix is not a "resync as part of a release checklist" step (there is no such step to hook into, and adding a manual one would just recreate the same class of drift the next time someone forgets it). Instead, **`vendor/thelia/modules/CommerceAgents` is now a symlink to `local/modules/CommerceAgents`**, so there is exactly one copy of the module's code, `module.xml`, and `Config/update/*.sql` on disk — the vendor-side scan in `ModuleManagement::updateModules()` reads the exact same `module.xml` as the local-side scan, so it can never disagree with it again. This was verified with `Symfony\Component\Finder\Finder` (which the core scan uses) actually following the symlink, and with a real `module:refresh` run in an isolated DDEV project: starting from `module.version = 0.3.1`, a single `module:refresh` correctly catches the schema up to `0.3.8`, and two further consecutive `module:refresh` runs leave `module.version` at `0.3.8` (previously, the second — vendor — scan would silently write it back down).
-
-If this directory ever shows up again as a real directory instead of a symlink (e.g. after a manual `git clone` for some ad hoc reason), replace it with `ln -s ../../../local/modules/CommerceAgents vendor/thelia/modules/CommerceAgents` from the project root — do not leave a second physical copy in place.
 
 ### Security
 
 - Tool calls are validated server-side: schema, then context gate. The model never sees data outside the caller's scope.
 - Merchant writes always go through human approval; the console needs the update permission on the module.
-- Provider keys stay server-side; the front widget only talks to `/agent/chat`.
-- Message length is capped, visitors get a daily message limit, and the monthly budget caps spend.
+- Provider keys are stored by the AI layer of Thelia and stay server-side; the front widget only talks to `/agent/chat`.
+- Message length is capped by the usage, the rate limit and the monthly budget are the AI layer's. The public assistant has no budget by default and stays off until the merchant sets one; the pace limit of a visitor is enforced in process by the AI layer (10 requests a minute, 100 a day by default), with no web server rule needed.
+- The public routes bound what they read: `context` of a proactive check (20 keys, 3 levels, 2 KB), coupon `code` (64 characters), e-mail (254), message (2000).
+- A failure of the AI layer reaches a visitor as a generic sentence and a reason code, never the message of the exception, the guardrail verdict or the provider error; an administrator gets the sentence of the core (`AiFailureExplainer`). A tool that crashes tells the model only that it failed; the detail goes to the log.
+- Outgoing webhooks (Slack, Mattermost) go through the HTTP client of the core: the address is checked when it is saved and again on every connection, so a name that later resolves to a private address is refused.
 
 ## Development
 
 ```bash
 vendor/bin/phpunit                                   # module test suite
+node --test local/modules/CommerceAgents/Tests/js    # JavaScript tests
+vendor/bin/phpstan analyse -c local/modules/CommerceAgents/phpstan.neon.dist --memory-limit=-1   # level 6, 0 error expected
 php Thelia cache:clear                               # after adding a hook, tool or command
 ```
 
-Most tests run without a database: tools are tested against fake gateways, the runtime against a fake LLM client, the MCP server against an in-memory registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
+Most tests run without a database: tools are tested against fake gateways, the runtime against a fake AI gateway, the runtime against a fake tool registry; `Tests/Tool/Registry` boots the kernel and checks the real registry. The trigger detection queries (`Tests/EventListener`, `Tests/Service/Run`) are the exception — they exercise real Thelia events and Propel fixtures through `Thelia\Test\IntegrationTestCase`, so they need the Thelia test database (`php bin/test-prepare` from the project root) and run from there, e.g. `vendor/bin/phpunit -c phpunit.xml.dist local/modules/CommerceAgents/Tests/Service/Run/AgentRunQueueTest.php`.
 
 Adding a tool:
 
-1. Implement `Agent\Tool\ToolInterface` under `Tool/Shopping` or `Tool/Admin`, behind a gateway interface.
+1. A read tool for the registry: implement `Thelia\Domain\Ai\Tool\AiReadToolInterface` under `Tool/Shopping` or `Tool/Admin`, behind a gateway interface, declare it with `#[AsAiTool]` (audience, right, risks), and add its capability to `RegistryToolCapabilities`. A tool carried by the visitor implements `Agent\Tool\ToolInterface` instead.
 2. Alias the gateway interface to its Thelia implementation in `CommerceAgents::configureServices()`.
-3. Write the unit test with a fake gateway. The tool is picked up automatically by the registry, the chats and the MCP server.
+3. Write the unit test with a fake gateway. The tool is discovered on its attribute; `Tests/Tool/Registry/ModuleToolsRegistryTest` lists who is offered it.
 
 ## Known limitations
 
-- UI and prompts ship in English, French, Spanish and Italian (`I18n/`) — narrower than the back-office theme's 21-locale set (`templates/backOffice/default-twig/translations/`). **Fallback verified 2026-09-16 (MYO-419):** real HTTP checks (admin session locale forced via `/admin/...?lang=<locale>`, not code reading) on 3 uncovered locales (`de_DE`, `cs_CZ`, `nl_NL`) against the **Agents IA** list screen and the module configuration screen show clean, readable English — no raw translation keys, no blank strings, no errors — while the surrounding back-office chrome stays correctly localized in the target language. One related bug was found and fixed in the same pass: the Slack/Mattermost webhook URL and the e-mail channel's recipient field descriptions were hardcoded French strings that bypassed the translation domain entirely (they showed French even under `en_US`); they now go through `trans(..., CommerceAgents::DOMAIN_NAME)` like the rest of the module.
+- UI and prompts ship in English, French, Spanish and Italian (`I18n/`) — narrower than the back-office theme's 21-locale set (`templates/backOffice/default-twig/translations/`). On the locales it does not cover (for example `de_DE`, `cs_CZ`, `nl_NL`) the screens fall back to readable English, with no raw translation keys; the Slack/Mattermost webhook URL and e-mail recipient field descriptions go through the translation domain like the rest of the module.
 
-See `CHANGELOG.md` for the full feature list (V1 and post-V1) and `docs/guide-exploitation.md` (French) for a short day-to-day operator guide.
+See `CHANGELOG.md` for the release notes and `docs/guide-exploitation.md` (French) for a short day-to-day operator guide.
 
 ## License
 

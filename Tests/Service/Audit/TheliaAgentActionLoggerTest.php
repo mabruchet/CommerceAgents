@@ -30,12 +30,12 @@ final class TheliaAgentActionLoggerTest extends IntegrationTestCase
         $definitionId = $this->agentDefinitionId();
         $ctx = new ToolContext(isAdmin: true, adminId: 7, agentDefinitionId: $definitionId, channel: ToolContext::CHANNEL_MCP);
 
-        $logger->log('get_customer_profile', 'customer.profile.read', AgentActionLoggerInterface::STATUS_SUCCESS, $ctx, ['customer_id' => 42]);
+        $logger->log('commerceagents_get_customer_profile', 'customer.profile.read', AgentActionLoggerInterface::STATUS_SUCCESS, $ctx, ['customer_id' => 42]);
 
         $row = AgentActionLogQuery::create()->orderById(Criteria::DESC)->findOne();
 
         $this->assertNotNull($row);
-        $this->assertSame('get_customer_profile', $row->getToolName());
+        $this->assertSame('commerceagents_get_customer_profile', $row->getToolName());
         $this->assertSame('customer.profile.read', $row->getCapability());
         $this->assertSame('mcp', $row->getChannel());
         $this->assertSame('success', $row->getStatus());

@@ -7,8 +7,8 @@ namespace CommerceAgents\Service\Run;
 use CommerceAgents\CommerceAgents;
 
 /**
- * Decides whether the BO-traffic pseudo-cron fallback should run (plan
- * MYO-226 §3.3 point 4: "à défaut, fallback pseudo-cron sur trafic BO").
+ * Decides whether the BO-traffic pseudo-cron fallback should run (a
+ * pseudo-cron driven by back-office traffic when no real cron runs).
  *
  * Two independent guards, both cooldowns tracked as module config
  * timestamps rather than a table — this is infrastructure bookkeeping, not

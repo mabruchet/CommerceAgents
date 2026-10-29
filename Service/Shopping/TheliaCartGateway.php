@@ -10,6 +10,7 @@ use CommerceAgents\Service\Catalog\ProductThumbnailProvider;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Thelia\Core\HttpFoundation\Session\Session;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Cart\DTO\CartItemAddDTO;
 use Thelia\Domain\Cart\Exception\NotEnoughStockException;
@@ -17,6 +18,10 @@ use Thelia\Domain\Catalog\Product\PSEFacade;
 use Thelia\Domain\Taxation\TaxEngine\TaxEngine;
 use Thelia\Model\Cart;
 
+/**
+ * @phpstan-type CartState array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>,
+ *                          totalTaxedAmount: float, currency: ?string, itemCount: int}
+ */
 final readonly class TheliaCartGateway implements CartGatewayInterface
 {
     public function __construct(
@@ -45,7 +50,8 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
         } catch (NotEnoughStockException) {
             throw new ToolException('Not enough stock for the requested quantity');
         } catch (\Exception $exception) {
-            throw new ToolException('Could not add product to cart: '.$exception->getMessage());
+            // The message of the core can name a table or a path: the model, and so the visitor, only learns the failure.
+            throw new ToolException('The product could not be added to the cart.', 0, $exception);
         }
 
         return $this->cartState($cart);
@@ -59,6 +65,8 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
     /**
      * Same payload as getCart(), without a tool context: the front chat widget
      * paints its cart preview on the very first render, before any agent call.
+     *
+     * @return CartState
      */
     public function snapshot(): array
     {
@@ -71,10 +79,15 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
         return $this->cartState($cart);
     }
 
+    /**
+     * @return CartState
+     */
     private function cartState(Cart $cart): array
     {
         $country = $this->taxEngine->getDeliveryCountry();
-        $locale = $this->localeResolver->forVisitor($this->requestStack->getMainRequest()?->getSession()?->getLang()?->getLocale());
+        /** @var Session|null $session */
+        $session = $this->requestStack->getMainRequest()?->getSession();
+        $locale = $this->localeResolver->forVisitor($session?->getLang()?->getLocale());
 
         $items = [];
         $itemCount = 0;
@@ -105,7 +118,7 @@ final readonly class TheliaCartGateway implements CartGatewayInterface
     {
         $session = $this->requestStack->getMainRequest()?->getSession();
 
-        return $session instanceof \Thelia\Core\HttpFoundation\Session\Session
+        return $session instanceof Session
             ? $session->getCurrency()->getCode()
             : 'EUR';
     }

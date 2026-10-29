@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Service;
 
-use CommerceAgents\Agent\Llm\HistorySanitizer;
-use CommerceAgents\Agent\Llm\LlmMessage;
-use CommerceAgents\Agent\Llm\LlmToolCall;
+use CommerceAgents\Agent\History\HistorySanitizer;
+use CommerceAgents\Agent\History\LlmMessage;
+use CommerceAgents\Agent\History\LlmToolCall;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentConversationQuery;
 use CommerceAgents\Model\AgentMessage;
@@ -47,71 +47,23 @@ final readonly class ConversationService
     }
 
     /**
-     * @param array|null $toolCalls for an assistant message: list of {id, name, arguments};
-     *                              for a tool message: {tool_call_id: string}
+     * @param list<array{id: string, name: string, arguments: array<string, mixed>}>|array{tool_call_id: string}|null $toolCalls for an assistant message: list of {id, name, arguments};
+     *                                                                                                                           for a tool message: {tool_call_id: string}
      */
     public function appendMessage(
         int $conversationId,
         string $role,
         string $content,
         ?array $toolCalls = null,
-        int $tokensIn = 0,
-        int $tokensOut = 0,
-        ?string $model = null,
-        ?float $cost = null,
     ): AgentMessage {
         $message = (new AgentMessage())
             ->setConversationId($conversationId)
             ->setRole($role)
             ->setContent($content)
-            ->setToolCalls($toolCalls !== null ? json_encode($toolCalls, \JSON_THROW_ON_ERROR) : null)
-            ->setTokensIn($tokensIn)
-            ->setTokensOut($tokensOut)
-            ->setModel($tokensIn > 0 || $tokensOut > 0 ? $model : null)
-            ->setCost($cost !== null ? number_format($cost, 8, '.', '') : null);
+            ->setToolCalls($toolCalls !== null ? json_encode($toolCalls, \JSON_THROW_ON_ERROR) : null);
         $message->save();
 
         return $message;
-    }
-
-    /**
-     * Credits provider usage to the most recent assistant message of the
-     * conversation, for turns that end without any new assistant text.
-     */
-    public function addTokensToLatestAssistantMessage(int $conversationId, int $tokensIn, int $tokensOut, ?string $model = null, ?float $cost = null): void
-    {
-        $message = AgentMessageQuery::create()
-            ->filterByConversationId($conversationId)
-            ->filterByRole('assistant')
-            ->orderById(Criteria::DESC)
-            ->findOne();
-
-        if ($message === null) {
-            return;
-        }
-
-        $message
-            ->setTokensIn((int) $message->getTokensIn() + $tokensIn)
-            ->setTokensOut((int) $message->getTokensOut() + $tokensOut)
-            ->setModel($message->getModel() ?? $model);
-        if ($cost !== null) {
-            $message->setCost(number_format((float) ($message->getCost() ?? 0) + $cost, 8, '.', ''));
-        }
-        $message->save();
-    }
-
-    /**
-     * Count of visitor-authored messages posted to this conversation since
-     * midnight, used to enforce AgentConfigService::getDailyMessageLimit()
-     * (MYO-276: unauthenticated /agent/chat had no throttle at all).
-     */
-    public function countUserMessagesToday(int $conversationId, \DateTimeImmutable $now = new \DateTimeImmutable()): int
-    {
-        return AgentMessageQuery::create()
-            ->filterByConversationId($conversationId)
-            ->filterByRole('user')
-            ->filterByCreatedAt(['min' => $now->setTime(0, 0)])
-            ->count();
     }
 
     /**

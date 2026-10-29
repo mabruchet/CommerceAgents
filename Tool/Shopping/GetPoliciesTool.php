@@ -4,49 +4,39 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
+use Thelia\Domain\Ai\AiAudience;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
-final readonly class GetPoliciesTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_get_policies',
+    description: 'Get the store policies: terms of sale, shipping and return conditions.',
+    audiences: [AiAudience::Public],
+)]
+final readonly class GetPoliciesTool implements AiReadToolInterface
 {
     public function __construct(
         private PolicyGatewayInterface $policyGateway,
     ) {
     }
 
-    public function getName(): string
+    public function inputSchema(): array
     {
-        return 'get_policies';
+        return ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass()];
     }
 
-    public function getDescription(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return 'Get the store policies: terms of sale, shipping and return conditions.';
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function getInputSchema(): array
-    {
-        return ['type' => 'object', 'properties' => new \stdClass(), 'required' => []];
-    }
-
-    public function getRequiredCapability(): string
-    {
-        return Capability::CONTENT_READ;
-    }
-
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return !$ctx->isAdmin;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
-        $policies = $this->policyGateway->getPolicies($ctx->locale);
+        $policies = $this->policyGateway->getPolicies($toolContext->locale);
 
         if ($policies === []) {
-            return ['error' => 'No policy content configured'];
+            throw new AiToolFailedException('No policy content configured');
         }
 
         return ['policies' => $policies];

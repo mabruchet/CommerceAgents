@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Service;
 
-use CommerceAgents\Agent\Llm\LlmMessage;
+use CommerceAgents\Agent\History\LlmMessage;
 
 /**
  * Pins the answer language on the last user turn.

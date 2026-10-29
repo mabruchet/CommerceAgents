@@ -9,9 +9,9 @@ use CommerceAgents\Service\AgentMemoryManager;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * CRUD + cap preview of the "Memory" tab (plan MYO-280 §2). Real fixtures,
- * real Propel queries so the acceptance criterion "ces entrées se retrouvent
- * dans le prompt envoyé au modèle (vérifié par test)" is exercised end to
+ * CRUD + cap preview of the "Memory" tab. Real fixtures,
+ * real Propel queries so the acceptance criterion that the entries show up
+ * in the prompt sent to the model is exercised end to
  * end together with SystemPromptFactoryTest.
  */
 class AgentMemoryManagerTest extends IntegrationTestCase
@@ -22,7 +22,7 @@ class AgentMemoryManagerTest extends IntegrationTestCase
     {
         parent::setUp();
 
-        $this->manager = new AgentMemoryManager();
+        $this->manager = $this->getService(AgentMemoryManager::class);
     }
 
     public function testCreateThenListForAgentReturnsTheEntryNewestFirst(): void

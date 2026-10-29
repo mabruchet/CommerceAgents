@@ -7,28 +7,35 @@ namespace CommerceAgents\Tests\Service\Channel;
 use CommerceAgents\Channel\Connector\MailChannelConnector;
 use CommerceAgents\Channel\Connector\MattermostChannelConnector;
 use CommerceAgents\Service\Channel\ChannelSettingsValidator;
-use CommerceAgents\Tests\Channel\Connector\FakeOutboundUrlValidator;
+use CommerceAgents\Tests\Support\EmailFooterFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\MailerInterface;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 class ChannelSettingsValidatorTest extends TestCase
 {
+    /**
+     * @return array<string, mixed>
+     */
     private function mattermostSchema(): array
     {
-        return (new MattermostChannelConnector(new MockHttpClient(), new FakeOutboundUrlValidator(), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function mailSchema(): array
     {
-        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
     public function testRequiredFieldMissingIsReported(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator());
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $errors = $validator->validate($this->mattermostSchema(), []);
 
@@ -37,7 +44,7 @@ class ChannelSettingsValidatorTest extends TestCase
 
     public function testInvalidEmailIsReported(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator());
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $errors = $validator->validate($this->mailSchema(), ['to' => 'not-an-email']);
 
@@ -46,14 +53,14 @@ class ChannelSettingsValidatorTest extends TestCase
 
     public function testValidEmailPassesValidation(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator());
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $this->assertSame([], $validator->validate($this->mailSchema(), ['to' => 'shop@example.com']));
     }
 
     public function testMalformedUrlIsReported(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator());
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $errors = $validator->validate($this->mattermostSchema(), ['url' => 'not-a-url']);
 
@@ -62,7 +69,7 @@ class ChannelSettingsValidatorTest extends TestCase
 
     public function testUrlRejectedBySsrfGuardIsReportedWithAClearMessage(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator(false));
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $errors = $validator->validate($this->mattermostSchema(), ['url' => 'https://169.254.169.254/latest/meta-data']);
 
@@ -72,7 +79,7 @@ class ChannelSettingsValidatorTest extends TestCase
 
     public function testValidPublicUrlPassesValidation(): void
     {
-        $validator = new ChannelSettingsValidator(new FakeOutboundUrlValidator(true));
+        $validator = new ChannelSettingsValidator(new WebhookUrlValidator());
 
         $this->assertSame([], $validator->validate($this->mattermostSchema(), ['url' => 'https://hooks.mattermost.example/valid']));
     }

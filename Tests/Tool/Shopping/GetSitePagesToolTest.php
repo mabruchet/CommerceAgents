@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Shopping\Gateway\SitePagesGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetSitePagesTool;
 use PHPUnit\Framework\TestCase;
 
 class FakeSitePagesGateway implements SitePagesGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{title: string, url: string, type: string}> $pages
+     */
     public function __construct(private readonly array $pages = [])
     {
     }
@@ -32,7 +36,7 @@ class GetSitePagesToolTest extends TestCase
         $gateway = new FakeSitePagesGateway([['title' => 'Livraison', 'url' => 'https://shop/livraison', 'type' => 'content']]);
         $tool = new GetSitePagesTool($gateway);
 
-        $result = $tool->execute(['query' => 'livraison'], new ToolContext(locale: 'fr_FR'));
+        $result = $tool->execute(['query' => 'livraison'], ToolTestContext::legacy(locale: 'fr_FR'));
 
         $this->assertSame(['query' => 'livraison', 'locale' => 'fr_FR'], $gateway->lastCall);
         $this->assertSame(1, $result['count']);
@@ -42,16 +46,8 @@ class GetSitePagesToolTest extends TestCase
     public function testQueryIsOptional(): void
     {
         $gateway = new FakeSitePagesGateway();
-        (new GetSitePagesTool($gateway))->execute([], new ToolContext());
+        (new GetSitePagesTool($gateway))->execute([], ToolTestContext::legacy());
 
         $this->assertNull($gateway->lastCall['query']);
-    }
-
-    public function testFrontOnly(): void
-    {
-        $tool = new GetSitePagesTool(new FakeSitePagesGateway());
-
-        $this->assertTrue($tool->isAllowed(new ToolContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true)));
     }
 }

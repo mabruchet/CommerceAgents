@@ -7,23 +7,30 @@ namespace CommerceAgents\Tests\Service\Channel;
 use CommerceAgents\Channel\Connector\MailChannelConnector;
 use CommerceAgents\Channel\Connector\MattermostChannelConnector;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
-use CommerceAgents\Tests\Channel\Connector\FakeOutboundUrlValidator;
+use CommerceAgents\Tests\Support\EmailFooterFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\MailerInterface;
 use Thelia\Core\Translation\Translator;
+use Thelia\Domain\Webhook\WebhookUrlValidator;
 
 class ChannelConnectorConfigServiceTest extends TestCase
 {
+    /**
+     * @return array<string, mixed>
+     */
     private function mattermostSchema(): array
     {
-        return (new MattermostChannelConnector(new MockHttpClient(), new FakeOutboundUrlValidator(), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MattermostChannelConnector(new MockHttpClient(), new WebhookUrlValidator(), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function mailSchema(): array
     {
-        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack())))->getSettingsSchema();
+        return (new MailChannelConnector($this->createStub(MailerInterface::class), new Translator(new RequestStack()), EmailFooterFactory::create()))->getSettingsSchema();
     }
 
     public function testSecretPropertiesFlagsOnlyUriFormattedFields(): void

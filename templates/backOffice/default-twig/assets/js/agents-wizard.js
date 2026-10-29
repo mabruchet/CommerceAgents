@@ -1,6 +1,6 @@
 /**
- * Agents IA — create wizard (4 steps) and edit form interactions
- * (plan MYO-227 §4.3). The stepper only applies in wizard mode; trigger
+ * Agents IA — create wizard (4 steps) and edit form interactions.
+ * The stepper only applies in wizard mode; trigger
  * reveal-on-check and preset pre-fill are shared so edit mode still gets the
  * reveal behaviour for free.
  */
@@ -12,11 +12,6 @@
         return;
     }
     var mode = form.dataset.mode;
-
-    // --- AI model picker: build the options list for this form (create + edit) ---
-    if (window.CommerceAgentsModelPicker) {
-        window.CommerceAgentsModelPicker.init(form);
-    }
 
     // --- Reveal a trigger's detail fields only once it is checked ---
     document.querySelectorAll('.trigger-toggle').forEach(function (checkbox) {
@@ -114,10 +109,6 @@
             var presetCodeField = document.getElementById('agent-preset-code');
             if (presetCodeField) {
                 presetCodeField.value = button.dataset.presetCode || '';
-            }
-
-            if (button.dataset.presetTier && window.CommerceAgentsModelPicker) {
-                window.CommerceAgentsModelPicker.selectTier(form, button.dataset.presetTier);
             }
 
             Object.keys(triggerCheckboxIds).forEach(function (type) {

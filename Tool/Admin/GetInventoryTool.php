@@ -4,12 +4,24 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\Capability;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
 use CommerceAgents\Tool\Admin\Gateway\CatalogAdminGatewayInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Ai\Tool\AiReadToolInterface;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiToolRisk;
+use Thelia\Domain\Ai\Tool\AsAiTool;
 
-final readonly class GetInventoryTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_get_inventory',
+    description: 'List product variants with their stock quantity, lowest stock first. '
+            .'Use low_stock_threshold to only get variants at or below a quantity.',
+    resource: AdminResources::PRODUCT,
+    access: AccessManager::VIEW,
+    risks: [AiToolRisk::PrivateData],
+)]
+final readonly class GetInventoryTool implements AiReadToolInterface
 {
     private const DEFAULT_LIMIT = 20;
     private const MAX_LIMIT = 100;
@@ -19,45 +31,26 @@ final readonly class GetInventoryTool implements ToolInterface
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'get_inventory';
-    }
-
-    public function getDescription(): string
-    {
-        return 'List product variants with their stock quantity, lowest stock first. '
-            .'Use low_stock_threshold to only get variants at or below a quantity.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
                 'low_stock_threshold' => ['type' => 'number', 'description' => 'Only variants with stock at or below this value'],
                 'limit' => ['type' => 'integer', 'description' => 'Max results (default 20, max 100)'],
             ],
-            'required' => [],
         ];
     }
 
-    public function getRequiredCapability(): string
+    public function execute(array $arguments, AiToolContext $context): array
     {
-        return Capability::CATALOG_READ;
-    }
+        $toolContext = ToolContext::fromAiContext($context);
 
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return $ctx->isAdmin && $ctx->adminId !== null;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
-    {
         $inventory = $this->catalogAdminGateway->getInventory(
-            lowStockThreshold: isset($args['low_stock_threshold']) ? (float) $args['low_stock_threshold'] : null,
-            limit: min(max(1, (int) ($args['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT),
-            ctx: $ctx,
+            lowStockThreshold: isset($arguments['low_stock_threshold']) ? (float) $arguments['low_stock_threshold'] : null,
+            limit: min(max(1, (int) ($arguments['limit'] ?? self::DEFAULT_LIMIT)), self::MAX_LIMIT),
+            ctx: $toolContext,
         );
 
         return ['count' => \count($inventory), 'inventory' => $inventory];

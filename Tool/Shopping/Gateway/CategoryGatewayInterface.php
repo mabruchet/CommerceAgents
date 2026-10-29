@@ -27,7 +27,7 @@ interface CategoryGatewayInterface
 
     /**
      * Other visible categories under the same parent as $categoryId, excluding
-     * it — the "see also" neighbours for a quick reply (MYO-282 §1.A). Only
+     * it — the "see also" neighbours for a quick reply. Only
      * categories that actually hold products are returned; an empty list
      * means no real sibling exists, never a guessed one.
      *

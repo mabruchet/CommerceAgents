@@ -1,34 +1,25 @@
 {% extends '@BackOfficeDefaultTwig/base.html.twig' %}
 
 {#
-    "Le Brief" (MYO-472, concept MYO-469): evolution of the former "Proposed
-    changes" console on the same route/name (commerceagents_changes) so every
-    existing link into it keeps working. Card anatomy, groups and the "Why?"
-    panel follow the validated mockup at
-    local/modules/CommerceAgents/docs/design/myo-469-le-brief.html.
+    "Le Brief": read-only digest of the proposals
+    of the agents, on the route of the former "Proposed changes" console
+    (commerceagents_changes) so every existing link into it keeps working.
+    The decisions are taken in the approval console of Thelia. Card anatomy, groups and the "Why?"
+    panel.
 
-    Deliberately zero custom JS: the edit toggle uses a native <details>
-    element (progressive disclosure with no script), and the "Why?" panel
-    uses one Bootstrap offcanvas per card (declarative data-bs-toggle),
-    reusing Bootstrap 5.3 components already loaded by the BO shell instead
-    of inventing a shared-offcanvas JS controller.
-
-    MYO-507 adds the level-1 "Le Brief" / "Bibliothèque de skills" tabs
-    (mockup lines 98-106 and 354-620, AC6 of MYO-469). The skills tab is
-    driven entirely by the `skills`/`usdToEurRate`/`usdToEurRatedAt`
-    variables that the controller (MYO-506, backend) is expected to pass --
+    The level-1 "Le Brief" / "Bibliothèque de skills" tabs. The skills tab is
+    driven entirely by the `skills`
+    variables that the controller is expected to pass --
     every reference is guarded with `is defined`/`is not empty` so this
     template renders correctly (empty state) before that lands and picks up
     real data the moment it does, no further Twig change required. Route
     names `commerceagents_skill_activate` / `commerceagents_skill_deactivate`
-    (POST, `{code}` param) are likewise a coordination point with MYO-506 --
-    see the closing comment on MYO-507 for the exact contract.
+    (POST, `{code}` param) are likewise a coordination point with the controller.
 
-    MYO-519 (AC2/AC3/AC4 of MYO-508) adds a "Réglages guidés" button + modal
-    per activated, non-protected skill (mockup
-    docs/design/myo-508-edition-guidee-skill.html): tone/detail segmented
+    The guided settings add a "Réglages guidés" button + modal
+    per activated, non-protected skill: tone/detail segmented
     control or the AC4 "custom text" drift banner, threshold/delay/schedule
-    fields, daily cap, monthly budget, category/customer scope, and the
+    fields, daily cap, category/customer scope, and the
     read-only "Propose"/"Applique" badge. Entirely driven by
     `skill.guidedSettings` (null when not applicable -- see SkillCatalog)
     plus the page-level `guidedCategories`/`guidedCustomerScopes` variables,
@@ -59,129 +50,29 @@
     </nav>
 {% endblock %}
 
-{% macro cardActions(change, csrfToken) %}
-    {% if change.canDecide %}
-        <div class="d-flex align-items-center gap-2 mt-3">
-            <form id="approve-form-{{ change.id }}" method="post" action="{{ path('commerceagents_change_approve', {id: change.id}) }}" class="d-inline">
-                <input type="hidden" name="_token" value="{{ csrfToken }}">
-                <button type="submit" class="btn btn-sm btn-primary">
-                    <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ 'Approve'|trans({}, 'commerceagents') }}
-                </button>
-            </form>
-            <form method="post" action="{{ path('commerceagents_change_reject', {id: change.id}) }}" class="d-inline">
-                <input type="hidden" name="_token" value="{{ csrfToken }}">
-                <button type="submit" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{{ 'Reject'|trans({}, 'commerceagents') }}
-                </button>
-            </form>
-            <a href="#" class="brief-card__why-link ms-auto text-decoration-none" data-bs-toggle="offcanvas" data-bs-target="#why-offcanvas-{{ change.id }}" aria-controls="why-offcanvas-{{ change.id }}">
-                <i class="bi bi-question-circle me-1" aria-hidden="true"></i>{{ 'Why?'|trans({}, 'commerceagents') }}
-            </a>
-        </div>
-    {% else %}
-        <div class="d-flex align-items-center gap-2 mt-3">
-            <a href="#" class="brief-card__why-link text-decoration-none" data-bs-toggle="offcanvas" data-bs-target="#why-offcanvas-{{ change.id }}" aria-controls="why-offcanvas-{{ change.id }}">
-                <i class="bi bi-question-circle me-1" aria-hidden="true"></i>{{ 'Why?'|trans({}, 'commerceagents') }}
-            </a>
-            <span class="text-muted small ms-auto">
-                {% if change.status == 'applied' %}
-                    <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ 'Applied'|trans({}, 'commerceagents') }}
-                {% elseif change.status == 'rejected' %}
-                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{{ 'Rejected'|trans({}, 'commerceagents') }}
-                {% elseif change.status == 'failed' %}
-                    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ 'Failed'|trans({}, 'commerceagents') }}
-                {% endif %}
-            </span>
-        </div>
-    {% endif %}
-{% endmacro %}
-
-{% macro whyOffcanvas(change) %}
-    <div class="offcanvas offcanvas-end why-offcanvas" tabindex="-1" id="why-offcanvas-{{ change.id }}" aria-labelledby="why-offcanvas-{{ change.id }}-title">
-        <div class="offcanvas-header border-bottom">
-            <h2 class="offcanvas-title h6" id="why-offcanvas-{{ change.id }}-title">{{ 'Why this proposal?'|trans({}, 'commerceagents') }}</h2>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ 'Close'|trans }}"></button>
-        </div>
-        <div class="offcanvas-body small">
-            <dl class="mb-0">
-                <dt>{{ 'Data read'|trans({}, 'commerceagents') }}</dt>
-                <dd class="mb-0">
-                    <ul class="mb-0 ps-3">
-                        {% for line in change.why.data %}<li>{{ line }}</li>{% endfor %}
-                    </ul>
-                </dd>
-
-                <dt>{{ 'Tools called'|trans({}, 'commerceagents') }}</dt>
-                <dd class="mb-0">
-                    {% if change.why.tools is empty %}
-                        <span class="text-muted fst-italic">{{ 'No tool call recorded for this proposal.'|trans({}, 'commerceagents') }}</span>
-                    {% else %}
-                        {% for tool in change.why.tools %}<span class="badge text-bg-light why-tool-badge me-1 mb-1">{{ tool }}</span>{% endfor %}
-                    {% endif %}
-                </dd>
-
-                <dt>{{ 'Full run'|trans({}, 'commerceagents') }}</dt>
-                <dd class="mb-0">
-                    {% if change.why.runUrl %}
-                        <a href="{{ change.why.runUrl }}"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{{ 'Open the run detail'|trans({}, 'commerceagents') }}</a>
-                    {% else %}
-                        <span class="text-muted fst-italic">{{ 'No run linked to this proposal.'|trans({}, 'commerceagents') }}</span>
-                    {% endif %}
-                </dd>
-            </dl>
-        </div>
-    </div>
-{% endmacro %}
-
-{% macro proposalCard(change, csrfToken, style) %}
-    {% import _self as brief %}
-    <div class="card shadow-sm border-0 mb-3 brief-card {{ style == 'info' ? 'brief-card--info' : '' }}" data-testid="brief-card" data-change-id="{{ change.id }}" data-target-type="{{ change.targetType }}">
+{% macro proposalCard(change, style) %}
+    <div class="card shadow-sm border-0 mb-3 brief-card" data-testid="brief-card" data-change-id="{{ change.id }}" data-target-type="{{ change.toolName }}">
         <div class="card-body">
             <div class="d-flex align-items-start gap-3">
-                <div class="brief-card__icon rounded-circle {{ style == 'now' ? 'bg-danger-subtle text-danger-emphasis' : (style == 'watch' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-secondary-subtle text-secondary-emphasis') }} d-flex align-items-center justify-content-center flex-shrink-0">
-                    {% if change.targetType == 'pse_price' %}<i class="bi bi-tag fs-5" aria-hidden="true"></i>
-                    {% elseif change.targetType == 'pse_stock' %}<i class="bi bi-box-seam fs-5" aria-hidden="true"></i>
-                    {% elseif change.targetType == 'review_reply' %}<i class="bi bi-star-half fs-5" aria-hidden="true"></i>
-                    {% else %}<i class="bi bi-question-circle fs-5" aria-hidden="true"></i>{% endif %}
+                <div class="brief-card__icon rounded-circle {{ style == 'now' ? 'bg-danger-subtle text-danger-emphasis' : 'bg-warning-subtle text-warning-emphasis' }} d-flex align-items-center justify-content-center flex-shrink-0">
+                    <i class="bi {{ change.icon }} fs-5" aria-hidden="true"></i>
                 </div>
                 <div class="flex-grow-1 min-w-0">
-                    <div class="brief-card__trigger mb-1">
-                        <i class="bi bi-lightning-charge-fill text-warning me-1" aria-hidden="true"></i>{{ change.trigger }}
-                    </div>
-
-                    {% if change.context %}
-                        <blockquote class="border-start border-3 ps-2 text-muted small mb-2">{{ change.context }}</blockquote>
+                    {% if change.agentTitle %}
+                        <div class="brief-card__trigger mb-1">
+                            <i class="bi bi-lightning-charge-fill text-warning me-1" aria-hidden="true"></i>{{ change.agentTitle }}
+                        </div>
                     {% endif %}
-
-                    {% if change.status == 'failed' and change.error %}
-                        <div class="alert alert-danger py-2 px-3 small mb-2">{{ 'This proposal failed: %error%'|trans({'%error%': change.error}, 'commerceagents') }}</div>
+                    <div class="brief-card__proposal">{{ change.summary }}</div>
+                    {% if change.runUrl %}
+                        <a href="{{ change.runUrl }}" class="brief-card__why-link small text-decoration-none d-inline-block mt-2">
+                            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{{ 'Open the run detail'|trans({}, 'commerceagents') }}
+                        </a>
                     {% endif %}
-
-                    <div class="brief-card__proposal">{{ change.proposal }}</div>
-
-                    {% if change.canDecide and change.editField %}
-                        <details class="brief-card__edit mt-2">
-                            <summary class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-pencil me-1" aria-hidden="true"></i>{{ 'Edit'|trans({}, 'commerceagents') }}
-                            </summary>
-                            <div class="mt-2">
-                                <label class="form-text mb-1" for="edit-field-{{ change.id }}">{{ change.editField.label }}</label>
-                                {% if change.editField.type == 'textarea' %}
-                                    <textarea id="edit-field-{{ change.id }}" name="{{ change.editField.name }}" form="approve-form-{{ change.id }}" class="form-control form-control-sm" rows="4">{{ change.editField.value }}</textarea>
-                                {% else %}
-                                    <input id="edit-field-{{ change.id }}" type="number" step="{{ change.editField.step }}" min="0" name="{{ change.editField.name }}" form="approve-form-{{ change.id }}" class="form-control form-control-sm" value="{{ change.editField.value }}">
-                                {% endif %}
-                                <div class="form-text">{{ 'Editing here changes what gets approved -- submit with Approve above.'|trans({}, 'commerceagents') }}</div>
-                            </div>
-                        </details>
-                    {% endif %}
-
-                    {{ brief.cardActions(change, csrfToken) }}
                 </div>
             </div>
         </div>
     </div>
-    {{ brief.whyOffcanvas(change) }}
 {% endmacro %}
 
 {% macro skillTile(skill, csrfToken) %}
@@ -224,17 +115,6 @@
                 </div>
 
                 {% if skill.state != 'soon' %}
-                    <div class="text-muted small mt-1">
-                        {% if skill.costPerProposalEur is not null %}
-                            {{ 'Estimated cost: %cost% / proposal'|trans({'%cost%': skill.costPerProposalEur|number_format(2, ',', ' ') ~ ' €'}, 'commerceagents') }}
-                            {%- if skill.acceptanceRate is not null %} · {{ 'acceptance rate'|trans({}, 'commerceagents') }}{% endif %}
-                        {% elseif skill.state == 'active' %}
-                            {{ 'No cost history yet'|trans({}, 'commerceagents') }}
-                        {% else %}
-                            {{ 'Not activated yet, no cost history'|trans({}, 'commerceagents') }}
-                        {% endif %}
-                    </div>
-
                     {% if skill.editUrl %}
                         {% if skill.guidedSettings %}
                             <button type="button" class="btn btn-sm btn-outline-secondary mt-3 w-100" data-bs-toggle="modal" data-bs-target="#guided-{{ skill.code }}" data-testid="skill-guided-settings-{{ skill.code }}">
@@ -251,12 +131,12 @@
     </div>
 {% endmacro %}
 
-{# MYO-519 (AC2 of MYO-508): guided settings modal -- ton/détail (ou bandeau de
-   dérive AC4), seuils/heure du déclencheur, plafond quotidien, budget mensuel,
-   portées catégories/clients, badge "Propose"/"Applique" en lecture seule.
+{# guided settings modal -- tone/detail (or the drift
+   banner), threshold/time of the trigger, daily cap,
+   category/customer scope, read-only "Propose"/"Applique" badge.
    One modal per activated, non-protected skill; `merchant_assistant` never
    gets one (skill.guidedSettings is null for it, see SkillCatalog). #}
-{% macro guidedSettingsModal(skill, csrfToken, categories, customerScopes, usdToEurRate, usdToEurRatedAt) %}
+{% macro guidedSettingsModal(skill, csrfToken, categories, customerScopes) %}
     {% set gs = skill.guidedSettings %}
     <div class="modal fade" id="guided-{{ skill.code }}" tabindex="-1" aria-labelledby="guided-{{ skill.code }}-title" aria-hidden="true" data-testid="skill-guided-modal-{{ skill.code }}">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -360,16 +240,6 @@
                                 <label class="setting-group__label d-block mb-1" for="guided-{{ skill.code }}-daily-cap">{{ 'No more than this many proposals per day'|trans({}, 'commerceagents') }}</label>
                                 <input type="number" class="form-control" id="guided-{{ skill.code }}-daily-cap" name="daily_cap" value="{{ gs.dailyCap is not null ? gs.dailyCap : '' }}" min="1" max="100" step="1" placeholder="{{ 'Unlimited (within the global budget)'|trans({}, 'commerceagents') }}">
                             </div>
-                            <div class="col-sm-6">
-                                <label class="setting-group__label d-block mb-1" for="guided-{{ skill.code }}-budget">{{ "This skill's monthly cap (€)"|trans({}, 'commerceagents') }}</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">€</span>
-                                    <input type="text" class="form-control" id="guided-{{ skill.code }}-budget" name="monthly_budget_eur" value="{{ gs.monthlyBudgetEur is not null ? gs.monthlyBudgetEur : '' }}" placeholder="{{ 'Unlimited (within the global budget)'|trans({}, 'commerceagents') }}">
-                                </div>
-                                {% if usdToEurRate is defined and usdToEurRatedAt is not null %}
-                                    <div class="setting-group__help mt-1">{{ 'Estimate, rate %rate% of %date% — always within the shop-wide budget.'|trans({'%rate%': usdToEurRate, '%date%': usdToEurRatedAt|date('d/m/Y')}, 'commerceagents') }}</div>
-                                {% endif %}
-                            </div>
                         </div>
 
                         <div class="mb-4">
@@ -423,8 +293,8 @@
     <div class="container-fluid" data-testid="brief-page">
         <h1 class="h3 mb-3">{{ 'The Brief'|trans({}, 'commerceagents') }}</h1>
 
-        {# MYO-507 AC1: level-1 navigation -- mockup lines 98-106. "The Brief" stays the
-           default active tab so the MYO-487 demo rehearsal (T5, mono-page) keeps behaving
+        {# level-1 navigation -- mockup lines 98-106. "The Brief" stays the
+           default active tab so the demo rehearsal keeps behaving
            identically for every repeated step. #}
         <ul class="nav nav-pills mb-3" role="tablist">
             <li class="nav-item" role="presentation">
@@ -449,7 +319,6 @@
             </div>
         {% endif %}
 
-        {# AC5: header counters -- proposals waiting, estimated time saved, monthly AI budget #}
         <div class="brief-header shadow-sm p-3 mb-4 d-flex flex-wrap align-items-center gap-4" data-testid="brief-header">
             <div class="brief-metric">
                 <div class="brief-metric__value" data-testid="brief-header-count">{{ header.pendingCount }}</div>
@@ -457,28 +326,18 @@
             </div>
             <div class="vr d-none d-md-block"></div>
             <div class="brief-metric">
-                <div class="brief-metric__value text-success">{{ header.minutesSavedLabel }}</div>
-                <div class="brief-metric__label">{{ 'Estimated time saved this month'|trans({}, 'commerceagents') }}</div>
+                <div class="brief-metric__value text-success">{{ header.appliedThisMonth }}</div>
+                <div class="brief-metric__label">{{ 'Changes applied this month'|trans({}, 'commerceagents') }}</div>
             </div>
-            <div class="vr d-none d-md-block"></div>
-            <div class="brief-metric" style="min-width: 200px;">
-                {% if header.budgetIsLimited %}
-                    <div class="d-flex align-items-baseline justify-content-between">
-                        <span class="brief-metric__value" style="font-size:1.1rem;">{{ header.budgetSpentLabel }}</span>
-                        <span class="brief-metric__label">{{ '/ %limit% this month'|trans({'%limit%': header.budgetLimitLabel}, 'commerceagents') }}</span>
-                    </div>
-                    <div class="brief-metric__budget-bar mt-1">
-                        <div class="brief-metric__budget-fill brief-metric__budget-fill--{{ header.budgetState }}" style="width: {{ min(header.budgetPercentUsed, 100) }}%"></div>
-                    </div>
-                {% else %}
-                    <div class="brief-metric__value" style="font-size:1.1rem;">{{ header.budgetSpentLabel }}</div>
-                    <div class="brief-metric__label">{{ 'AI budget this month (unlimited)'|trans({}, 'commerceagents') }}</div>
-                {% endif %}
-            </div>
+            {% if approvalsUrl %}
+                <a href="{{ approvalsUrl }}" class="btn btn-primary ms-auto" data-testid="brief-approvals-link">{{ 'Review the proposals'|trans({}, 'commerceagents') }}</a>
+            {% endif %}
         </div>
 
-        {% if groups.now is empty and groups.watch is empty and groups.info is empty %}
-            <div class="alert alert-info">{{ 'No proposal yet. The Merchant Agent records its proposals here.'|trans({}, 'commerceagents') }}</div>
+        <p class="text-muted small" data-testid="brief-approvals-hint">{{ 'The proposals are approved or rejected in the approval console of Thelia, never here.'|trans({}, 'commerceagents') }}</p>
+
+        {% if groups.now is empty and groups.watch is empty %}
+            <div class="alert alert-info">{{ 'No proposal waiting. The Merchant Agent records its proposals in the approval console.'|trans({}, 'commerceagents') }}</div>
         {% endif %}
 
         {% if groups.now is not empty %}
@@ -488,7 +347,7 @@
                     <span class="brief-group__title">{{ 'To decide now'|trans({}, 'commerceagents') }}</span>
                     <span class="badge text-bg-light brief-group__count" data-testid="group-now-count">{{ groups.now|length }}</span>
                 </div>
-                {% for change in groups.now %}{{ brief.proposalCard(change, csrfToken, 'now') }}{% endfor %}
+                {% for change in groups.now %}{{ brief.proposalCard(change, 'now') }}{% endfor %}
             </div>
         {% endif %}
 
@@ -499,34 +358,17 @@
                     <span class="brief-group__title">{{ 'To review'|trans({}, 'commerceagents') }}</span>
                     <span class="badge text-bg-light brief-group__count" data-testid="group-watch-count">{{ groups.watch|length }}</span>
                 </div>
-                {% for change in groups.watch %}{{ brief.proposalCard(change, csrfToken, 'watch') }}{% endfor %}
-            </div>
-        {% endif %}
-
-        {% if groups.info is not empty %}
-            <div class="brief-group brief-group--info mb-4">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="brief-group__dot" aria-hidden="true"></span>
-                    <span class="brief-group__title">{{ 'For your information'|trans({}, 'commerceagents') }}</span>
-                    <span class="badge text-bg-light brief-group__count" data-testid="group-info-count">{{ groups.info|length }}</span>
-                </div>
-                {% for change in groups.info %}{{ brief.proposalCard(change, csrfToken, 'info') }}{% endfor %}
+                {% for change in groups.watch %}{{ brief.proposalCard(change, 'watch') }}{% endfor %}
             </div>
         {% endif %}
 
     </div>
 
-    {# MYO-507 AC2-AC5: skills library -- mockup lines 354-620. `skills` is the render
-       of the backend's SkillCatalog::all() (MYO-506); until that controller wiring
+    {# Skills library -- mockup lines 354-620. `skills` is the render
+       of the backend's SkillCatalog::all(); until that controller wiring
        lands this renders the empty state below, never an error. #}
     <div class="tab-pane fade" id="tab-skills" role="tabpanel" aria-labelledby="brief-tab-skills">
         <p class="text-muted mb-1">{{ 'Activate a skill in one click. Adjust it later without touching any prompt.'|trans({}, 'commerceagents') }}</p>
-
-        {% if usdToEurRate is defined and usdToEurRatedAt is defined and usdToEurRatedAt is not null %}
-            <p class="text-muted small mb-3" data-testid="skills-rate-note">
-                {{ 'Estimated cost, converted from USD at a fixed rate of %rate% (as of %date%).'|trans({'%rate%': usdToEurRate, '%date%': usdToEurRatedAt|date('d/m/Y')}, 'commerceagents') }}
-            </p>
-        {% endif %}
 
         {% if skills is defined and skills is not empty %}
             <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" data-testid="skills-grid">
@@ -534,7 +376,7 @@
             </div>
             {% for skill in skills %}
                 {% if skill.guidedSettings %}
-                    {{ brief.guidedSettingsModal(skill, csrfToken, guidedCategories|default([]), guidedCustomerScopes|default([]), usdToEurRate|default(null), usdToEurRatedAt|default(null)) }}
+                    {{ brief.guidedSettingsModal(skill, csrfToken, guidedCategories|default([]), guidedCustomerScopes|default([])) }}
                 {% endif %}
             {% endfor %}
         {% else %}

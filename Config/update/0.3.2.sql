@@ -4,7 +4,7 @@ ALTER TABLE `agent_staged_change`
     ADD COLUMN IF NOT EXISTS `agent_definition_id` INTEGER NULL AFTER `conversation_id`,
     ADD INDEX IF NOT EXISTS `idx_agent_staged_change_definition` (`agent_definition_id`);
 
--- MYO-378: MariaDB/MySQL have no `ADD CONSTRAINT IF NOT EXISTS` for foreign
+-- MariaDB/MySQL have no `ADD CONSTRAINT IF NOT EXISTS` for foreign
 -- keys, unlike ADD COLUMN/ADD INDEX above, so the guard is done by hand via
 -- information_schema inside a throwaway procedure.
 DELIMITER $$

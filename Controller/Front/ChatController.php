@@ -5,16 +5,13 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Front;
 
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolRegistry;
 use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
-use CommerceAgents\Service\BudgetGuard;
 use CommerceAgents\Service\ChatStreamer;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\LanguageReminder;
@@ -24,6 +21,7 @@ use CommerceAgents\Service\ProactiveGuard;
 use CommerceAgents\Service\ProactiveScenarioRegistry;
 use CommerceAgents\Service\ProactiveSessionRepository;
 use CommerceAgents\Service\SystemPromptFactory;
+use CommerceAgents\Service\Transparency\ChatNotice;
 use CommerceAgents\Tool\Shopping\Gateway\CustomerGatewayInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -36,6 +34,8 @@ use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Coupon\CouponConsumeEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Core\HttpFoundation\Request;
+use Thelia\Core\HttpFoundation\Session\Session;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Promotion\Coupon\Exception\CouponExpiredException;
 use Thelia\Domain\Promotion\Coupon\Exception\CouponNotReleaseException;
@@ -46,9 +46,14 @@ final class ChatController extends BaseFrontController
 {
     private const MAX_MESSAGE_LENGTH = 2000;
     private const MAX_SIGNAL_TYPE_LENGTH = 60;
+    private const MAX_COUPON_CODE_LENGTH = 64;
+    private const MAX_EMAIL_LENGTH = 254;
+    private const MAX_CONTEXT_BYTES = 2048;
+    private const MAX_CONTEXT_KEYS = 20;
+    private const MAX_CONTEXT_DEPTH = 3;
 
     /**
-     * MYO-284 M3: these 4 routes are public, unauthenticated JSON endpoints
+     * These 4 routes are public, unauthenticated JSON endpoints
      * that today rely only on `cookie_samesite: lax` + CORS -- infra config
      * outside the module's own guarantee. A simple cross-site form post or
      * <img>/<script> tag cannot set a custom header, and a fetch()/XHR that
@@ -62,10 +67,8 @@ final class ChatController extends BaseFrontController
 
     public function __construct(
         private readonly AgentConfigService $configService,
-        private readonly BudgetGuard $budgetGuard,
+        private readonly AiUsageRegistryInterface $usageRegistry,
         private readonly ConversationService $conversationService,
-        private readonly LlmClientFactory $llmClientFactory,
-        private readonly ToolRegistry $toolRegistry,
         private readonly ChatStreamer $chatStreamer,
         private readonly SystemPromptFactory $systemPromptFactory,
         private readonly AgentDefinitionManager $agentDefinitionManager,
@@ -79,6 +82,7 @@ final class ChatController extends BaseFrontController
         private readonly AssistantLocaleResolver $localeResolver,
         private readonly CustomerGatewayInterface $customerGateway,
         private readonly NewsletterOptinService $newsletterOptinService,
+        private readonly ChatNotice $chatNotice,
     ) {
     }
 
@@ -92,8 +96,8 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $userMessage = trim((string) ($payload['message'] ?? ''));
+        $payload = self::decodePayload($request);
+        $userMessage = \is_string($payload['message'] ?? null) ? trim($payload['message']) : '';
 
         if ($userMessage === '') {
             return new JsonResponse(['error' => 'Message is required'], Response::HTTP_BAD_REQUEST);
@@ -102,14 +106,7 @@ final class ChatController extends BaseFrontController
             return new JsonResponse(['error' => \sprintf('Message exceeds %d characters', self::MAX_MESSAGE_LENGTH)], Response::HTTP_BAD_REQUEST);
         }
 
-        $llmConfig = $this->configService->getLlmConfig();
-        if ($llmConfig->apiKey === '') {
-            return new JsonResponse(['error' => 'LLM provider is not configured'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-        if ($this->budgetGuard->status()->isBlocked()) {
-            return new JsonResponse(['error' => 'Monthly LLM budget reached'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -124,11 +121,6 @@ final class ChatController extends BaseFrontController
 
         $conversation = $this->conversationService->getOrCreate('shopping', $session->getId(), $customerId, $locale);
 
-        $dailyLimit = $this->configService->getDailyMessageLimit();
-        if ($dailyLimit > 0 && $this->conversationService->countUserMessagesToday($conversation->getId()) >= $dailyLimit) {
-            return new JsonResponse(['error' => 'Daily message limit reached'], Response::HTTP_TOO_MANY_REQUESTS);
-        }
-
         $this->conversationService->appendMessage($conversation->getId(), 'user', $userMessage);
         // The system prompt alone loses against the language the visitor writes
         // in; the directive has to ride on the last user turn.
@@ -142,10 +134,8 @@ final class ChatController extends BaseFrontController
         // a cart created mid-stream would never be attached to the visitor.
         $this->cartFacade->getOrCreateFromSession();
 
-        $runtime = new AgentRuntime($this->llmClientFactory->create($llmConfig->provider), $this->toolRegistry);
-
         $assistant = $this->agentDefinitionManager->findByCode(AgentDefinitionSeeder::SHOPPING_CODE);
-        // MYO-282 §3: the first name only ever comes from the profile, never
+        // the first name only ever comes from the profile, never
         // from the email or last name, and it feeds a content instruction
         // (not a static i18n key) since the confirmation sentence is written
         // by the LLM itself, once per session.
@@ -160,13 +150,17 @@ final class ChatController extends BaseFrontController
             $customerFirstName !== '' ? $customerFirstName : null,
         );
 
-        return $this->chatStreamer->stream($runtime, $history, $system, $toolContext, $llmConfig, $conversation, $userMessage);
+        // The pace of a visitor, the budget and the switch-off of the assistant
+        // belong to the AI gateway of the core: a refusal reaches the widget as
+        // an `error` event of the stream (see ChatStreamer), after the usage
+        // was admitted, never as a pre-check of this module.
+        return $this->chatStreamer->stream($history, $system, $toolContext, AgentRuntime::SHOPPING_USAGE, $conversation, $userMessage);
     }
 
     /**
      * Distinct from chat(): a lightweight endpoint the widget polls on
      * client-side signals (cart idle, low stock viewed, ...). The
-     * ProactiveGuard gate (dismissed > frequency > repetition > budget) runs
+     * ProactiveGuard gate (dismissed > frequency > repetition > assistant unavailable) runs
      * before any data resolution or LLM call, so it never returns a message
      * once the visitor has refused/closed the widget for this session.
      */
@@ -180,14 +174,18 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
+        $payload = self::decodePayload($request);
         $signalType = trim((string) ($payload['signal_type'] ?? ''));
         $signalContext = \is_array($payload['context'] ?? null) ? $payload['context'] : [];
 
         if ($signalType === '' || mb_strlen($signalType) > self::MAX_SIGNAL_TYPE_LENGTH) {
             return new JsonResponse(['error' => 'signal_type is required'], Response::HTTP_BAD_REQUEST);
         }
+        if (!self::isContextWithinBounds($signalContext)) {
+            return new JsonResponse(['error' => 'context is too large'], Response::HTTP_BAD_REQUEST);
+        }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -199,7 +197,8 @@ final class ChatController extends BaseFrontController
             $signalType,
             $now,
             $this->configService->getMaxProactivePrompts(),
-            $this->budgetGuard->status($now)->isBlocked(),
+            // An inactive usage (switched off, or a public usage without a budget) sends no unsolicited message.
+            !$this->usageRegistry->isActive(AgentRuntime::SHOPPING_USAGE),
         );
 
         if (!$verdict->eligible) {
@@ -242,13 +241,14 @@ final class ChatController extends BaseFrontController
         return new JsonResponse([
             'scenario' => $signalType,
             'text' => $message->message,
+            // A proactive bubble is sent before the visitor writes anything: it carries the AI notice itself.
+            'notice' => $this->chatNotice->forUsage(AgentRuntime::SHOPPING_USAGE, $locale),
             'card' => self::productCard($message) ?? self::couponCard($message) ?? self::newsletterOptinCard($message),
         ]);
     }
 
     /**
-     * The "Appliquer" button on the coupon card (MYO-245 UX spec, component
-     * 3) never applies the code itself — it calls this endpoint, which
+     * The "Appliquer" button on the coupon card never applies the code itself — it calls this endpoint, which
      * dispatches the same TheliaEvents::COUPON_CONSUME event the native
      * cart coupon form uses (Thelia\Action\Coupon::consume,
      * CouponManager::pushCouponInSession under the hood). The LLM only ever
@@ -265,10 +265,10 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $code = trim((string) ($payload['code'] ?? ''));
+        $payload = self::decodePayload($request);
+        $code = \is_string($payload['code'] ?? null) ? trim($payload['code']) : '';
 
-        if ($code === '') {
+        if ($code === '' || mb_strlen($code) > self::MAX_COUPON_CODE_LENGTH) {
             return new JsonResponse(['error' => 'code is required'], Response::HTTP_BAD_REQUEST);
         }
 
@@ -294,7 +294,7 @@ final class ChatController extends BaseFrontController
     }
 
     /**
-     * The "S'abonner" button on the newsletter opt-in card (MYO-471/MYO-475)
+     * The "S'abonner" button on the newsletter opt-in card
      * mirrors proactiveApplyCoupon: same guards, real server-side
      * revalidation of both the e-mail and the consent flag, and the coupon
      * code (if any) never leaves NewsletterOptinService — it is e-mailed,
@@ -310,14 +310,15 @@ final class ChatController extends BaseFrontController
             throw new NotFoundHttpException();
         }
 
-        $payload = json_decode((string) $request->getContent(), true);
-        $email = trim((string) ($payload['email'] ?? ''));
+        $payload = self::decodePayload($request);
+        $email = \is_string($payload['email'] ?? null) ? trim($payload['email']) : '';
         $consent = ($payload['consent'] ?? null) === true;
 
-        if ($email === '') {
+        if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH) {
             return new JsonResponse(['error' => 'email is required'], Response::HTTP_BAD_REQUEST);
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -419,6 +420,7 @@ final class ChatController extends BaseFrontController
             return $denied;
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -431,6 +433,46 @@ final class ChatController extends BaseFrontController
         ]);
 
         return new Response(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function decodePayload(Request $request): array
+    {
+        $payload = json_decode((string) $request->getContent(), true);
+
+        return \is_array($payload) ? $payload : [];
+    }
+
+    /**
+     * The context is read by the scenario resolvers (product and category
+     * identifiers): a few keys, shallow, a few bytes. Anything else is not
+     * from the widget.
+     *
+     * @param array<mixed> $context
+     */
+    private static function isContextWithinBounds(array $context): bool
+    {
+        if (self::depthOf($context) > self::MAX_CONTEXT_DEPTH || \count($context) > self::MAX_CONTEXT_KEYS) {
+            return false;
+        }
+
+        return \strlen((string) json_encode($context)) <= self::MAX_CONTEXT_BYTES;
+    }
+
+    private static function depthOf(mixed $value): int
+    {
+        if (!\is_array($value)) {
+            return 0;
+        }
+
+        $deepest = 0;
+        foreach ($value as $child) {
+            $deepest = max($deepest, self::depthOf($child));
+        }
+
+        return 1 + $deepest;
     }
 
     private function assertRequestedWithHeader(Request $request): ?JsonResponse

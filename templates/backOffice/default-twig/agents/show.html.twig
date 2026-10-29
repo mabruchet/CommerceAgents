@@ -29,9 +29,18 @@
             <a class="btn btn-outline-secondary flex-shrink-0" href="{{ editUrl }}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{{ 'Settings'|trans({}, 'commerceagents') }}</a>
         </div>
 
-        {% if not apiKeyConfigured %}
+        {% if agent.actingAdminLogin %}
+            <p class="text-muted small" data-testid="agent-acting-admin"><i class="bi bi-person-check me-1" aria-hidden="true"></i>{{ 'Acts for %login%'|trans({'%login%': agent.actingAdminLogin}, 'commerceagents') }}</p>
+        {% else %}
+            <div class="alert alert-warning" data-testid="agent-acting-admin-missing">
+                {{ 'This agent acts for nobody: its scheduled and triggered runs are offered no tool of the shop. Save it again, as the administrator it should act for.'|trans({}, 'commerceagents') }}
+                <a href="{{ editUrl }}">{{ 'Settings'|trans({}, 'commerceagents') }}</a>
+            </div>
+        {% endif %}
+
+        {% if not assistantActive %}
             <div class="alert alert-warning">
-                {{ 'No LLM API key configured yet. Set one in the module configuration.'|trans({}, 'commerceagents') }}
+                {{ 'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.'|trans({}, 'commerceagents') }}
                 <a href="{{ path('admin.module.configure', {module_code: 'CommerceAgents'}) }}">{{ 'Configure'|trans({}, 'commerceagents') }}</a>
             </div>
         {% endif %}
@@ -63,6 +72,7 @@
                      data-i18n-error="{{ 'Something went wrong'|trans({}, 'commerceagents') }}"
                      data-i18n-hidden="{{ 'Hidden'|trans({}, 'commerceagents') }}"
                      data-i18n-stock="{{ 'Stock'|trans({}, 'commerceagents') }}">
+                    <div class="card-header small text-muted" data-ai-notice>{{ commerceagents_ai_notice('commerceagents.merchant_assistant') }}</div>
                     <div class="card-body mc-messages" id="mc-messages" aria-live="polite"></div>
                     <div class="card-footer">
                         <form id="mc-form" class="d-flex gap-2">

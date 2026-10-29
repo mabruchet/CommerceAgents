@@ -9,11 +9,14 @@ use CommerceAgents\Agent\Tool\ToolContext;
 interface CartGatewayInterface
 {
     /**
-     * @return array cart state after the addition:
-     *               {items: [{productId, title, quantity, unitTaxedPrice, totalTaxedPrice}],
-     *               totalTaxedAmount, currency, itemCount}
+     * @return array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>,
+     *               totalTaxedAmount: float, currency: ?string, itemCount: int} cart state after the addition
      */
     public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array;
 
+    /**
+     * @return array{items: list<array{productId: int, title: string, quantity: int, unitTaxedPrice: float, totalTaxedPrice: float, imageUrl?: ?string}>,
+     *               totalTaxedAmount: float, currency: ?string, itemCount: int}
+     */
     public function getCart(ToolContext $ctx): array;
 }

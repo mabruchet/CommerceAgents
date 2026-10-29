@@ -11,8 +11,8 @@ use Thelia\Model\ConfigQuery;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-524: NewsletterOptinServiceTest mocks MailerFactory entirely, so it
- * never exercises the actual template rendering -- exactly how the MYO-475
+ * NewsletterOptinServiceTest mocks MailerFactory entirely, so it
+ * never exercises the actual template rendering -- exactly how the
  * regression (Config/update/0.4.4.sql seeded Smarty syntax, but this
  * install's default parser is Twig, cf. ParserResolver/TwigEngine priority
  * 10 vs TheliaSmarty priority 0) shipped without a failing test. This uses

@@ -8,8 +8,9 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\CartCouponScenarioResolver;
 use CommerceAgents\Service\NewsletterOptinScenarioResolver;
-use CommerceAgents\Tests\Tool\Shopping\FakeCouponGateway;
-use CommerceAgents\Tests\Tool\Shopping\FakeCustomerGateway;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
+use CommerceAgents\Tests\Support\FakeCouponGateway;
+use CommerceAgents\Tests\Support\FakeCustomerGateway;
 use CommerceAgents\Tool\Shopping\Gateway\NewsletterGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\ScenarioToggleGatewayInterface;
 use PHPUnit\Framework\TestCase;
@@ -54,6 +55,10 @@ class NewsletterOptinScenarioResolverTest extends TestCase
         return $translator;
     }
 
+    /**
+     * @param list<array{code: string, title: string, shortDescription: string, discountLabel: string, expirationDate?: ?string}> $applicableCoupons
+     * @param array<string, mixed>|null                                                                                           $customerProfile
+     */
     private function resolver(
         array $applicableCoupons = [],
         ?array $customerProfile = null,
@@ -66,6 +71,7 @@ class NewsletterOptinScenarioResolverTest extends TestCase
             new FakeNewsletterGateway($alreadySubscribed),
             $this->translator(),
             new FakeScenarioToggleGateway($scenarioEnabled),
+            new CouponConditionLabel($this->translator()),
         );
     }
 
@@ -121,7 +127,7 @@ class NewsletterOptinScenarioResolverTest extends TestCase
     }
 
     /**
-     * MYO-475: the démo repli decision (MYO-471) requires this scenario to
+     * the demo fallback decision requires this scenario to
      * stay silent until explicitly turned on, even when every other
      * condition (coupon, subscription state) would otherwise offer it — it
      * must fall through cleanly so CartCouponScenarioResolver (F2/F3) gets

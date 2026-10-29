@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
-use CommerceAgents\Model\AgentConversation;
-use CommerceAgents\Model\AgentStagedChange;
-use CommerceAgents\StagedChange\StagedChangeData;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Model\AiToolApproval;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * MYO-484 AC3: the two JSON endpoints backing the notification center
+ * the two JSON endpoints backing the notification center
  * topbar -- access control (module VIEW right), the CSRF header contract
- * (same mechanism as MerchantChatController, MYO-284 M4), and the JSON
+ * (same mechanism as MerchantChatController), and the JSON
  * shape the sister ticket (front) will consume.
  */
 final class NotificationCenterControllerTest extends WebIntegrationTestCase
@@ -46,21 +47,9 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
         $this->injector->setAdmin($admin);
     }
 
-    private function stagedChange(): AgentStagedChange
+    private function stagedChange(): AiToolApproval
     {
-        $conversation = (new AgentConversation())->setType('merchant');
-        $conversation->save();
-
-        $change = (new AgentStagedChange())
-            ->setConversationId($conversation->getId())
-            ->setTargetType('pse_stock')
-            ->setTargetId(random_int(1, 999999))
-            ->setPayloadBefore(json_encode([], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode([], \JSON_THROW_ON_ERROR))
-            ->setStatus(StagedChangeData::STATUS_PENDING);
-        $change->save();
-
-        return $change;
+        return ApprovalRows::create('commerceagents_update_stock', 'product_sale_elements:'.random_int(1, 999999));
     }
 
     public function testSummaryWithoutAnAdminSessionRedirectsToLogin(): void
@@ -72,7 +61,7 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
 
     public function testAckWithoutAnAdminSessionRedirectsToLogin(): void
     {
-        $this->client->request('POST', '/admin/merchant-agent/notifications/ack', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['sourceType' => 'staged_change', 'sourceId' => 1]));
+        $this->client->request('POST', '/admin/merchant-agent/notifications/ack', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['sourceType' => 'tool_approval', 'sourceId' => 1]));
 
         self::assertSame(302, $this->client->getResponse()->getStatusCode());
     }
@@ -92,6 +81,19 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
         self::assertNotEmpty($data['csrfToken']);
     }
 
+    public function testSummaryLeavesOutTheProposalsOfToolsTheAdministratorHoldsNoRightOn(): void
+    {
+        $this->stagedChange()->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(ModuleViewer::create($this->getPropelConnection()));
+
+        $this->client->request('GET', '/admin/merchant-agent/notifications');
+
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertSame(0, $data['counts']['stagedChange']);
+        self::assertSame([], $data['items']['stagedChange']);
+    }
+
     public function testAckWithoutATokenIsRejected(): void
     {
         $this->loginAsAdmin();
@@ -103,7 +105,7 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
             [],
             [],
             ['CONTENT_TYPE' => 'application/json'],
-            json_encode(['sourceType' => 'staged_change', 'sourceId' => $change->getId()]),
+            json_encode(['sourceType' => 'tool_approval', 'sourceId' => $change->getId()]),
         );
 
         self::assertSame(403, $this->client->getResponse()->getStatusCode());
@@ -124,7 +126,7 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
                 [],
                 [],
                 ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $token],
-                json_encode(['sourceType' => 'staged_change', 'sourceId' => $change->getId()]),
+                json_encode(['sourceType' => 'tool_approval', 'sourceId' => $change->getId()]),
             );
 
             return json_decode((string) $this->client->getResponse()->getContent(), true);
@@ -132,7 +134,7 @@ final class NotificationCenterControllerTest extends WebIntegrationTestCase
 
         self::assertSame(['success' => true], $ackOnce());
         self::assertSame(200, $this->client->getResponse()->getStatusCode());
-        // Idempotent replay (MYO-484 AC1/AC2): no error, no duplicate.
+        // Idempotent replay: no error, no duplicate.
         self::assertSame(['success' => true], $ackOnce());
 
         $this->client->request('GET', '/admin/merchant-agent/notifications');

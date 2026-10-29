@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Shopping\Gateway\CategoryGatewayInterface;
 use CommerceAgents\Tool\Shopping\GetCategoriesTool;
 use PHPUnit\Framework\TestCase;
 
 class FakeCategoryGateway implements CategoryGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{id: int, title: string, url: string|null, productCount: int}> $categories
+     */
     public function __construct(private readonly array $categories = [
         ['id' => 3, 'title' => 'Chairs', 'url' => 'https://shop.example/chairs.html', 'productCount' => 14],
         ['id' => 5, 'title' => 'Armchairs', 'url' => 'https://shop.example/armchairs.html', 'productCount' => 10],
@@ -55,7 +59,7 @@ class GetCategoriesToolTest extends TestCase
     {
         $gateway = new FakeCategoryGateway();
 
-        $result = (new GetCategoriesTool($gateway))->execute([], new ToolContext(locale: 'fr_FR'));
+        $result = (new GetCategoriesTool($gateway))->execute([], ToolTestContext::legacy(locale: 'fr_FR'));
 
         $this->assertSame('fr_FR', $gateway->lastCall['locale']);
         $this->assertSame(2, $result['count']);
@@ -63,19 +67,11 @@ class GetCategoriesToolTest extends TestCase
         $this->assertSame(14, $result['categories'][0]['productCount']);
     }
 
-    public function testAllowedForFrontDeniedForAdmin(): void
-    {
-        $tool = new GetCategoriesTool(new FakeCategoryGateway());
-
-        $this->assertTrue($tool->isAllowed(new ToolContext(isAdmin: false)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true)));
-    }
-
     public function testSchemaTakesNoArgument(): void
     {
-        $schema = (new GetCategoriesTool(new FakeCategoryGateway()))->getInputSchema();
+        $schema = (new GetCategoriesTool(new FakeCategoryGateway()))->inputSchema();
 
-        $this->assertSame([], $schema['required']);
+        $this->assertArrayNotHasKey('required', $schema);
         $this->assertInstanceOf(\stdClass::class, $schema['properties']);
     }
 }

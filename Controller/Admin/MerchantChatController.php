@@ -6,15 +6,12 @@ namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmClientFactory;
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolRegistry;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
-use CommerceAgents\Service\BudgetGuard;
 use CommerceAgents\Service\ChatStreamer;
 use CommerceAgents\Service\ConversationService;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
@@ -27,6 +24,7 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
+use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Twig\Environment;
 
 final readonly class MerchantChatController
@@ -34,7 +32,7 @@ final readonly class MerchantChatController
     private const MAX_MESSAGE_LENGTH = 2000;
 
     /**
-     * Dedicated token (MYO-284 M4): chat() posts a JSON body from fetch(),
+     * Dedicated token: chat() posts a JSON body from fetch(),
      * not a classic form submit, so the token travels as a header instead of
      * a hidden `_token` field -- the same mechanism the other admin
      * controllers of this module use, adapted to this transport.
@@ -46,10 +44,8 @@ final readonly class MerchantChatController
         private AdminAccessChecker $access,
         private SecurityContext $securityContext,
         private AgentConfigService $configService,
-        private BudgetGuard $budgetGuard,
+        private AiUsageRegistryInterface $usageRegistry,
         private ConversationService $conversationService,
-        private LlmClientFactory $llmClientFactory,
-        private ToolRegistry $toolRegistry,
         private ChatStreamer $chatStreamer,
         private SystemPromptFactory $systemPromptFactory,
         private AgentDefinitionManager $agentDefinitionManager,
@@ -63,13 +59,13 @@ final readonly class MerchantChatController
     #[Route('/admin/merchant-agent', name: 'commerceagents_merchant_page', methods: ['GET'])]
     public function page(): Response
     {
-        if ($denied = $this->access->check([], 'commerceagents', AccessManager::VIEW)) {
+        if ($denied = $this->access->check([], 'commerceagents', AccessManager::UPDATE)) {
             return $denied;
         }
 
         return new Response($this->twig->render('@CommerceAgentsModule/backOffice/default-twig/merchant-chat/page.html.twig', [
             'assistantName' => $this->configService->getAssistantName(),
-            'apiKeyConfigured' => $this->configService->getLlmConfig()->apiKey !== '',
+            'assistantActive' => $this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE),
             'csrfToken' => $this->csrfTokenManager->getToken(self::CSRF_TOKEN_ID)->getValue(),
         ]));
     }
@@ -81,7 +77,7 @@ final readonly class MerchantChatController
     }
 
     /**
-     * Per-agent conversation (MYO-325): same mechanics as the global merchant
+     * Per-agent conversation: same mechanics as the global merchant
      * chat above, scoped to one agent_definition's own role prompt, memory
      * and capability-restricted tools instead of the unrestricted merchant
      * assistant.
@@ -94,7 +90,7 @@ final readonly class MerchantChatController
 
     private function handleChat(Request $request, ?int $agentId): Response
     {
-        if ($denied = $this->access->check([], 'commerceagents', AccessManager::VIEW)) {
+        if ($denied = $this->access->check([], 'commerceagents', AccessManager::UPDATE)) {
             return $denied;
         }
 
@@ -120,16 +116,6 @@ final readonly class MerchantChatController
             return new JsonResponse(['error' => 'Agent not found'], Response::HTTP_NOT_FOUND);
         }
 
-        $llmConfig = $agentId !== null
-            ? $this->configService->getLlmConfigForAgent($assistant->getProvider(), $assistant->getModel())
-            : $this->configService->getLlmConfig();
-        if ($llmConfig->apiKey === '') {
-            return new JsonResponse(['error' => 'LLM provider is not configured'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-        if ($this->budgetGuard->status()->isBlocked()) {
-            return new JsonResponse(['error' => 'Monthly LLM budget reached'], Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-
         $admin = $this->securityContext->getAdminUser();
         $locale = $this->localeResolver->forAdmin($admin->getLocale());
 
@@ -153,11 +139,9 @@ final readonly class MerchantChatController
         $this->conversationService->appendMessage($conversation->getId(), 'user', $userMessage);
         $history = $this->conversationService->getHistory($conversation->getId());
 
-        $runtime = new AgentRuntime($this->llmClientFactory->create($llmConfig->provider), $this->toolRegistry);
-
         $system = $this->systemPrompt($assistant, $locale);
 
-        return $this->chatStreamer->stream($runtime, $history, $system, $toolContext, $llmConfig, $conversation);
+        return $this->chatStreamer->stream($history, $system, $toolContext, AgentRuntime::MERCHANT_USAGE, $conversation);
     }
 
     /**

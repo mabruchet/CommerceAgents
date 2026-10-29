@@ -7,7 +7,7 @@ namespace CommerceAgents\Tests\Controller\Admin;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Guards against MYO-346: `process_assets=0` on this environment means editing
+ * Guards against a stale asset: `process_assets=0` on this environment means editing
  * templates/backOffice/default-twig/assets/**.js does NOT republish
  * public/assets/backOffice/default-twig/CommerceAgents/**.js automatically.
  * A stale published asset fails silently in the browser (no JS error).
@@ -19,6 +19,10 @@ final class AgentsWizardAssetSyncTest extends TestCase
 
     public function testPublishedAssetsMatchSource(): void
     {
+        if ('true' === getenv('CI')) {
+            self::markTestSkipped('A CI shop publishes each asset when a page first renders it: there is no stale copy to guard.');
+        }
+
         $sourceDir = realpath(self::SOURCE_DIR);
         self::assertNotFalse($sourceDir, 'Source asset directory not found: '.self::SOURCE_DIR);
 

@@ -22,14 +22,13 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h1 class="h3 mb-0">{{ 'Merchant Agent'|trans({}, 'commerceagents') }}</h1>
             <div class="d-flex gap-2">
-                <a class="btn btn-outline-secondary" href="{{ path('commerceagents_mcp_page') }}"><i class="bi bi-plug me-1" aria-hidden="true"></i>{{ 'MCP server'|trans({}, 'commerceagents') }}</a>
                 <a class="btn btn-outline-primary" href="{{ path('commerceagents_changes') }}">{{ 'Proposed changes'|trans({}, 'commerceagents') }}</a>
             </div>
         </div>
 
-        {% if not apiKeyConfigured %}
+        {% if not assistantActive %}
             <div class="alert alert-warning">
-                {{ 'No LLM API key configured yet. Set one in the module configuration.'|trans({}, 'commerceagents') }}
+                {{ 'The merchant assistant is inactive. Set up an AI connection and a model in the AI settings of Thelia.'|trans({}, 'commerceagents') }}
                 <a href="{{ path('admin.module.configure', {module_code: 'CommerceAgents'}) }}">{{ 'Configure'|trans({}, 'commerceagents') }}</a>
             </div>
         {% endif %}
@@ -41,6 +40,7 @@
              data-i18n-error="{{ 'Something went wrong'|trans({}, 'commerceagents') }}"
              data-i18n-hidden="{{ 'Hidden'|trans({}, 'commerceagents') }}"
              data-i18n-stock="{{ 'Stock'|trans({}, 'commerceagents') }}">
+            <div class="card-header small text-muted" data-ai-notice>{{ commerceagents_ai_notice('commerceagents.merchant_assistant') }}</div>
             <div class="card-body mc-messages" id="mc-messages" aria-live="polite">
                 <div class="mc-suggestions" id="mc-suggestions">
                     <p class="fw-semibold mb-2">{{ 'Quick actions'|trans({}, 'commerceagents') }}</p>

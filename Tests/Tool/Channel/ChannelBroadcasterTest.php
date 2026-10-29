@@ -8,14 +8,16 @@ use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Channel\ChannelConnectorRegistry;
 use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
+use CommerceAgents\Tests\Support\FakeChannelGateway;
+use CommerceAgents\Tests\Support\FakeDirectConnector;
+use CommerceAgents\Tests\Support\FakeOutboundMessageLogger;
 use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MYO-335: ChannelBroadcaster is the fan-out-and-log logic extracted out of
+ * ChannelBroadcaster is the fan-out-and-log logic extracted out of
  * SendToChannelTool so a BO-triggered resend goes through the exact same
- * delivery/audit path (see SendToChannelToolTest for the tool-level
- * coverage of this same behaviour; the fakes are shared from that file).
+ * delivery/audit path. It always sends: the approval happened before.
  */
 final class ChannelBroadcasterTest extends TestCase
 {
@@ -40,7 +42,7 @@ final class ChannelBroadcasterTest extends TestCase
         $registry = new ChannelConnectorRegistry();
         $registry->register($connector);
         $gateway = new FakeChannelGateway([
-            ['id' => 1, 'connectorCode' => 'webhook', 'mode' => 'direct', 'settings' => ['url' => 'https://hooks.example/x']],
+            ['id' => 1, 'connectorCode' => 'webhook', 'settings' => ['url' => 'https://hooks.example/x']],
         ]);
         $outboundLogger = new FakeOutboundMessageLogger();
         $broadcaster = new ChannelBroadcaster($gateway, $registry, $outboundLogger);
@@ -59,7 +61,7 @@ final class ChannelBroadcasterTest extends TestCase
         $registry = new ChannelConnectorRegistry();
         $registry->register($connector);
         $gateway = new FakeChannelGateway([
-            ['id' => 1, 'connectorCode' => 'webhook', 'mode' => 'direct', 'settings' => []],
+            ['id' => 1, 'connectorCode' => 'webhook', 'settings' => []],
         ]);
         $outboundLogger = new FakeOutboundMessageLogger();
         $broadcaster = new ChannelBroadcaster($gateway, $registry, $outboundLogger);
@@ -70,20 +72,45 @@ final class ChannelBroadcasterTest extends TestCase
         $this->assertSame('failed', $outboundLogger->logged[0]['status']);
     }
 
-    public function testStagesADraftModeChannelInsteadOfSendingIt(): void
+    public function testReportsAnUnknownConnectorPerChannelAndLogsItAsFailed(): void
+    {
+        $gateway = new FakeChannelGateway([['id' => 1, 'connectorCode' => 'telegram', 'settings' => []]]);
+        $outboundLogger = new FakeOutboundMessageLogger();
+        $broadcaster = new ChannelBroadcaster($gateway, new ChannelConnectorRegistry(), $outboundLogger);
+
+        $outcome = $broadcaster->broadcast(7, new ChannelMessage(null, 'hello'), $this->context());
+
+        $this->assertArrayHasKey('error', $outcome['results'][0]);
+        $this->assertSame('failed', $outboundLogger->logged[0]['status']);
+    }
+
+    public function testSendsToEachConfiguredChannelIndependently(): void
     {
         $connector = new FakeDirectConnector();
         $registry = new ChannelConnectorRegistry();
         $registry->register($connector);
         $gateway = new FakeChannelGateway([
-            ['id' => 2, 'connectorCode' => 'webhook', 'mode' => 'draft', 'settings' => ['url' => 'https://hooks.example/x']],
+            ['id' => 1, 'connectorCode' => 'webhook', 'settings' => ['url' => 'https://hooks.example/a']],
+            ['id' => 2, 'connectorCode' => 'telegram', 'settings' => []],
+            ['id' => 3, 'connectorCode' => 'webhook', 'settings' => ['url' => 'https://hooks.example/b']],
         ]);
-        $broadcaster = new ChannelBroadcaster($gateway, $registry);
 
-        $outcome = $broadcaster->broadcast(7, new ChannelMessage(null, 'hello'), $this->context());
+        $outcome = (new ChannelBroadcaster($gateway, $registry))->broadcast(7, new ChannelMessage(null, 'hello'), $this->context());
 
-        $this->assertSame([], $connector->sent);
-        $this->assertCount(1, $gateway->staged);
-        $this->assertSame('pending', $outcome['results'][0]['status']);
+        $this->assertCount(3, $outcome['results']);
+        $this->assertCount(2, $connector->sent);
+        $this->assertArrayHasKey('error', $outcome['results'][1]);
+    }
+
+    public function testLogsTheRecipientOfAWebhookSend(): void
+    {
+        $registry = new ChannelConnectorRegistry();
+        $registry->register(new FakeDirectConnector());
+        $gateway = new FakeChannelGateway([['id' => 1, 'connectorCode' => 'webhook', 'settings' => ['url' => 'https://hooks.example/x']]]);
+        $outboundLogger = new FakeOutboundMessageLogger();
+
+        (new ChannelBroadcaster($gateway, $registry, $outboundLogger))->broadcast(7, new ChannelMessage(null, 'Stock bas'), $this->context());
+
+        $this->assertSame('https://hooks.example/x', $outboundLogger->logged[0]['recipient']);
     }
 }

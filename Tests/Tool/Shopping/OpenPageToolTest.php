@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Shopping;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Shopping\Gateway\SiteUrlValidatorInterface;
 use CommerceAgents\Tool\Shopping\OpenPageTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeSiteUrlValidator implements SiteUrlValidatorInterface
 {
@@ -26,7 +27,7 @@ class OpenPageToolTest extends TestCase
 
     public function testReturnsNavigationForSiteUrl(): void
     {
-        $result = $this->tool()->execute(['url' => 'https://shop.example/livraison.html'], new ToolContext());
+        $result = $this->tool()->execute(['url' => 'https://shop.example/livraison.html'], ToolTestContext::legacy());
 
         $this->assertSame('https://shop.example/livraison.html', $result['navigation']['url']);
         $this->assertStringContainsString('being redirected', $result['message']);
@@ -34,27 +35,19 @@ class OpenPageToolTest extends TestCase
 
     public function testRelativeUrlIsAccepted(): void
     {
-        $result = $this->tool()->execute(['url' => '/checkout/cart'], new ToolContext());
+        $result = $this->tool()->execute(['url' => '/checkout/cart'], ToolTestContext::legacy());
 
         $this->assertSame('/checkout/cart', $result['navigation']['url']);
     }
 
     public function testExternalUrlIsRefused(): void
     {
-        $result = $this->tool()->execute(['url' => 'https://evil.example/phishing'], new ToolContext());
-
-        $this->assertArrayHasKey('error', $result);
-        $this->assertArrayNotHasKey('navigation', $result);
-    }
-
-    public function testFrontOnly(): void
-    {
-        $this->assertTrue($this->tool()->isAllowed(new ToolContext()));
-        $this->assertFalse($this->tool()->isAllowed(new ToolContext(isAdmin: true)));
+        $this->expectException(AiToolFailedException::class);
+        $this->tool()->execute(['url' => 'https://evil.example/phishing'], ToolTestContext::legacy());
     }
 
     public function testSchemaRequiresUrl(): void
     {
-        $this->assertSame(['url'], $this->tool()->getInputSchema()['required']);
+        $this->assertSame(['url'], $this->tool()->inputSchema()['required']);
     }
 }

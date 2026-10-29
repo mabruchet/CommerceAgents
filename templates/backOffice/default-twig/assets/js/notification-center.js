@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Agent notification center (topbar BO, MYO-485). Polls the MYO-484 summary
+ * Agent notification center (topbar BO). Polls the summary
  * endpoint, renders the dropdown panel entirely client-side (the endpoint
  * returns JSON, not an HTML fragment), and acknowledges items through the
  * sister ack endpoint.
  *
- * Group split: the backend (MYO-484) only exposes two arrays --
+ * Group split: the backend only exposes two arrays --
  * `items.stagedChange` and `items.outboundMessage` -- there is no separate
  * "Brief" list. Per its own note, a stagedChange item belongs to the Brief
  * group when its own `urgency` is `"now"`; everything else stays in
@@ -62,10 +62,14 @@ function commerceAgentsBootNotificationCenter() {
     var pollTimer = null;
     var justAcked = false;
 
+    // The rows are HTML strings with attributes: the quotes are escaped as well as the angle brackets.
     function esc(s) {
-        var d = document.createElement('div');
-        d.textContent = s == null ? '' : String(s);
-        return d.innerHTML;
+        return (s == null ? '' : String(s))
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function formatTime(iso) {

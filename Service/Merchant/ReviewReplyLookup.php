@@ -8,7 +8,7 @@ use CommerceAgents\Model\AgentReviewReplyQuery;
 
 /**
  * Reads approved merchant replies (agent_review_reply) keyed by comment_id,
- * for the BO "Avis" product tab (MYO-352/MYO-358) to overlay under each
+ * for the BO "Avis" product tab to overlay under each
  * review. A row only exists once its staged change has been approved (see
  * ReviewReplyApplier), so created_at doubles as the approval date.
  */

@@ -2,8 +2,8 @@
 
 /**
  * Renders a horizontal strip of product cards (thumbnail + title + a metric)
- * for the merchant chat, from the structured results of get_listings and
- * get_inventory. DOM is built through createElement/textContent only — tool
+ * for the merchant chat, from the structured results of commerceagents_get_listings and
+ * commerceagents_get_inventory. DOM is built through createElement/textContent only — tool
  * data is never parsed as HTML. A card with a url is a link; without, a div.
  *
  * Back-office only: the shopping front renders its own cards through Alpine.
@@ -56,12 +56,12 @@
         return strip;
     }
 
-    // Maps a get_listings / get_inventory tool result to card items, or null
+    // Maps a commerceagents_get_listings / commerceagents_get_inventory tool result to card items, or null
     // when the tool has no products to show visually.
     // labels: { hidden, stock }
     function fromToolResult(name, result, labels) {
         labels = labels || {};
-        if (name === 'get_listings' && Array.isArray(result.listings) && result.listings.length > 0) {
+        if (name === 'commerceagents_get_listings' && Array.isArray(result.listings) && result.listings.length > 0) {
             return result.listings.map(function (listing) {
                 return {
                     title: listing.title,
@@ -72,7 +72,7 @@
                 };
             });
         }
-        if (name === 'get_inventory' && Array.isArray(result.inventory) && result.inventory.length > 0) {
+        if (name === 'commerceagents_get_inventory' && Array.isArray(result.inventory) && result.inventory.length > 0) {
             return result.inventory.map(function (variant) {
                 return {
                     title: variant.title,

@@ -16,6 +16,10 @@ final class ReviewReplyLookupTest extends IntegrationTestCase
 
     protected function setUp(): void
     {
+        if (!class_exists(Comment::class)) {
+            self::markTestSkipped('The Comment module is not installed.');
+        }
+
         parent::setUp();
 
         $this->lookup = new ReviewReplyLookup();

@@ -11,13 +11,12 @@ use CommerceAgents\Service\AgentPresets;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * Real "Results" tab for the cart-abandoned specialty (MYO-340, lot 3 of
- * MYO-326/MYO-337): the "Messages envoyés" feed built from
+ * Real "Results" tab for the cart-abandoned specialty: the "Messages envoyés" feed built from
  * agent_outbound_message rows for this agent, newest first. Same base query
  * as GenericResultsPane (which it does not touch -- see that class doc), but
  * additionally exposes bodyExcerpt and error, needed here and not there.
  * Only recognized by an exact preset_code match: its capability set is
- * identical to welcome_new_customer's, see the MYO-327 decision comment.
+ * identical to welcome_new_customer's.
  */
 final readonly class CartAbandonedResultsPane implements SpecificSpecialtyResultsPaneInterface
 {

@@ -5,16 +5,25 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\CatalogAdminGatewayInterface;
 use CommerceAgents\Tool\Admin\GetInventoryTool;
 use CommerceAgents\Tool\Admin\GetListingsTool;
 use CommerceAgents\Tool\Admin\GetPricingTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeCatalogAdminGateway implements CatalogAdminGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{id: int, ref: string, title: string, visible: bool, position: int, categoryTitles: list<string>, publicUrl: ?string, imageUrl: ?string}>                   $listings
+     * @param list<array{productId: int, productRef: string, pseId: int, pseRef: string, title: string, quantity: float, isDefault: bool, imageUrl: ?string}>                       $inventory
+     * @param array{productId: int, ref: string, title: string, pses: list<array{pseId: int, ref: string, price: ?float, promoPrice: ?float, promo: bool, currency: ?string}>}|null $pricing
+     */
     public function __construct(
         private readonly array $listings = [],
         private readonly array $inventory = [],
@@ -46,26 +55,14 @@ class FakeCatalogAdminGateway implements CatalogAdminGatewayInterface
 
 class CatalogAdminToolsTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testAllToolsGateOnAdmin(): void
-    {
-        $gateway = new FakeCatalogAdminGateway();
-        $front = new ToolContext(isAdmin: false);
-
-        foreach ([new GetListingsTool($gateway), new GetInventoryTool($gateway), new GetPricingTool($gateway)] as $tool) {
-            $this->assertTrue($tool->isAllowed($this->adminContext()), $tool->getName());
-            $this->assertFalse($tool->isAllowed($front), $tool->getName());
-            $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)), $tool->getName());
-        }
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testListingsDefaultsAndCaps(): void
     {
-        $gateway = new FakeCatalogAdminGateway(listings: [['id' => 1]]);
+        $gateway = new FakeCatalogAdminGateway(listings: [['id' => 1, 'ref' => 'REF1', 'title' => 'Chaise', 'visible' => true, 'position' => 1, 'categoryTitles' => [], 'publicUrl' => null, 'imageUrl' => null]]);
         $tool = new GetListingsTool($gateway);
 
         $result = $tool->execute([], $this->adminContext());
@@ -82,7 +79,7 @@ class CatalogAdminToolsTest extends TestCase
 
     public function testInventoryThresholdAndLimit(): void
     {
-        $gateway = new FakeCatalogAdminGateway(inventory: [['pseId' => 4, 'quantity' => 0.0]]);
+        $gateway = new FakeCatalogAdminGateway(inventory: [['productId' => 3, 'productRef' => 'PROD3', 'pseId' => 4, 'pseRef' => 'PSE4', 'title' => 'Chaise', 'quantity' => 0.0, 'isDefault' => true, 'imageUrl' => null]]);
         $tool = new GetInventoryTool($gateway);
 
         $result = $tool->execute([], $this->adminContext());
@@ -99,16 +96,17 @@ class CatalogAdminToolsTest extends TestCase
     {
         $tool = new GetPricingTool(new FakeCatalogAdminGateway(pricing: null));
 
-        $result = $tool->execute(['product_id' => 999], $this->adminContext());
-        $this->assertSame('Product not found', $result['error']);
+        $this->assertSame(['product_id'], $tool->inputSchema()['required']);
 
-        $schema = $tool->getInputSchema();
-        $this->assertSame(['product_id'], $schema['required']);
+        $this->expectException(AiToolFailedException::class);
+        $this->expectExceptionMessage('Product not found');
+
+        $tool->execute(['product_id' => 999], $this->adminContext());
     }
 
     public function testPricingReturnsGatewayPayload(): void
     {
-        $gateway = new FakeCatalogAdminGateway(pricing: ['productId' => 3, 'pses' => []]);
+        $gateway = new FakeCatalogAdminGateway(pricing: ['productId' => 3, 'ref' => 'PROD3', 'title' => 'Chaise', 'pses' => []]);
         $tool = new GetPricingTool($gateway);
 
         $result = $tool->execute(['product_id' => 3], $this->adminContext());

@@ -5,25 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Tool\Shopping\Gateway\OrderGatewayInterface;
+use CommerceAgents\Tests\Support\FakeOrderGateway;
 use CommerceAgents\Tool\Shopping\GetOrdersTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeOrderGateway implements OrderGatewayInterface
-{
-    public array $lastCall = [];
-
-    public function __construct(private readonly array $orders = [])
-    {
-    }
-
-    public function getOrders(int $customerId, int $limit, ToolContext $ctx): array
-    {
-        $this->lastCall = ['customerId' => $customerId, 'limit' => $limit];
-
-        return $this->orders;
-    }
-}
 
 class GetOrdersToolTest extends TestCase
 {
@@ -45,7 +29,7 @@ class GetOrdersToolTest extends TestCase
 
     public function testCustomerIdComesFromContextNeverFromArguments(): void
     {
-        $gateway = new FakeOrderGateway([['ref' => 'ORD-1']]);
+        $gateway = new FakeOrderGateway([['ref' => 'ORD-1', 'date' => '2026-01-01', 'status' => 'Paid', 'statusCode' => 'paid', 'totalAmount' => 42.0, 'currency' => 'EUR', 'url' => 'https://shop/order/1']]);
         $tool = new GetOrdersTool($gateway);
 
         $result = $tool->execute(['customer_id' => 999], new ToolContext(customerId: 42));

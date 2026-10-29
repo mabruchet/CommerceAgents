@@ -4,121 +4,163 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Service\Merchant\PseUpdateEventBuilder;
+use CommerceAgents\Service\Merchant\VariantChanges;
+use CommerceAgents\Tests\Support\FakeCampaignGateway;
+use CommerceAgents\Tests\Support\FakeSalesVelocityGateway;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\ProposeRestockTool;
-use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Domain\Ai\AiActorType;
+use Thelia\Domain\Ai\Tool\AiApprovedChange;
+use Thelia\Domain\Ai\Tool\Exception\AiStaleChangeException;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
+use Thelia\Model\CurrencyQuery;
+use Thelia\Model\Map\ProductSaleElementsTableMap;
+use Thelia\Model\ProductSaleElementsQuery;
+use Thelia\Test\IntegrationTestCase;
 
-class ProposeRestockToolTest extends TestCase
+/**
+ * The restock tool proposes the new stock level with the figures behind it; the approval writes it through the
+ * same path as the stock tool, and refuses when the stock moved since.
+ */
+final class ProposeRestockToolTest extends IntegrationTestCase
 {
-    private function adminContext(): ToolContext
+    private int $pseId;
+
+    protected function setUp(): void
     {
-        return new ToolContext(isAdmin: true, adminId: 1, conversationId: 7);
+        parent::setUp();
+
+        $factory = $this->createFixtureFactory();
+        $currency = CurrencyQuery::create()->filterByByDefault(true)->findOne();
+        self::assertNotNull($currency);
+        $product = $factory->product($factory->category(), $factory->taxRule(), $currency, ['basePrice' => 20.0]);
+        $pse = ProductSaleElementsQuery::create()->filterByProductId($product->getId())->filterByIsDefault(true)->findOne();
+        self::assertNotNull($pse);
+        $pse->setQuantity(4)->save();
+        $this->pseId = $pse->getId();
     }
 
-    private function velocityGateway(array $overrides = []): FakeSalesVelocityGateway
+    /**
+     * @param array{quantity?: float, velocityPerWeek?: float, error?: string} $velocity
+     */
+    private function tool(array $velocity = [], bool $campaign = false): ProposeRestockTool
     {
-        return new FakeSalesVelocityGateway(array_merge([
-            'pseId' => 12,
-            'pseRef' => 'BUR-OSLO-01',
-            'productId' => 6,
-            'productRef' => 'PROD006',
-            'quantity' => 4.0,
-            'weeks' => 4,
-            'unitsSold' => 24.0,
-            'velocityPerWeek' => 6.0,
-            'windowStart' => '2026-08-24',
-            'windowEnd' => '2026-09-21',
-        ], $overrides));
+        return new ProposeRestockTool(
+            new FakeSalesVelocityGateway(array_merge([
+                'pseId' => $this->pseId,
+                'pseRef' => 'BUR-OSLO-01',
+                'productId' => 6,
+                'productRef' => 'PROD006',
+                'quantity' => 4.0,
+                'weeks' => 4,
+                'unitsSold' => 24.0,
+                'velocityPerWeek' => 6.0,
+                'windowStart' => '2026-08-24',
+                'windowEnd' => '2026-09-21',
+            ], $velocity)),
+            new FakeCampaignGateway(activeSaleProductIds: $campaign ? [6] : []),
+            new VariantChanges(new PseUpdateEventBuilder(), $this->getService(EventDispatcherInterface::class)),
+        );
     }
 
-    public function testGateRequiresAdmin(): void
+    /**
+     * @param array{target: string, before: array<string, mixed>, after: array<string, mixed>} $proposal
+     * @param array<string, mixed>|null                                                        $before
+     */
+    private function approved(array $proposal, ?array $before = null): AiApprovedChange
     {
-        $tool = new ProposeRestockTool($this->velocityGateway(), new FakeCampaignGateway(), new FakeStagingGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
+        return new AiApprovedChange(1, 'commerceagents_propose_restock', $proposal['target'], [], $before ?? $proposal['before'], $proposal['after'], 1, AiActorType::Admin);
     }
 
-    public function testProposesRestockWithTheFourExpectedFigures(): void
+    /**
+     * @return array{target: string, before: array<string, mixed>, after: array<string, mixed>}
+     */
+    private function proposal(ProposeRestockTool $tool): array
     {
-        $velocityGateway = $this->velocityGateway();
-        $campaignGateway = new FakeCampaignGateway(activeSaleProductIds: [6]);
-        $stagingGateway = new FakeStagingGateway(['changeId' => 99, 'status' => 'pending']);
-        $tool = new ProposeRestockTool($velocityGateway, $campaignGateway, $stagingGateway);
+        $proposal = $tool->propose(['pse_id' => $this->pseId], ToolTestContext::admin());
 
-        $result = $tool->execute(['pse_id' => 12], $this->adminContext());
+        return ['target' => $proposal->target, 'before' => $proposal->before, 'after' => $proposal->after];
+    }
 
-        $proposal = $result['proposal'];
-        $this->assertSame(4.0, $proposal['currentStock']);
-        $this->assertSame(6.0, $proposal['velocityPerWeek']);
-        $this->assertNotNull($proposal['estimatedStockoutDate']);
-        $this->assertSame(32, $proposal['proposedQuantity']);
-        $this->assertTrue($proposal['onActiveCampaign']);
+    private function stock(): float
+    {
+        ProductSaleElementsTableMap::clearInstancePool();
 
-        $this->assertSame('stageRestockProposal', $stagingGateway->lastCall[0]);
-        $this->assertSame(12, $stagingGateway->lastCall[1]);
-        $this->assertSame(36.0, $stagingGateway->lastCall[2]);
-        $this->assertSame(99, $result['staged_change']['changeId']);
-        $this->assertStringContainsString('requires human approval', $result['message']);
+        return (float) ProductSaleElementsQuery::create()->findPk($this->pseId)?->getQuantity();
+    }
+
+    public function testProposesTheNewStockWithTheFourExpectedFigures(): void
+    {
+        $proposal = $this->proposal($this->tool(campaign: true));
+
+        self::assertSame('product_sale_elements:'.$this->pseId, $proposal['target']);
+        self::assertSame(4.0, $proposal['before']['quantity']);
+        self::assertSame(36.0, $proposal['after']['quantity']);
+        self::assertSame(6.0, $proposal['after']['velocityPerWeek']);
+        self::assertNotNull($proposal['after']['estimatedStockoutDate']);
+        self::assertSame(32, $proposal['after']['proposedQuantity']);
+        self::assertTrue($proposal['after']['onActiveCampaign']);
+        self::assertSame(4.0, $this->stock(), 'a proposal writes nothing');
     }
 
     public function testNotOnActiveCampaignIsReported(): void
     {
-        $tool = new ProposeRestockTool($this->velocityGateway(), new FakeCampaignGateway(), new FakeStagingGateway());
-
-        $result = $tool->execute(['pse_id' => 12], $this->adminContext());
-
-        $this->assertFalse($result['proposal']['onActiveCampaign']);
+        self::assertFalse($this->proposal($this->tool())['after']['onActiveCampaign']);
     }
 
-    public function testNoRestockProposedWhenStockAlreadyCoversTheWindow(): void
+    public function testNoRestockIsProposedWhenStockAlreadyCoversTheWindow(): void
     {
-        $velocityGateway = $this->velocityGateway(['quantity' => 100.0]);
-        $stagingGateway = new FakeStagingGateway();
-        $tool = new ProposeRestockTool($velocityGateway, new FakeCampaignGateway(), $stagingGateway);
+        $this->expectException(AiToolFailedException::class);
+        $this->expectExceptionMessage('already covers 6 week(s)');
 
-        $result = $tool->execute(['pse_id' => 12], $this->adminContext());
-
-        $this->assertSame(0, $result['proposal']['proposedQuantity']);
-        $this->assertArrayNotHasKey('staged_change', $result);
-        $this->assertSame([], $stagingGateway->lastCall);
+        $this->tool(['quantity' => 100.0])->propose(['pse_id' => $this->pseId], ToolTestContext::admin());
     }
 
-    public function testNoStockoutDateWhenVelocityIsZero(): void
+    public function testNoStockoutDateWhenVelocityIsZeroAndNothingToReorder(): void
     {
-        $velocityGateway = $this->velocityGateway(['velocityPerWeek' => 0.0]);
-        $tool = new ProposeRestockTool($velocityGateway, new FakeCampaignGateway(), new FakeStagingGateway());
+        $this->expectException(AiToolFailedException::class);
 
-        $result = $tool->execute(['pse_id' => 12], $this->adminContext());
-
-        $this->assertNull($result['proposal']['estimatedStockoutDate']);
-        $this->assertSame(0, $result['proposal']['proposedQuantity']);
+        $this->tool(['velocityPerWeek' => 0.0])->propose(['pse_id' => $this->pseId], ToolTestContext::admin());
     }
 
-    public function testVelocityGatewayErrorIsPassedThrough(): void
+    public function testAVelocityGatewayErrorGoesBackToTheModel(): void
     {
-        $velocityGateway = new FakeSalesVelocityGateway(['error' => 'Variant not found']);
-        $tool = new ProposeRestockTool($velocityGateway, new FakeCampaignGateway(), new FakeStagingGateway());
+        $this->expectException(AiToolFailedException::class);
+        $this->expectExceptionMessage('Variant not found');
 
-        $result = $tool->execute(['pse_id' => 999], $this->adminContext());
-
-        $this->assertSame('Variant not found', $result['error']);
+        $this->tool(['error' => 'Variant not found'])->propose(['pse_id' => 999], ToolTestContext::admin());
     }
 
-    public function testStagingGatewayErrorIsPassedThrough(): void
+    public function testTheApprovalWritesTheStockWhenItIsStillWhatTheProposalSaw(): void
     {
-        $stagingGateway = new FakeStagingGateway(['error' => 'No conversation context']);
-        $tool = new ProposeRestockTool($this->velocityGateway(), new FakeCampaignGateway(), $stagingGateway);
+        $tool = $this->tool();
 
-        $result = $tool->execute(['pse_id' => 12], $this->adminContext());
+        $tool->apply($this->approved($this->proposal($tool)));
 
-        $this->assertSame('No conversation context', $result['error']);
+        self::assertSame(36.0, $this->stock());
+    }
+
+    public function testTheApprovalRefusesWhenTheStockMovedSinceAndWritesNothing(): void
+    {
+        $tool = $this->tool();
+        $proposal = $this->proposal($tool);
+        ProductSaleElementsQuery::create()->findPk($this->pseId)?->setQuantity(9)->save();
+
+        try {
+            $tool->apply($this->approved($proposal));
+            self::fail('A stale restock was applied.');
+        } catch (AiStaleChangeException) {
+            self::assertSame(9.0, $this->stock());
+        }
     }
 
     public function testSchema(): void
     {
-        $schema = (new ProposeRestockTool($this->velocityGateway(), new FakeCampaignGateway(), new FakeStagingGateway()))->getInputSchema();
+        $schema = $this->tool()->inputSchema();
 
-        $this->assertSame(['pse_id'], $schema['required']);
+        self::assertSame(['pse_id'], $schema['required']);
+        self::assertFalse($schema['additionalProperties']);
     }
 }

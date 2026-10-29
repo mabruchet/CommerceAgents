@@ -8,11 +8,14 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
+use CommerceAgents\Service\Proactive\CouponConditionLabel;
 use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\OrderGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
- * MYO-236/MYO-247 scenario 6: welcome message on a visitor's first visit,
+ * scenario 6: welcome message on a visitor's first visit,
  * only when a real "first order" coupon is configured. Thelia has no
  * dedicated "new customer only" coupon field, so a coupon counts as a
  * welcome offer when its title/short description/code names it as one
@@ -22,10 +25,10 @@ use CommerceAgents\Tool\Shopping\Gateway\OrderGatewayInterface;
  * scenario-repetition rule, keyed on the signal type below — no extra
  * bookkeeping needed here.
  *
- * MYO-502 AC-a: classification reads findConfiguredCoupons(), not
+ * Classification reads findConfiguredCoupons(), not
  * findApplicableCoupons() — first_visit fires on an empty cart, so a
  * welcome coupon carrying its own minimum-amount condition (e.g. WELCOME10
- * ≥ 25€, MYO-467 demo seed) would never "currently match" and the message
+ * ≥ 25€, demo seed) would never "currently match" and the message
  * would stay permanently silent. The condition itself is still surfaced to
  * the visitor via $conditionLabel below, never bypassed.
  */
@@ -42,6 +45,8 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
     public function __construct(
         private CouponGatewayInterface $couponGateway,
         private OrderGatewayInterface $orderGateway,
+        private Translator $translator,
+        private CouponConditionLabel $conditionLabels,
     ) {
     }
 
@@ -62,9 +67,14 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
             }
 
             return new ProactiveMessage(
-                \sprintf('Bienvenue ! Profitez de %s sur votre première commande avec le code %s.', $coupon['discountLabel'], $coupon['code']),
+                $this->translator->trans(
+                    'Welcome! Enjoy %discount% on your first order with the code %code%.',
+                    ['%discount%' => $coupon['discountLabel'], '%code%' => $coupon['code']],
+                    CommerceAgents::DOMAIN_NAME,
+                    $context->locale,
+                ),
                 couponCode: $coupon['code'],
-                conditionLabel: $coupon['shortDescription'] !== '' ? $coupon['shortDescription'] : null,
+                conditionLabel: $this->conditionLabels->for($coupon, $context->locale),
             );
         }
 
@@ -72,7 +82,7 @@ final readonly class WelcomeCouponScenarioResolver implements ProactiveScenarioR
     }
 
     /**
-     * Public so NewsletterOptinScenarioResolver (MYO-475) can reuse the exact
+     * Public so NewsletterOptinScenarioResolver can reuse the exact
      * same classification instead of duplicating the keyword heuristic.
      *
      * @param array{code: string, title: string, shortDescription: string, discountLabel: string} $coupon

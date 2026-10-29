@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\AnalyticsGatewayInterface;
 use CommerceAgents\Tool\Admin\GetAnalyticsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
 
 class FakeAnalyticsGateway implements AnalyticsGatewayInterface
 {
+    /** @var array<string, mixed> */
     public array $lastCall = [];
 
-    public function __construct(private readonly array $analytics = [])
+    /**
+     * @param array{periodDays: int, revenue: float, orderCount: int, currency: string, topProducts: list<array{ref: string, title: string, unitsSold: int|float, revenue: float}>, statusBreakdown: list<array{status: string, count: int}>} $analytics
+     */
+    public function __construct(private readonly array $analytics = ['periodDays' => 30, 'revenue' => 0.0, 'orderCount' => 0, 'currency' => 'EUR', 'topProducts' => [], 'statusBreakdown' => []])
     {
     }
 
@@ -27,18 +33,9 @@ class FakeAnalyticsGateway implements AnalyticsGatewayInterface
 
 class GetAnalyticsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdminWithId(): void
-    {
-        $tool = new GetAnalyticsTool(new FakeAnalyticsGateway());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false, customerId: 42)));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: true, adminId: null)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testPeriodDefaultsAndBounds(): void
@@ -58,7 +55,7 @@ class GetAnalyticsToolTest extends TestCase
 
     public function testDelegatesToGateway(): void
     {
-        $gateway = new FakeAnalyticsGateway(['revenue' => 1234.5, 'orderCount' => 12]);
+        $gateway = new FakeAnalyticsGateway(['periodDays' => 7, 'revenue' => 1234.5, 'orderCount' => 12, 'currency' => 'EUR', 'topProducts' => [], 'statusBreakdown' => []]);
         $tool = new GetAnalyticsTool($gateway);
 
         $result = $tool->execute(['period_days' => 7], $this->adminContext());

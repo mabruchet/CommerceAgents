@@ -4,36 +4,34 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Service;
 
-use CommerceAgents\Agent\Llm\ModelDiscovery;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Model\AgentDefinitionQuery;
-use CommerceAgents\Model\AgentMessage;
 use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentStagedChange;
+use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\AgentDefinitionManager;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentPresets;
-use CommerceAgents\Service\AgentSpendRepository;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\CapabilityCatalog;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Service\ScopeCatalog;
 use CommerceAgents\Service\SkillCatalog;
 use CommerceAgents\Service\TriggerCatalog;
-use CommerceAgents\StagedChange\StagedChangeData;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\ApprovalRows;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
-use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Thelia\Core\Security\SecurityContext;
 use Thelia\Core\Translation\Translator;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-506: `state`, `acceptanceRate` and `costPerProposalEur` must all be
+ * `state`, and `acceptanceRate` must all be
  * derived from real rows (`agent_definition`, `agent_staged_change`,
  * `agent_message`) -- never a hardcoded number (AC2/AC3/AC4). A `soon` skill
  * must never become activable just because its code happens to be passed in.
@@ -47,7 +45,6 @@ class SkillCatalogTest extends IntegrationTestCase
         parent::setUp();
 
         $definitionManager = new AgentDefinitionManager(
-            new ModelCatalog(new ModelDiscovery(new MockHttpClient()), new Translator(new RequestStack())),
             new TriggerCatalog(new Translator(new RequestStack())),
             new AgentRunQueue(
                 new NullLogger(),
@@ -56,6 +53,7 @@ class SkillCatalogTest extends IntegrationTestCase
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
             ),
             new NullLogger(),
+            new ActingAdminRecorder($this->getService(SecurityContext::class)),
         );
 
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
@@ -63,7 +61,7 @@ class SkillCatalogTest extends IntegrationTestCase
             static fn (string $name, array $params = []): string => '/'.$name.'/'.($params['id'] ?? ''),
         );
 
-        $this->catalog = new SkillCatalog($definitionManager, new AgentSpendRepository(), $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())));
+        $this->catalog = new SkillCatalog($definitionManager, $urlGenerator, new CapabilityCatalog(new Translator(new RequestStack())), new ToolApprovals());
     }
 
     public function testSoonSkillIsNeverActivable(): void
@@ -79,7 +77,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * Regression net for MYO-519: `SkillCatalog::all()` fed `brief.html.twig`
+     * Regression net: `SkillCatalog::all()` fed `brief.html.twig`
      * (`{% if skill.guidedSettings %}`) a `SOON` row with no `guidedSettings`
      * key at all. With `strict_variables: true` (active in `dev`) that is a
      * fatal Twig error, but `phpunit.xml.dist` forces `APP_DEBUG=0`, which
@@ -92,13 +90,13 @@ class SkillCatalogTest extends IntegrationTestCase
     {
         $contractKeys = [
             'code', 'labelKey', 'icon', 'color', 'state',
-            'agentDefinitionId', 'acceptanceRate', 'costPerProposalEur', 'editUrl',
+            'agentDefinitionId', 'acceptanceRate', 'editUrl',
             'guidedSettings',
         ];
 
         foreach ($this->catalog->all() as $row) {
             foreach ($contractKeys as $key) {
-                self::assertArrayHasKey($key, $row, \sprintf('skill "%s" is missing row key "%s"', $row['code'] ?? '?', $key));
+                self::assertArrayHasKey($key, $row, \sprintf('skill "%s" is missing row key "%s"', $row['code'], $key));
             }
         }
     }
@@ -135,7 +133,7 @@ class SkillCatalogTest extends IntegrationTestCase
         self::assertSame('inactive', self::findRow($this->catalog->all(), $code)['state']);
     }
 
-    public function testAcceptanceRateAggregatesRealAppliedAndRejectedStagedChanges(): void
+    public function testAcceptanceRateAggregatesRealDecisionsOfTheApprovalsAndTheRetiredHistory(): void
     {
         $code = AgentPresets::CART_ABANDONED;
         $this->catalog->activate($code);
@@ -144,11 +142,19 @@ class SkillCatalogTest extends IntegrationTestCase
         $conversation = (new AgentConversation())->setType('run');
         $conversation->save();
 
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_REJECTED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_PENDING); // must not count
+        // Retired history: two accepted, one refused, one pending and one closed by the migration (none of the last two counts).
+        self::stageChange($conversation->getId(), $definitionId, 'applied');
+        self::stageChange($conversation->getId(), $definitionId, 'applied');
+        self::stageChange($conversation->getId(), $definitionId, 'rejected');
+        self::stageChange($conversation->getId(), $definitionId, 'pending');
+        self::stageChange($conversation->getId(), $definitionId, 'rejected', 'migrated');
+
+        // Approvals of the core: one accepted by the agent's run, one still pending, one of another agent's run.
+        $run = (new AgentRun())->setAgentDefinitionId($definitionId)->setStatus('done');
+        $run->save();
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:1', status: 'applied', correlationId: ToolApprovals::runCorrelation($run->getId()));
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:2', status: 'pending', correlationId: ToolApprovals::runCorrelation($run->getId()));
+        ApprovalRows::create('commerceagents_update_price', 'product_sale_elements:3', status: 'rejected', correlationId: ToolApprovals::runCorrelation(987654321));
 
         $row = self::findRow($this->catalog->all(), $code);
         self::assertSame(0.75, $row['acceptanceRate']);
@@ -161,37 +167,10 @@ class SkillCatalogTest extends IntegrationTestCase
 
         $row = self::findRow($this->catalog->all(), $code);
         self::assertNull($row['acceptanceRate']);
-        self::assertNull($row['costPerProposalEur']);
-    }
-
-    public function testCostPerProposalEurAggregatesRealSpendAcrossProposals(): void
-    {
-        $code = AgentPresets::STOCK_WATCH_RESTOCK;
-        $this->catalog->activate($code);
-        $definitionId = self::findRow($this->catalog->all(), $code)['agentDefinitionId'];
-
-        $conversation = (new AgentConversation())->setType('run');
-        $conversation->save();
-
-        $run = (new AgentRun())
-            ->setAgentDefinitionId($definitionId)
-            ->setConversationId($conversation->getId())
-            ->setStatus(AgentRunQueue::STATUS_DONE);
-        $run->save();
-
-        (new AgentMessage())->setConversationId($conversation->getId())->setRole('assistant')->setCost('2.000000')->save();
-        (new AgentMessage())->setConversationId($conversation->getId())->setRole('assistant')->setCost('2.000000')->save();
-
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_APPLIED);
-        self::stageChange($conversation->getId(), $definitionId, StagedChangeData::STATUS_REJECTED);
-
-        $row = self::findRow($this->catalog->all(), $code);
-        // (2 + 2) USD lifetime spend / 2 proposals = 2 USD/proposal, converted with the fixed catalog rate (MYO-489/495).
-        self::assertSame(round(2.0 * ModelCatalog::usdToEurRate(), 4), $row['costPerProposalEur']);
     }
 
     /**
-     * MYO-508 AC3: the protected conversational copilot has no guided
+     * the protected conversational copilot has no guided
      * settings button/card, however it is activated.
      */
     public function testGuidedSettingsIsNullForTheProtectedConversationalCopilot(): void
@@ -210,7 +189,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC4: right after activation, `role_prompt` is exactly the
+     * right after activation, `role_prompt` is exactly the
      * preset's own default text, which is always identical to its "warm"
      * tone variant -- so no drift, and the tone selector pre-fills correctly.
      */
@@ -226,7 +205,7 @@ class SkillCatalogTest extends IntegrationTestCase
     }
 
     /**
-     * MYO-508 AC4: a role_prompt hand-edited in the expert wizard no longer
+     * a role_prompt hand-edited in the expert wizard no longer
      * matches any known variant -- strict text equality, no fuzzy match.
      */
     public function testGuidedSettingsDetectsDriftWhenRolePromptWasHandEdited(): void
@@ -284,17 +263,17 @@ class SkillCatalogTest extends IntegrationTestCase
         $this->expectException(\RuntimeException::class);
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => null, 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => null, 'dailyCap' => null,
             'categoryTitles' => [], 'customerScope' => null,
         ]);
     }
 
     /**
-     * MYO-508 AC2/AC3: full guided save -- variant replaces the whole text,
+     * full guided save -- variant replaces the whole text,
      * scope sentences are appended after it, the matching trigger's
-     * threshold/daily-cap and the monthly budget persist to the real rows.
+     * threshold/daily-cap persist to the real rows.
      */
-    public function testSaveGuidedSettingsAppliesVariantThresholdCapScopeAndBudget(): void
+    public function testSaveGuidedSettingsAppliesVariantThresholdCapAndScope(): void
     {
         $code = AgentPresets::STOCK_WATCH_RESTOCK;
         $this->catalog->activate($code);
@@ -307,7 +286,6 @@ class SkillCatalogTest extends IntegrationTestCase
             'minAmount' => null,
             'time' => null,
             'dailyCap' => 3,
-            'monthlyBudgetUsd' => 15.5,
             'categoryTitles' => ['Chaises'],
             'customerScope' => ScopeCatalog::CUSTOMER_SCOPE_EXCLUDE_RESELLERS,
         ]);
@@ -317,7 +295,6 @@ class SkillCatalogTest extends IntegrationTestCase
             .' Concentre-toi uniquement sur les produits des catégories : Chaises.'
             .' N\'inclus jamais les comptes revendeurs dans ton périmètre.';
         self::assertSame($expectedPrompt, $definition->getRolePrompt());
-        self::assertSame('15.5000', $definition->getMonthlyBudgetUsd());
 
         // A scope sentence was appended, so role_prompt no longer equals the pure
         // "detailed" variant text -- AC4's drift detection flags that on reopen too,
@@ -341,7 +318,7 @@ class SkillCatalogTest extends IntegrationTestCase
         $this->catalog->saveGuidedSettings($code, [
             'variant' => AgentPresets::TONE_DIRECT,
             'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => null, 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => null, 'dailyCap' => null,
             'categoryTitles' => [], 'customerScope' => ScopeCatalog::CUSTOMER_SCOPE_ALL,
         ]);
 
@@ -363,12 +340,12 @@ class SkillCatalogTest extends IntegrationTestCase
 
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => '11:30', 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => '11:30', 'dailyCap' => null,
             'categoryTitles' => ['Bureaux'], 'customerScope' => null,
         ]);
         $this->catalog->saveGuidedSettings($code, [
             'variant' => null, 'threshold' => null, 'delayHours' => null, 'minAmount' => null,
-            'time' => '11:30', 'dailyCap' => null, 'monthlyBudgetUsd' => null,
+            'time' => '11:30', 'dailyCap' => null,
             'categoryTitles' => ['Étagères'], 'customerScope' => null,
         ]);
 
@@ -399,14 +376,15 @@ class SkillCatalogTest extends IntegrationTestCase
         self::fail(\sprintf('No skill row for code "%s"', $code));
     }
 
-    private static function stageChange(int $conversationId, int $agentDefinitionId, string $status): void
+    private static function stageChange(int $conversationId, int $agentDefinitionId, string $status, ?string $error = null): void
     {
         $change = (new AgentStagedChange())
             ->setConversationId($conversationId)
             ->setAgentDefinitionId($agentDefinitionId)
             ->setTargetType('customer_email')
             ->setTargetId(1)
-            ->setStatus($status);
+            ->setStatus($status)
+            ->setError($error);
         $change->save();
     }
 }

@@ -66,7 +66,7 @@ class ChannelSettingsEncryptorTest extends TestCase
     }
 
     /**
-     * MYO-276: encryptString/decryptString back AgentConfigService's LLM
+     * encryptString/decryptString back AgentConfigService's LLM
      * provider API key storage, the same primitives as the channel settings
      * array above but for a single opaque value (no JSON envelope).
      */

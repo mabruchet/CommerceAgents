@@ -11,7 +11,7 @@ var COMMERCE_AGENTS_MAX_PERSISTED = 50;
 var COMMERCE_AGENTS_MAX_HIGHLIGHTS = 3;
 var COMMERCE_AGENTS_MAX_RECALLED = 6;
 
-// MYO-236 Lot 3: client-side signal instrumentation, kept in its own
+// client-side signal instrumentation, kept in its own
 // sessionStorage entry so it survives independently of the truncated
 // conversation history in COMMERCE_AGENTS_STORAGE_KEY.
 var COMMERCE_AGENTS_SIGNALS_KEY = 'commerceagents.signals';
@@ -116,14 +116,14 @@ function commerceAgentsChat() {
         locale: 'en-US',
         checkoutUrl: null,
         pendingNavigationUrl: null,
-        // MYO-479/493: window.location.pathname, kept in sync with 'turbo:load'
+        // window.location.pathname, kept in sync with 'turbo:load'
         // (see init()) so isCartPage re-evaluates across Turbo Drive navigation
         // in the checkout tunnel, not just at the initial page load. Read in
         // init() rather than defaulted here, so constructing the component
         // never requires a window.location (Tests/js/chat-widget.test.js runs
         // the factory against minimal window stubs without calling init()).
         currentPath: '',
-        // MYO-236: a pending proactive suggestion, shown as a floating card
+        // a pending proactive suggestion, shown as a floating card
         // when the widget is closed/collapsed (null when there is none).
         proactive: null,
         i18n: {
@@ -156,6 +156,7 @@ function commerceAgentsChat() {
             newsletterOptinSubscribing: 'Subscribing…',
             newsletterOptinSubscribed: 'Email sent — check your inbox to confirm your subscription.',
             newSuggestionAvailable: 'New suggestion available',
+            aiNotice: 'You are talking with an AI assistant. Its answers can contain mistakes.',
         },
 
         init() {
@@ -177,7 +178,7 @@ function commerceAgentsChat() {
                 this.scrollDownSoon();
             }
 
-            // MYO-479/493: the checkout tunnel navigates with Turbo Drive
+            // the checkout tunnel navigates with Turbo Drive
             // (checkout-base.html.twig, data-turbo="true"). Re-reading the path
             // here covers both cases without guessing which one applies: a
             // fresh component instance re-runs init() anyway, and a surviving
@@ -198,10 +199,10 @@ function commerceAgentsChat() {
         },
 
         /**
-         * MYO-479/493: true on /panier (route checkout_cart) — the only page
+         * true on /panier (route checkout_cart) — the only page
          * where the dock renders as a compact bubble instead of the full bar.
-         * A display flag orthogonal to the dock/collapsed/open state machine
-         * (spec MYO-479 §2), not a new state.
+         * A display flag orthogonal to the dock/collapsed/open state machine,
+         * not a new state.
          */
         get isCartPage() {
             if (!this.checkoutUrl) {
@@ -616,7 +617,7 @@ function commerceAgentsChat() {
         },
 
         /**
-         * MYO-282/283: quick replies are attached to the assistant message
+         * quick replies are attached to the assistant message
          * that was just streamed, not kept as separate state — so the
          * template only ever renders them under the *last* one (never a
          * historical message) and they persist/restore for free alongside it.
@@ -633,7 +634,7 @@ function commerceAgentsChat() {
         },
 
         /**
-         * Only "message" quick replies go through JS: a11y spec MYO-282 §4
+         * Only "message" quick replies go through JS: accessibility
          * wants navigation suggestions as real <a href> anchors (so "open in
          * a new tab" keeps working natively), never a button navigating
          * through a click handler.
@@ -680,7 +681,7 @@ function commerceAgentsChat() {
             const result = payload.result || {};
             this.closeStreamingMessage();
 
-            if (payload.name === 'search_products' && Array.isArray(result.variants) && result.variants.length > 0) {
+            if (payload.name === 'commerceagents_search_products' && Array.isArray(result.variants) && result.variants.length > 0) {
                 // An option search answers with variants: only the orange ones,
                 // each carrying its own product title and reference.
                 this.messages.push({
@@ -701,7 +702,7 @@ function commerceAgentsChat() {
                         currency: variant.currency,
                     };
                 });
-            } else if (payload.name === 'search_products' && Array.isArray(result.products) && result.products.length > 0) {
+            } else if (payload.name === 'commerceagents_search_products' && Array.isArray(result.products) && result.products.length > 0) {
                 this.messages.push({
                     kind: 'products',
                     role: 'assistant',
@@ -713,7 +714,7 @@ function commerceAgentsChat() {
                     feature: result.matched_feature || null,
                 });
                 this.highlights = result.products.slice(0, COMMERCE_AGENTS_MAX_HIGHLIGHTS);
-            } else if (payload.name === 'get_product_details' && result.product) {
+            } else if (payload.name === 'commerceagents_get_product_details' && result.product) {
                 const product = result.product;
                 const variants = Array.isArray(product.pses) ? product.pses : [];
                 // One variant is just the product; several are the answer to
@@ -729,7 +730,7 @@ function commerceAgentsChat() {
                 this.updateCartFromResult(result.cart);
                 if (payload.name === 'add_to_cart') {
                     this.recordCartActivity();
-                    // MYO-470: mirrors the shop-button signal below for an add
+                    // mirrors the shop-button signal below for an add
                     // made in the conversation instead — CartCouponScenarioResolver
                     // reacts the same way regardless of where 'add_to_cart' comes
                     // from. No double emission risk with observeNativeAddToCart():
@@ -737,7 +738,7 @@ function commerceAgentsChat() {
                     // that MutationObserver reacts to, and vice versa.
                     this.sendProactiveSignal('add_to_cart', {});
                 }
-            } else if (payload.name === 'open_page' && result.navigation && result.navigation.url) {
+            } else if (payload.name === 'commerceagents_open_page' && result.navigation && result.navigation.url) {
                 this.pendingNavigationUrl = result.navigation.url;
             }
         },
@@ -763,7 +764,7 @@ function commerceAgentsChat() {
             });
         },
 
-        // ---------- MYO-236 Lot 3: proactive signal instrumentation ----------
+        // ---------- proactive signal instrumentation ----------
         //
         // The JS only ever *emits* signals; whether a message actually comes
         // back is entirely a server-side decision (ProactiveGuard, then the
@@ -810,7 +811,7 @@ function commerceAgentsChat() {
         // ---------- Scenario F1: first visit of the session (welcome coupon) ----------
 
         /**
-         * MYO-470: the only client-side condition for "first visit" is that
+         * the only client-side condition for "first visit" is that
          * this browser session (sessionStorage, same lifetime as every other
          * signal flag here) has not already sent it — WelcomeCouponScenarioResolver
          * itself re-checks server-side that a logged-in visitor has no prior
@@ -842,7 +843,7 @@ function commerceAgentsChat() {
             }).then((response) => (response.ok ? response.json() : null))
                 .then((payload) => {
                     if (payload && payload.text) {
-                        this.receiveProactiveMessage(payload.scenario || signalType, payload.text, payload.card || null);
+                        this.receiveProactiveMessage(payload.scenario || signalType, payload.text, payload.card || null, payload.notice || null);
                     }
                 })
                 .catch(() => {
@@ -850,24 +851,24 @@ function commerceAgentsChat() {
                 });
         },
 
-        receiveProactiveMessage(scenario, text, card) {
+        receiveProactiveMessage(scenario, text, card, notice) {
             if (this.proactiveRefused()) {
                 return;
             }
             const preparedCard = this.prepareCard(card);
             if (this.isOpen) {
-                this.messages.push({ kind: 'proactive', role: 'assistant', scenario: scenario, text: text, card: preparedCard });
+                this.messages.push({ kind: 'proactive', role: 'assistant', scenario: scenario, text: text, notice: notice || null, card: preparedCard });
                 this.persist();
                 this.scrollDown();
             } else {
-                // Only one suggestion is ever visible at a time (plan MYO-236
-                // frequency guard): a later one simply replaces an unread one.
-                this.proactive = { scenario: scenario, text: text, card: preparedCard };
+                // Only one suggestion is ever visible at a time (frequency
+                // guard): a later one simply replaces an unread one.
+                this.proactive = { scenario: scenario, text: text, notice: notice || null, card: preparedCard };
             }
         },
 
         /**
-         * A coupon card (MYO-245 composant 3) carries its own local widget
+         * A coupon card carries its own local widget
          * state — applying/applied/error, driven by applyCoupon() — that the
          * server payload never sends. Seeded once here so the Alpine template
          * can read/write those keys straight away instead of on first use,
@@ -928,8 +929,7 @@ function commerceAgentsChat() {
         },
 
         /**
-         * The "S'abonner" button on the newsletter opt-in card (MYO-471/MYO-475
-         * backend) mirrors applyCoupon(): `cardData` is mutated in place so
+         * The "S'abonner" button on the newsletter opt-in card mirrors applyCoupon(): `cardData` is mutated in place so
          * both the floating bubble and the inline thread variant reflect the
          * outcome. The server re-validates the e-mail and consent flag; any
          * coupon code tied to the subscription is e-mailed by the backend and
@@ -969,7 +969,7 @@ function commerceAgentsChat() {
             }
             const proactive = this.proactive;
             this.proactive = null;
-            this.messages.push({ kind: 'proactive', role: 'assistant', scenario: proactive.scenario, text: proactive.text, card: proactive.card || null });
+            this.messages.push({ kind: 'proactive', role: 'assistant', scenario: proactive.scenario, text: proactive.text, notice: proactive.notice || null, card: proactive.card || null });
             this.persist();
             this.expand();
         },
@@ -1063,7 +1063,7 @@ function commerceAgentsChat() {
                     // falsely-empty cart on this same page.
                     this.cart = Object.assign({}, this.cart, { itemCount: this.cart.itemCount + 1 });
                     this.recordCartActivity();
-                    // MYO-470: the actual shop-button bridge — until now, a real
+                    // the actual shop-button bridge — until now, a real
                     // "Ajouter au panier" click never told the proactive engine
                     // anything, so CartCouponScenarioResolver (F2 cart coupon,
                     // F3 next amount tier) was only ever reachable in theory.

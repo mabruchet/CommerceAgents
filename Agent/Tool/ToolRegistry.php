@@ -23,6 +23,11 @@ class ToolRegistry
         }
     }
 
+    public function has(string $name): bool
+    {
+        return isset($this->tools[$name]);
+    }
+
     public function register(ToolInterface $tool): void
     {
         $this->tools[$tool->getName()] = $tool;
@@ -31,8 +36,12 @@ class ToolRegistry
     /**
      * Every call — granted, denied or failing — goes through here for both
      * the chat and MCP call sites, so this is also where the agent action
-     * audit log (MYO-286 item 4) is written: what an agent can write must be
+     * audit log is written: what an agent can write must be
      * traceable before its write capabilities are ever extended.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
      */
     public function execute(string $name, array $args, ToolContext $ctx): array
     {
@@ -65,15 +74,14 @@ class ToolRegistry
     }
 
     /**
-     * For a context carrying an agent definition, the granted capabilities are
-     * the whole rule: an autonomous run has no admin or customer session, so
-     * the per-tool session rules do not apply (plan MYO-226 §3.4). The
-     * historical chat contexts keep relying on each tool's own rules.
+     * The capabilities of an agent definition narrow what a tool allows, they never widen it: the rules of the
+     * tool on the session (a visitor, his cart, his account) always apply, so a run, which has no visitor, is
+     * never offered his tools.
      */
     public function isAllowed(ToolInterface $tool, ToolContext $ctx): bool
     {
         if ($ctx->capabilities !== null) {
-            return $ctx->hasCapability($tool->getRequiredCapability());
+            return $ctx->hasCapability($tool->getRequiredCapability()) && $tool->isAllowed($ctx);
         }
 
         return $tool->isAllowed($ctx);
@@ -83,6 +91,8 @@ class ToolRegistry
      * Specs of the tools allowed for this context, normalized as
      * {name, description, input_schema}. Tools the context cannot call
      * are never exposed to the LLM.
+     *
+     * @return list<array{name: string, description: string, input_schema: array<string, mixed>}>
      */
     public function getToolSpecs(ToolContext $ctx): array
     {
@@ -101,6 +111,10 @@ class ToolRegistry
         return $specs;
     }
 
+    /**
+     * @param array<string, mixed> $schema
+     * @param array<string, mixed> $args
+     */
     private function validateArguments(array $schema, array $args, string $toolName): void
     {
         foreach ($schema['required'] ?? [] as $field) {

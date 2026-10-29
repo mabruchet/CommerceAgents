@@ -6,20 +6,23 @@ namespace CommerceAgents\Service;
 
 use CommerceAgents\Agent\AgentEvent;
 use CommerceAgents\Agent\AgentRuntime;
-use CommerceAgents\Agent\Llm\LlmConfig;
+use CommerceAgents\Agent\Ai\AiFailure;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentConversation;
 use CommerceAgents\Service\Suggestion\QuickReplySuggestionResolver;
 use CommerceAgents\Service\Suggestion\Suggestion;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Thelia\Domain\Ai\AiActor;
 
 final readonly class ChatStreamer
 {
     public function __construct(
         private ConversationService $conversationService,
         private SessionFreezer $sessionFreezer,
-        private ModelCatalog $modelCatalog,
+        private AgentRuntime $runtime,
         private QuickReplySuggestionResolver $suggestionResolver,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -35,53 +38,45 @@ final readonly class ChatStreamer
      * A broken turn still leaves a replayable history thanks to
      * HistorySanitizer on the read side.
      *
-     * @param \CommerceAgents\Agent\Llm\LlmMessage[] $history
+     * The turn goes through the AI gateway of the core under `$usageId`: it
+     * decides whether the usage runs (budget, rate limit, guardrails) and logs
+     * the call and its cost. Whatever it refuses reaches the browser as one
+     * generic `error` event, never as the message of an exception.
+     *
+     * @param \CommerceAgents\Agent\History\LlmMessage[] $history
      */
     public function stream(
-        AgentRuntime $runtime,
         array $history,
         string $system,
         ToolContext $toolContext,
-        LlmConfig $llmConfig,
+        string $usageId,
         AgentConversation $conversation,
         string $userMessage = '',
+        ?AiActor $actor = null,
     ): StreamedResponse {
         $this->sessionFreezer->freeze();
-        $prices = $this->modelCatalog->pricesFor($llmConfig->provider, $llmConfig->model);
-        $costOf = static fn (int $tokensIn, int $tokensOut): ?float => CostCalculator::cost($prices['input'], $prices['output'], $tokensIn, $tokensOut);
 
-        $response = new StreamedResponse(function () use ($runtime, $history, $system, $toolContext, $llmConfig, $conversation, $costOf, $userMessage): void {
+        $response = new StreamedResponse(function () use ($history, $system, $toolContext, $usageId, $actor, $conversation, $userMessage): void {
             $assistantText = '';
-            // Usage reported by the provider for the LLM call in progress; it is
-            // credited to the next persisted assistant message (the runtime emits
-            // it before the tool calls of the same call).
-            $pendingTokensIn = 0;
-            $pendingTokensOut = 0;
-            // Fed to the quick-reply resolver once the turn ends (MYO-283): the
+            // Fed to the quick-reply resolver once the turn ends: the
             // last tool call of the turn is what drives intent detection.
             $toolCalls = [];
 
             try {
-                foreach ($runtime->runTurn($history, $system, $toolContext, $llmConfig) as $event) {
+                foreach ($this->runtime->runTurn($history, $system, $toolContext, $usageId, 'commerceagents.conversation.'.$conversation->getId(), $actor) as $event) {
                     if ($event->type === AgentEvent::TEXT_DELTA) {
                         $assistantText .= $event->payload['text'];
                     } elseif ($event->type === AgentEvent::USAGE) {
-                        $pendingTokensIn += $event->payload['input_tokens'];
-                        $pendingTokensOut += $event->payload['output_tokens'];
+                        // The core journal keeps tokens, model and cost; the browser never learns them.
+                        continue;
                     } elseif ($event->type === AgentEvent::TOOL_CALL) {
                         $this->conversationService->appendMessage(
                             $conversation->getId(),
                             'assistant',
                             $assistantText,
                             [['id' => $event->payload['id'], 'name' => $event->payload['name'], 'arguments' => $event->payload['arguments']]],
-                            $pendingTokensIn,
-                            $pendingTokensOut,
-                            $llmConfig->model,
-                            $costOf($pendingTokensIn, $pendingTokensOut),
                         );
                         $assistantText = '';
-                        $pendingTokensIn = 0;
-                        $pendingTokensOut = 0;
                     } elseif ($event->type === AgentEvent::TOOL_RESULT) {
                         $toolCalls[] = ['name' => $event->payload['name'], 'result' => $event->payload['result']];
                         $this->conversationService->appendMessage(
@@ -93,7 +88,7 @@ final readonly class ChatStreamer
                     }
 
                     if ($event->type === AgentEvent::DONE && !$toolContext->isAdmin) {
-                        // MYO-283: quick replies are a front (shopping) chat feature only —
+                        // quick replies are a front (shopping) chat feature only —
                         // the merchant back-office chat (MerchantChatController) never asked
                         // for this and keeps its original bare "done" payload.
                         $resolved = $this->suggestionResolver->resolve($toolContext, $toolCalls, $userMessage);
@@ -109,13 +104,17 @@ final readonly class ChatStreamer
                     }
                 }
             } catch (\Throwable $exception) {
-                $this->emit(AgentEvent::ERROR, ['message' => 'The assistant hit an unexpected error: '.$exception->getMessage()]);
+                $this->logger->error('[commerce-agents] the chat turn crashed', [
+                    'conversation_id' => $conversation->getId(),
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                    'trace' => $exception->getTraceAsString(),
+                ]);
+                $this->emit(AgentEvent::ERROR, ['message' => AiFailure::MESSAGE_UNEXPECTED, 'reason' => AiFailure::REASON_ERROR]);
             }
 
             if ($assistantText !== '') {
-                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText, null, $pendingTokensIn, $pendingTokensOut, $llmConfig->model, $costOf($pendingTokensIn, $pendingTokensOut));
-            } elseif ($pendingTokensIn > 0 || $pendingTokensOut > 0) {
-                $this->conversationService->addTokensToLatestAssistantMessage($conversation->getId(), $pendingTokensIn, $pendingTokensOut, $llmConfig->model, $costOf($pendingTokensIn, $pendingTokensOut));
+                $this->conversationService->appendMessage($conversation->getId(), 'assistant', $assistantText);
             }
         });
 
@@ -126,6 +125,9 @@ final readonly class ChatStreamer
         return $response;
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function emit(string $type, array $payload): void
     {
         echo 'event: '.$type."\n";

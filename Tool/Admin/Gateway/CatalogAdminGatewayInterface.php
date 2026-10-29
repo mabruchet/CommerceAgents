@@ -9,17 +9,20 @@ use CommerceAgents\Agent\Tool\ToolContext;
 interface CatalogAdminGatewayInterface
 {
     /**
-     * @return array[] {id, ref, title, visible, position, categoryTitles, publicUrl, imageUrl}
+     * @return list<array{id: int, ref: string, title: string, visible: bool, position: int,
+     *               categoryTitles: list<string>, publicUrl: ?string, imageUrl: ?string}>
      */
     public function getListings(?string $search, int $limit, int $offset, ToolContext $ctx): array;
 
     /**
-     * @return array[] {productId, productRef, pseId, pseRef, title, quantity, isDefault, imageUrl} sorted by ascending stock
+     * @return list<array{productId: int, productRef: string, pseId: int, pseRef: string, title: string,
+     *               quantity: float, isDefault: bool, imageUrl: ?string}> sorted by ascending stock
      */
     public function getInventory(?float $lowStockThreshold, int $limit, ToolContext $ctx): array;
 
     /**
-     * @return array|null {productId, ref, title, pses: [{pseId, ref, price, promoPrice, promo, currency}]} catalog pre-tax prices
+     * @return array{productId: int, ref: string, title: string,
+     *               pses: list<array{pseId: int, ref: string, price: ?float, promoPrice: ?float, promo: bool, currency: ?string}>}|null catalog pre-tax prices
      */
     public function getPricing(int $productId, ToolContext $ctx): ?array;
 }

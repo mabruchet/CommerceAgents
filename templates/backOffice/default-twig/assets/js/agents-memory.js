@@ -1,7 +1,7 @@
 /**
  * Agent edit form — "Reset to preset" button, live character counters and
  * the Memory tab's inline edit/cancel/delete-confirm interactions (plan
- * MYO-280 §1 and §2). Every write still goes through a normal form POST:
+ * and §2). Every write still goes through a normal form POST:
  * this file only makes the surrounding UI pleasant, it is not required for
  * any of the actions to work.
  */

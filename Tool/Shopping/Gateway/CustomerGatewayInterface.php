@@ -7,7 +7,9 @@ namespace CommerceAgents\Tool\Shopping\Gateway;
 interface CustomerGatewayInterface
 {
     /**
-     * @return array|null {firstName, lastName, email, defaultAddress: {address, zipcode, city, country}|null, accountUrl}
+     * @return array{firstName: string, lastName: string, email: string,
+     *               defaultAddress: array{address: string, zipcode: string, city: string, country: ?string}|null,
+     *               accountUrl: string}|null
      */
     public function getProfile(int $customerId, string $locale): ?array;
 }

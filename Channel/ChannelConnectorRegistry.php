@@ -7,7 +7,7 @@ namespace CommerceAgents\Channel;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
 
 /**
- * Same DI pattern as ToolRegistry / StagedChangeManager's applier registry:
+ * Same DI pattern as ToolRegistry:
  * any service tagged 'commerce_agents.channel_connector' is indexed by code.
  */
 final class ChannelConnectorRegistry
@@ -44,7 +44,7 @@ final class ChannelConnectorRegistry
     /**
      * Connector descriptions for the BO configuration screen (issue E).
      *
-     * @return list<array{code: string, label: string, settingsSchema: array}>
+     * @return list<array{code: string, label: string, settingsSchema: array<string, mixed>}>
      */
     public function describeAll(): array
     {

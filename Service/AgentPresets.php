@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace CommerceAgents\Service;
 
 /**
- * The 4 "agent models" (presets) offered by the empty state and wizard step 1
- * (plan MYO-227 §4.2). A preset only pre-fills the wizard fields — it is a
+ * The 4 "agent models" (presets) offered by the empty state and wizard step 1.
+ * A preset only pre-fills the wizard fields — it is a
  * static PHP array, never persisted and never a schema concept of its own
- * (§7.3 of the spec: "aucun impact schéma").
+ * (no schema impact).
  */
 final class AgentPresets
 {
@@ -21,12 +21,12 @@ final class AgentPresets
     public const PRODUCT_SHEET_AUDIT = 'product_sheet_audit';
     public const FROM_SCRATCH = 'from_scratch';
 
-    /** Tone variants (guided edition, MYO-508 AC3): picking one replaces the whole role_prompt text, never a fragment. */
+    /** Tone variants: picking one replaces the whole role_prompt text, never a fragment. */
     public const TONE_WARM = 'warm';
     public const TONE_NEUTRAL = 'neutral';
     public const TONE_DIRECT = 'direct';
 
-    /** Detail-level variants (guided edition, MYO-508 AC3), same replace-the-whole-text mechanism as tone. */
+    /** Detail-level variants, same replace-the-whole-text mechanism as tone. */
     public const DETAIL_CONCISE = 'concise';
     public const DETAIL_DETAILED = 'detailed';
 
@@ -51,7 +51,7 @@ final class AgentPresets
                 'rolePromptVariants' => [
                     self::TONE_WARM => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, écris-lui un e-mail chaleureux et bref qui lui rappelle son panier, sans le presser. Ne propose jamais de remise sans mon accord.',
                     self::TONE_NEUTRAL => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail clair et professionnel qui lui rappelle son panier, sans insister. Ne propose jamais de remise sans mon accord.',
-                    self::TONE_DIRECT => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail court et direct qui lui rappelle son panier. Ne propose jamais de remise sans mon accord.',
+                    self::TONE_DIRECT => 'Tu aides la boutique à récupérer les paniers abandonnés. Quand un client laisse un panier plus de 24 heures, envoie-lui un e-mail court et direct qui lui rappelle son panier, sans le presser. Ne propose jamais de remise sans mon accord.',
                 ],
                 'tier' => 'fast',
                 'triggers' => [['type' => TriggerCatalog::CART_ABANDONED, 'hours' => 24]],
@@ -100,10 +100,10 @@ final class AgentPresets
                 'subtitle' => 'Flags stockouts and low stock, proposes restocks for your approval',
                 'icon' => 'bi-box-seam',
                 'color' => 'danger',
-                'rolePrompt' => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, tu le signales clairement (produit, quantité restante), tu calcules sa vélocité de vente avec get_sales_velocity, tu vérifies avec get_campaigns s\'il est en campagne active, puis tu proposes un réassort chiffré avec propose_restock (quantité restante, vélocité observée, date de rupture estimée, quantité proposée). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
+                'rolePrompt' => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, tu le signales clairement (produit, quantité restante), tu calcules sa vélocité de vente avec commerceagents_get_sales_velocity, tu vérifies avec commerceagents_get_campaigns s\'il est en campagne active, puis tu proposes un réassort chiffré avec propose_restock (quantité restante, vélocité observée, date de rupture estimée, quantité proposée). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
                 'rolePromptVariants' => [
-                    self::DETAIL_CONCISE => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, tu le signales clairement (produit, quantité restante), tu calcules sa vélocité de vente avec get_sales_velocity, tu vérifies avec get_campaigns s\'il est en campagne active, puis tu proposes un réassort chiffré avec propose_restock (quantité restante, vélocité observée, date de rupture estimée, quantité proposée). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
-                    self::DETAIL_DETAILED => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, rédige un signalement détaillé (produit, quantité restante, historique récent des ventes) : calcule sa vélocité de vente avec get_sales_velocity, vérifie avec get_campaigns s\'il est en campagne active et explique en quoi cela influence le réassort, puis propose un réassort chiffré avec propose_restock en détaillant ton raisonnement (quantité restante, vélocité observée, date de rupture estimée, quantité proposée, marge de sécurité retenue). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
+                    self::DETAIL_CONCISE => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, tu le signales clairement (produit, quantité restante), tu calcules sa vélocité de vente avec commerceagents_get_sales_velocity, tu vérifies avec commerceagents_get_campaigns s\'il est en campagne active, puis tu proposes un réassort chiffré avec propose_restock (quantité restante, vélocité observée, date de rupture estimée, quantité proposée). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
+                    self::DETAIL_DETAILED => 'Tu surveilles les niveaux de stock de la boutique. Quand un produit passe en stock bas ou en rupture, rédige un signalement détaillé (produit, quantité restante, historique récent des ventes) : calcule sa vélocité de vente avec commerceagents_get_sales_velocity, vérifie avec commerceagents_get_campaigns s\'il est en campagne active et explique en quoi cela influence le réassort, puis propose un réassort chiffré avec propose_restock en détaillant ton raisonnement (quantité restante, vélocité observée, date de rupture estimée, quantité proposée, marge de sécurité retenue). Tu ne modifies jamais un stock toi-même : chaque proposition attend une validation humaine dans les changements proposés.',
                 ],
                 'tier' => 'fast',
                 'triggers' => [['type' => TriggerCatalog::LOW_STOCK, 'threshold' => 5]],
@@ -149,7 +149,7 @@ final class AgentPresets
                 'subtitle' => 'Reviews product sheets for missing or inconsistent content and reports findings to the merchant',
                 'icon' => 'bi-card-checklist',
                 'color' => 'info',
-                'rolePrompt' => "Chaque semaine, tu relis un échantillon de fiches produits de la boutique (descriptions, informations manquantes ou incohérentes) et tu envoies au marchand un compte-rendu clair des fiches à améliorer en priorité, avec pour chacune le problème repéré. Tu ne modifies jamais une fiche toi-même : tu te contentes de signaler.",
+                'rolePrompt' => 'Chaque semaine, tu relis un échantillon de fiches produits de la boutique (descriptions, informations manquantes ou incohérentes) et tu envoies au marchand un compte-rendu clair des fiches à améliorer en priorité, avec pour chacune le problème repéré. Tu ne modifies jamais une fiche toi-même : tu te contentes de signaler.',
                 'rolePromptVariants' => [],
                 'tier' => 'balanced',
                 'triggers' => [['type' => TriggerCatalog::SCHEDULE, 'time' => '08:00']],

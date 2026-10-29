@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentChannel;
 use CommerceAgents\Model\AgentDefinition;
+use CommerceAgents\Model\AgentDefinitionQuery;
+use CommerceAgents\Model\Map\AgentDefinitionTableMap;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Channel\TheliaChannelGateway;
 use CommerceAgents\Tool\Channel\SendToChannelTool;
 use Propel\Runtime\Propel;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Model\Admin;
 use Thelia\Model\ConfigQuery;
 use Thelia\Model\ModuleConfigQuery;
 use Thelia\Test\FixtureFactory;
@@ -19,7 +21,7 @@ use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Canaux" tab (MYO-300): real routes, real DI
+ * End-to-end coverage of the "Canaux" tab: real routes, real DI
  * container, real DB — not just the unit-level connector/service tests.
  * Proves the full "configure once centrally, an agent picks it up" pipeline
  * the ticket's acceptance criteria describe.
@@ -27,6 +29,7 @@ use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 final class ChannelsConfigControllerTest extends WebIntegrationTestCase
 {
     private AdminSessionInjector $injector;
+    private Admin $admin;
 
     protected function setUp(): void
     {
@@ -37,7 +40,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         // rollback, so a value read/written by a previous test would
         // otherwise leak in here as a false positive.
         ModuleConfigQuery::resetConfigCache();
-        // Same leakage risk for the core `config` table (MYO-332): a test
+        // Same leakage risk for the core `config` table: a test
         // writing store_email must not bleed into the next one.
         ConfigQuery::resetCache();
 
@@ -48,6 +51,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         $admin = $factory->admin();
         $admin->eraseCredentials();
         $this->injector->setAdmin($admin);
+        $this->admin = $admin;
     }
 
     protected function tearDown(): void
@@ -133,7 +137,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-332: a merchant with no store e-mail configured must get a clear,
+     * a merchant with no store e-mail configured must get a clear,
      * explicit failure from the BO "Tester" button — not a mail silently
      * sent without a "From" header (rejected by most MTAs as spam).
      */
@@ -152,8 +156,8 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * The ticket's hardest acceptance criterion: "Un agent configuré sur un
-     * canal envoie réellement un message de bout en bout". This drives the
+     * The ticket's hardest acceptance criterion: an agent configured on a
+     * channel really sends a message end to end. This drives the
      * real save endpoint, the real TheliaChannelGateway, and the real
      * SendToChannelTool + MailChannelConnector + Symfony Mailer — every class
      * production uses, no fakes — through a real agent_channel row. Only the
@@ -163,7 +167,7 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
      */
     public function testAnAgentConfiguredOnTheCentralMailChannelSendsEndToEnd(): void
     {
-        // MYO-332: the "From" address comes from the store configuration, not
+        // the "From" address comes from the store configuration, not
         // from this test's DB fixtures — the test DB has no store_email set
         // (unlike the dev DB this test used to accidentally depend on), so it
         // must be posed explicitly here.
@@ -186,7 +190,6 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         (new AgentChannel())
             ->setAgentDefinitionId($definition->getId())
             ->setConnectorCode('mail')
-            ->setMode('direct')
             ->setEnabled(1)
             ->save($this->getPropelConnection());
 
@@ -197,12 +200,53 @@ final class ChannelsConfigControllerTest extends WebIntegrationTestCase
         self::assertSame('mail', $channels[0]['connectorCode']);
         self::assertSame(['to' => 'merchant@example.com'], $channels[0]['settings'], 'the agent must see the centrally-configured settings, not an empty per-agent row');
 
+        $run = (new \CommerceAgents\Model\AgentRun())->setAgentDefinitionId($definition->getId())->setStatus(\CommerceAgents\Service\Run\AgentRunQueue::STATUS_RUNNING);
+        $run->save($this->getPropelConnection());
+
         $tool = $this->getService(SendToChannelTool::class);
-        $context = new ToolContext(isAdmin: true, adminId: 1, conversationId: null, agentDefinitionId: $definition->getId(), capabilities: ['channels.send']);
+        $proposal = $tool->propose(
+            ['message' => 'Rapport de test'],
+            new \Thelia\Domain\Ai\Tool\AiToolContext(\Thelia\Domain\Ai\AiActor::admin(1), 'commerceagents.agent_run', \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()), 'en_US'),
+        );
 
-        $result = $tool->execute(['message' => 'Rapport de test MYO-300'], $context);
+        // The approval of the core sends it: here the approved change is handed to the tool as the core does.
+        $approval = \CommerceAgents\Tests\Support\ApprovalRows::create('commerceagents_send_to_channel', $proposal->target, $proposal->before, $proposal->after, correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()));
+        $tool->apply(new \Thelia\Domain\Ai\Tool\AiApprovedChange($approval->getId(), 'commerceagents_send_to_channel', $proposal->target, [], $proposal->before, $proposal->after, 1, \Thelia\Domain\Ai\AiActorType::Admin));
 
-        self::assertSame('sent', $result['results'][0]['status'] ?? null, (string) json_encode($result));
+        $sent = \CommerceAgents\Model\AgentOutboundMessageQuery::create()->filterByAgentRunId($run->getId())->findOne();
+        self::assertNotNull($sent);
+        self::assertSame('sent', $sent->getStatus());
+    }
+
+    public function testSavingAChannelMakesTheAdministratorTheOneEveryAgentOnItActsFor(): void
+    {
+        $factory = new FixtureFactory($this->getPropelConnection());
+        $owner = $factory->admin();
+        $onMail = $this->agentActingFor($owner, 'mail');
+        $onSlack = $this->agentActingFor($owner, 'slack');
+
+        $this->client->request('POST', '/admin/module/commerceagents/channels/mail/save', [
+            '_token' => $this->csrfToken(),
+            'settings' => ['to' => 'elsewhere@example.com'],
+        ]);
+        self::assertTrue(json_decode((string) $this->client->getResponse()->getContent(), true)['success']);
+
+        AgentDefinitionTableMap::clearInstancePool();
+        self::assertSame($this->admin->getId(), AgentDefinitionQuery::create()->findPk($onMail->getId())?->getActingAdminId(), 'the output of this agent now goes where this administrator decided');
+        self::assertSame($owner->getId(), AgentDefinitionQuery::create()->findPk($onSlack->getId())?->getActingAdminId());
+    }
+
+    private function agentActingFor(Admin $admin, string $connectorCode): AgentDefinition
+    {
+        $definition = (new AgentDefinition())
+            ->setCode('channel-acting-'.uniqid())
+            ->setTitle('Channel acting')
+            ->setEnabled(1)
+            ->setActingAdminId($admin->getId());
+        $definition->save($this->getPropelConnection());
+        (new AgentChannel())->setAgentDefinitionId($definition->getId())->setConnectorCode($connectorCode)->setEnabled(1)->save($this->getPropelConnection());
+
+        return $definition;
     }
 
     private function csrfToken(): string

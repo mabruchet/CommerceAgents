@@ -9,17 +9,15 @@ use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Channel\ChannelConnectorRegistry;
 use CommerceAgents\Channel\ChannelException;
 use CommerceAgents\Channel\ChannelMessage;
-use CommerceAgents\Channel\ChannelMode;
 use CommerceAgents\Tool\Channel\Gateway\ChannelGatewayInterface;
 
 /**
- * Fan-out-and-log send path (extracted from SendToChannelTool for MYO-335):
- * resolves the agent's enabled channels, dispatches through the connector or
- * the draft staging path, and logs one agent_outbound_message row per channel
- * result. Shared by SendToChannelTool (LLM-facing tool call) and any
- * BO-triggered resend, so a "resend this report" action goes through the
- * exact same delivery/audit path instead of a second, drifting
- * implementation.
+ * Fan-out-and-log send path: resolves the agent's enabled channels, sends
+ * through each connector, and logs one agent_outbound_message row per channel
+ * result. It sends at once: what the model proposed was approved before it
+ * gets here (SendToChannelTool::apply()), and a "resend this report" action is
+ * a decision of the administrator who clicks it. Both go through the same
+ * delivery and audit path.
  */
 final readonly class ChannelBroadcaster
 {
@@ -31,7 +29,7 @@ final readonly class ChannelBroadcaster
     }
 
     /**
-     * @return array{results: list<array{channelId: int, status?: string, error?: string, changeId?: int}>, error?: string}
+     * @return array{results: list<array{channelId: int, status?: string, error?: string}>, error?: string}
      */
     public function broadcast(int $agentDefinitionId, ChannelMessage $message, ToolContext $ctx): array
     {
@@ -50,20 +48,12 @@ final readonly class ChannelBroadcaster
                 continue;
             }
 
-            if ($channel['mode'] === ChannelMode::DIRECT) {
-                try {
-                    $connector->send($message, $channel['settings']);
-                    $result = ['channelId' => $channel['id'], 'status' => 'sent'];
-                } catch (ChannelException $exception) {
-                    $result = ['channelId' => $channel['id'], 'error' => $exception->getMessage()];
-                }
-                $results[] = $result;
-                $this->logOutbound($ctx, $channel, $result);
-                continue;
+            try {
+                $connector->send($message, $channel['settings']);
+                $result = ['channelId' => $channel['id'], 'status' => 'sent'];
+            } catch (ChannelException $exception) {
+                $result = ['channelId' => $channel['id'], 'error' => $exception->getMessage()];
             }
-
-            $staged = $this->channelGateway->stageMessage($channel['id'], $channel['connectorCode'], $message, $ctx);
-            $result = $staged + ['channelId' => $channel['id']];
             $results[] = $result;
             $this->logOutbound($ctx, $channel, $result);
         }
@@ -72,8 +62,8 @@ final readonly class ChannelBroadcaster
     }
 
     /**
-     * @param array{id: int, connectorCode: string, mode: string, settings: array}   $channel
-     * @param array{channelId: int, status?: string, error?: string, changeId?: int} $result
+     * @param array{id: int, connectorCode: string, settings: array<string, mixed>} $channel
+     * @param array{channelId: int, status?: string, error?: string}                $result
      */
     private function logOutbound(ToolContext $ctx, array $channel, array $result): void
     {
@@ -83,8 +73,7 @@ final readonly class ChannelBroadcaster
 
         $status = match (true) {
             isset($result['error']) => AgentOutboundMessageLoggerInterface::STATUS_FAILED,
-            ($result['status'] ?? null) === 'sent' => AgentOutboundMessageLoggerInterface::STATUS_SENT,
-            default => AgentOutboundMessageLoggerInterface::STATUS_STAGED,
+            default => AgentOutboundMessageLoggerInterface::STATUS_SENT,
         };
 
         $recipient = $channel['settings']['to'] ?? $channel['settings']['url'] ?? null;

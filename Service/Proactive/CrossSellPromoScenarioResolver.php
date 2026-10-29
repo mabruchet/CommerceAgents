@@ -8,10 +8,12 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
- * Scenario 2 (plan MYO-236, lot 4): on a product or category page, suggest
+ * Scenario 2: on a product or category page, suggest
  * one promo product sharing the same range (default category) as the page
  * being viewed. Reuses the same CatalogGatewayInterface::searchProducts()
  * data as SearchProductsTool, so the price/discount shown is always the
@@ -27,6 +29,7 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
 
     public function __construct(
         private CatalogGatewayInterface $catalogGateway,
+        private Translator $translator,
     ) {
     }
 
@@ -55,7 +58,7 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         );
 
         foreach ($search['products'] as $product) {
-            $candidate = $this->asDiscountedCandidate($product, $viewedProductId);
+            $candidate = $this->asDiscountedCandidate($product, $viewedProductId, $context);
             if ($candidate !== null) {
                 return $candidate;
             }
@@ -64,6 +67,9 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         return null;
     }
 
+    /**
+     * @param array<string, mixed> $signalContext
+     */
     private function resolveCategoryId(array $signalContext, ?int $viewedProductId): ?int
     {
         if (isset($signalContext['category_id'])) {
@@ -77,7 +83,11 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         return null;
     }
 
-    private function asDiscountedCandidate(array $product, ?int $viewedProductId): ?ProactiveMessage
+    /**
+     * @param array{id: int, title: string, price: ?float, promoPrice: ?float, currency?: ?string, url?: ?string,
+     *              imageUrl?: ?string, inStock?: bool, ...} $product a product row of CatalogGatewayInterface::searchProducts()
+     */
+    private function asDiscountedCandidate(array $product, ?int $viewedProductId, ToolContext $context): ?ProactiveMessage
     {
         if ($viewedProductId !== null && (int) $product['id'] === $viewedProductId) {
             return null;
@@ -97,10 +107,11 @@ final readonly class CrossSellPromoScenarioResolver implements ProactiveScenario
         $currency = $product['currency'] ?? 'EUR';
 
         return new ProactiveMessage(
-            message: \sprintf(
-                '%s est à -%d%% en ce moment, dans la même gamme que ce que vous consultez.',
-                $product['title'],
-                $discountPercent,
+            message: $this->translator->trans(
+                '%title% is at -%percent% right now, in the same range as what you are viewing.',
+                ['%title%' => $product['title'], '%percent%' => $discountPercent.'%'],
+                CommerceAgents::DOMAIN_NAME,
+                $context->locale,
             ),
             productId: (int) $product['id'],
             productTitle: $product['title'],

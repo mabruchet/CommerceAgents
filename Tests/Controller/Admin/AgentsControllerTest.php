@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Controller\Admin;
 
-use CommerceAgents\CommerceAgents;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentDefinitionQuery;
+use CommerceAgents\Model\AgentOutboundMessageQuery;
 use CommerceAgents\Model\AgentRun;
-use CommerceAgents\Service\AgentConfigService;
 use CommerceAgents\Service\AgentDefinitionSeeder;
 use CommerceAgents\Service\AgentMemoryManager;
 use CommerceAgents\Service\AgentPresets;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Model\ModuleQuery;
+use Thelia\Model\ProfileModule;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\WebIntegrationTestCase;
 use Thelia\Tests\Support\BackOffice\AdminSessionInjector;
 
 /**
- * End-to-end coverage of the "Agents IA" edit page for MYO-280: the prompt
+ * End-to-end coverage of the "Agents IA" edit page: the prompt
  * preview, the "Memory" tab and its CRUD routes, rendered through the real
  * Twig templates and DI container (not just unit-level string assertions).
  */
@@ -71,98 +72,6 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         self::assertStringContainsString('data-testid="agent-effective-prompt-text"', $html);
     }
 
-    /**
-     * MYO-299: `CommerceAgentsModelPicker.init()` was only wired up on the
-     * module config page and never called for the agent form, so the model
-     * list rendered by `components/model-picker.html.twig` was populated in
-     * the DOM but never turned into selectable options. This is the
-     * server-rendered half of that contract: the `data-choices` attribute
-     * must actually carry the selectable models.
-     */
-    public function testCreateWizardModelPickerDataChoicesArePopulated(): void
-    {
-        $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-
-        $html = (string) $this->client->getResponse()->getContent();
-        self::assertStringContainsString('data-testid="agent-model"', $html);
-        self::assertMatchesRegularExpression('/data-choices="(?!\[\]&quot;|&quot;\[\]&quot;)[^"]+"/', $html);
-        self::assertDoesNotMatchRegularExpression('/data-choices="\[\]"/', $html);
-    }
-
-    /**
-     * MYO-299: the controller used to hard-code `getSelectableModels('mistral')`
-     * regardless of the module's configured provider (AgentConfigService::getProvider()).
-     * The picker must follow the active provider instead.
-     */
-    public function testModelPickerFollowsTheConfiguredProviderInsteadOfHardcodedMistral(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'anthropic');
-
-        try {
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-        }
-    }
-
-    /**
-     * MYO-421 AC1: with at least two providers configured (API key filled
-     * in), the wizard's model picker lists the models of both -- not just
-     * the shop's single configured provider as before this fix.
-     */
-    public function testModelPickerListsModelsOfEveryProviderWithAConfiguredApiKey(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'mistral');
-        $this->getService(AgentConfigService::class)->setProviderSettings('anthropic', 'test-anthropic-key', '', 'claude-sonnet-5');
-
-        try {
-            $mistralModelId = $this->getService(ModelCatalog::class)->getSelectableModels('mistral')[0]->modelId ?? null;
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($mistralModelId, 'test fixtures must seed at least one selectable mistral model');
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringContainsString($mistralModelId, $html);
-            self::assertStringContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-            CommerceAgents::setConfigValue('api_key_anthropic', '');
-        }
-    }
-
-    /**
-     * MYO-421 AC3: a provider without a configured API key must not be
-     * offered in the picker -- picking it would just fail at execution time.
-     */
-    public function testModelPickerHidesAProviderWithNoApiKeyConfigured(): void
-    {
-        $originalProvider = CommerceAgents::getConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('provider', 'mistral');
-        CommerceAgents::setConfigValue('api_key_anthropic', '');
-
-        try {
-            $anthropicModelId = $this->getService(ModelCatalog::class)->getSelectableModels('anthropic')[0]->modelId ?? null;
-            self::assertNotNull($anthropicModelId, 'test fixtures must seed at least one selectable anthropic model');
-
-            $this->assertPageRenders('/admin/module/CommerceAgents/agents/new');
-            $html = (string) $this->client->getResponse()->getContent();
-
-            self::assertStringNotContainsString($anthropicModelId, $html);
-        } finally {
-            CommerceAgents::setConfigValue('provider', $originalProvider);
-        }
-    }
-
     public function testAddingAMemoryEntryThroughTheFormMakesItAppearInTheList(): void
     {
         $agent = $this->createAgentDefinition();
@@ -196,12 +105,9 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-284 B4: the "apply automatically, without review" checkbox was
-     * persisted but never read by StagedChangeManager/AgentRunner -- a
-     * security-looking control that did nothing. Removed rather than wired
-     * up, since auto-applying agent proposals would contradict the
-     * maker-checker model MYO-276 (H2/H3) just put in place. Posting the old
-     * field name must have no effect any more.
+     * The "apply automatically, without review" checkbox did nothing,
+     * and the column is dropped now that every write waits for the approval of
+     * the core. Posting the old field name must have no effect.
      */
     public function testSavingWithAutoApplyPostedHasNoEffect(): void
     {
@@ -218,35 +124,24 @@ final class AgentsControllerTest extends WebIntegrationTestCase
 
         self::assertSame(302, $this->client->getResponse()->getStatusCode());
 
-        $reloaded = AgentDefinitionQuery::create()->findPk($agent->getId());
-        self::assertFalse((bool) $reloaded->getAutoApply(), 'auto_apply must never be settable from the form any more');
+        self::assertFalse(\CommerceAgents\Model\Map\AgentDefinitionTableMap::getTableMap()->hasColumn('auto_apply'), 'there is no column left for an agent to apply by itself');
+        self::assertSame('Test agent', AgentDefinitionQuery::create()->findPk($agent->getId())->getTitle());
     }
 
     /**
-     * MYO-421: the picker posts a composite "provider:modelId" value
-     * (components/model-picker.html.twig + assets/js/model-picker.js) --
-     * save() must split it back into the two AgentDefinitionManager::save()
-     * expects instead of losing the provider like the pre-fix hard-coded
-     * 'mistral' did.
+     * The model and the monthly cap of an agent are the core's now (the range of
+     * its usage decides the model, its budget the spend): neither field is offered.
      */
-    public function testSavingAnAgentWithANonMistralModelPersistsItsProvider(): void
+    public function testTheAgentFormOffersNoModelPickerAndNoBudgetField(): void
     {
         $agent = $this->createAgentDefinition();
-        $token = $this->csrfToken($agent->getId());
 
-        $this->client->request('POST', '/admin/module/CommerceAgents/agents/save', [
-            '_token' => $token,
-            'agent_id' => (string) $agent->getId(),
-            'title' => 'Test agent',
-            'role_prompt' => 'Watch stock levels.',
-            'model' => 'anthropic:claude-sonnet-5',
-        ]);
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d/edit', $agent->getId()));
 
-        self::assertSame(302, $this->client->getResponse()->getStatusCode());
-
-        $reloaded = AgentDefinitionQuery::create()->findPk($agent->getId());
-        self::assertSame('anthropic', $reloaded->getProvider());
-        self::assertSame('claude-sonnet-5', $reloaded->getModel());
+        $html = (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('data-testid="agent-model"', $html);
+        self::assertStringNotContainsString('name="model"', $html);
+        self::assertStringNotContainsString('monthly_budget_eur', $html);
     }
 
     public function testEditFormNoLongerRendersTheAutoApplyCheckbox(): void
@@ -275,7 +170,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-325: the per-agent page renders a Conversation tab wired to the
+     * the per-agent page renders a Conversation tab wired to the
      * agent-scoped chat endpoint (not the global merchant chat one) and a
      * Run history tab.
      */
@@ -293,7 +188,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-328: the registry must resolve to the generic pane -- never throw
+     * the registry must resolve to the generic pane -- never throw
      * -- for an agent with no preset_code and no granted capabilities
      * (createAgentDefinition() below is exactly that: from_scratch style).
      */
@@ -311,8 +206,8 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-328 lot 0 resolved a recognized preset_code to its own specialty
-     * pane, still a stub back then. MYO-336/MYO-338 (lot 2) replaced that
+     * resolved a recognized preset_code to its own specialty
+     * pane, still a stub back then. The real pane replaced that
      * stub with the real "Propositions à valider" pane -- assert its own
      * empty state now renders instead.
      */
@@ -328,7 +223,7 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-336/MYO-338: a real proposal for the current agent renders its
+     * a real proposal for the current agent renders its
      * quantity change and a link to the approval console -- through the real
      * Twig template and DI container, not just SpecialtyPane unit coverage.
      */
@@ -337,19 +232,15 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         $agent = $this->createAgentDefinition();
         $agent->setPresetCode(AgentPresets::STOCK_WATCH_RESTOCK)->save($this->getPropelConnection());
 
-        $conversation = (new \CommerceAgents\Model\AgentConversation())->setType('merchant');
-        $conversation->save($this->getPropelConnection());
-        $change = new \CommerceAgents\Model\AgentStagedChange();
-        $change
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('pse_stock')
-            ->setTargetId(1)
-            ->setPayloadBefore(json_encode(['pseRef' => 'SKU-42', 'quantity' => 2], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['quantity' => 30], \JSON_THROW_ON_ERROR))
-            ->setStatus(\CommerceAgents\StagedChange\StagedChangeData::STATUS_PENDING)
-            ->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        $change = \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_update_stock',
+            'product_sale_elements:1',
+            ['pseRef' => 'SKU-42', 'quantity' => 2],
+            ['quantity' => 30],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        );
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
 
@@ -360,9 +251,29 @@ final class AgentsControllerTest extends WebIntegrationTestCase
         self::assertStringContainsString(\sprintf('/admin/merchant-agent/changes?agentId=%d', $agent->getId()), $html);
     }
 
+    public function testShowPageHidesTheProposalOfAToolTheAdministratorHoldsNoRightOn(): void
+    {
+        $agent = $this->createAgentDefinition();
+        $agent->setPresetCode(AgentPresets::STOCK_WATCH_RESTOCK)->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_update_stock',
+            'product_sale_elements:1',
+            ['pseRef' => 'SKU-HIDDEN', 'quantity' => 2],
+            ['quantity' => 30],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        )->setAclAccess(AccessManager::UPDATE)->save();
+        $this->injector->setAdmin(\CommerceAgents\Tests\Support\ModuleViewer::create($this->getPropelConnection()));
+
+        $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
+
+        self::assertStringNotContainsString('SKU-HIDDEN', (string) $this->client->getResponse()->getContent());
+    }
+
     /**
-     * MYO-325 §4: a run history that is not a raw log — a typed status per
-     * row, and a callout pointing to MYO-324's proposal review screen for the
+     * a run history that is not a raw log — a typed status per
+     * row, and a callout pointing to the proposal review screen for the
      * two presets that stage changes (review drafts, restock proposals).
      */
     public function testShowPageOfACustomerReviewsReplyAgentListsItsRunsAndLinksToProposals(): void
@@ -388,12 +299,16 @@ final class AgentsControllerTest extends WebIntegrationTestCase
     }
 
     /**
-     * MYO-336/MYO-338: a real review-reply proposal renders the original
+     * a real review-reply proposal renders the original
      * review and the agent's draft as readable text -- through the real Twig
      * template and DI container, never a raw json_encode dump.
      */
     public function testShowPageOfACustomerReviewsReplyAgentWithAProposalRendersTheReviewAndDraft(): void
     {
+        if (!class_exists(\Comment\Model\Comment::class)) {
+            self::markTestSkipped('The Comment module is not installed.');
+        }
+
         $agent = $this->createAgentDefinition();
         $agent->setPresetCode(AgentPresets::CUSTOMER_REVIEWS_REPLY)->save($this->getPropelConnection());
 
@@ -410,19 +325,15 @@ final class AgentsControllerTest extends WebIntegrationTestCase
             ->setStatus(\Comment\Model\Comment::ACCEPTED)
             ->save($this->getPropelConnection());
 
-        $conversation = (new \CommerceAgents\Model\AgentConversation())->setType('merchant');
-        $conversation->save($this->getPropelConnection());
-        $change = new \CommerceAgents\Model\AgentStagedChange();
-        $change
-            ->setConversationId($conversation->getId())
-            ->setAgentDefinitionId($agent->getId())
-            ->setAdminId(1)
-            ->setTargetType('review_reply')
-            ->setTargetId($comment->getId())
-            ->setPayloadBefore(json_encode(['content' => $comment->getContent(), 'rating' => 4], \JSON_THROW_ON_ERROR))
-            ->setPayloadAfter(json_encode(['reply' => 'Merci pour votre retour !'], \JSON_THROW_ON_ERROR))
-            ->setStatus(\CommerceAgents\StagedChange\StagedChangeData::STATUS_PENDING)
-            ->save($this->getPropelConnection());
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE);
+        $run->save($this->getPropelConnection());
+        $change = \CommerceAgents\Tests\Support\ApprovalRows::create(
+            'commerceagents_draft_review_reply',
+            'review:'.$comment->getId(),
+            ['content' => $comment->getContent(), 'rating' => 4],
+            ['reply' => 'Merci pour votre retour !'],
+            correlationId: \CommerceAgents\Service\Approval\ToolApprovals::runCorrelation($run->getId()),
+        );
 
         $this->assertPageRenders(\sprintf('/admin/module/CommerceAgents/agents/%d', $agent->getId()));
 
@@ -459,6 +370,33 @@ final class AgentsControllerTest extends WebIntegrationTestCase
 
         $html = (string) $this->client->getResponse()->getContent();
         self::assertStringContainsString(\sprintf('/admin/module/CommerceAgents/agents/%d"', $agent->getId()), $html);
+    }
+
+    public function testResendingAReportNeedsTheRightToUpdateTheModule(): void
+    {
+        $agent = $this->createAgentDefinition();
+        $run = (new AgentRun())->setAgentDefinitionId($agent->getId())->setStatus(AgentRunQueue::STATUS_DONE)->setSummary('Report');
+        $run->save($this->getPropelConnection());
+        $token = $this->csrfToken($agent->getId());
+
+        $factory = new FixtureFactory($this->getPropelConnection());
+        $profile = $factory->profile();
+        $factory->profileResource($profile, 'admin.home', [AccessManager::VIEW]);
+        $access = new AccessManager(0);
+        $access->build([AccessManager::VIEW]);
+        (new ProfileModule())
+            ->setProfileId($profile->getId())
+            ->setModuleId(ModuleQuery::create()->findOneByCode('CommerceAgents')->getId())
+            ->setAccess($access->getAccessValue())
+            ->save($this->getPropelConnection());
+        $viewer = $factory->admin(['profile' => $profile]);
+        $viewer->eraseCredentials();
+        $this->injector->setAdmin($viewer);
+
+        $this->client->request('POST', \sprintf('/admin/module/CommerceAgents/agents/%d/results/%d/resend', $agent->getId(), $run->getId()), ['_token' => $token]);
+
+        self::assertSame(403, $this->client->getResponse()->getStatusCode());
+        self::assertSame(0, AgentOutboundMessageQuery::create()->filterByAgentRunId($run->getId())->count());
     }
 
     private function requireAssistant(string $code): AgentDefinition

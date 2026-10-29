@@ -6,9 +6,12 @@ namespace CommerceAgents\Tests\Tool\Admin;
 
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
 use CommerceAgents\Tool\Admin\GetProductReviewsTool;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 final class FakeModuleAvailability implements ModuleAvailabilityInterface
 {
@@ -24,9 +27,12 @@ final class FakeModuleAvailability implements ModuleAvailabilityInterface
 
 final class FakeReviewsGateway implements ReviewsGatewayInterface
 {
-    /** @var array<int, array<string, mixed>> */
+    /** @var list<bool|int|string> */
     public array $lastCall = [];
 
+    /**
+     * @param list<array{id: int, productRef: ?string, productTitle: ?string, rating: ?int, title: ?string, content: ?string, author: string, createdAt: ?string, hasReply: bool}> $reviews
+     */
     public function __construct(private readonly array $reviews = [])
     {
     }
@@ -46,17 +52,9 @@ final class FakeReviewsGateway implements ReviewsGatewayInterface
 
 class GetProductReviewsToolTest extends TestCase
 {
-    private function adminContext(): ToolContext
+    private function adminContext(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testGateRequiresAdmin(): void
-    {
-        $tool = new GetProductReviewsTool(new FakeReviewsGateway(), new FakeModuleAvailability());
-
-        $this->assertTrue($tool->isAllowed($this->adminContext()));
-        $this->assertFalse($tool->isAllowed(new ToolContext(isAdmin: false)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testRefusesWhenCommentModuleIsInactive(): void
@@ -64,15 +62,14 @@ class GetProductReviewsToolTest extends TestCase
         $gateway = new FakeReviewsGateway();
         $tool = new GetProductReviewsTool($gateway, new FakeModuleAvailability(active: false));
 
-        $result = $tool->execute([], $this->adminContext());
+        $this->expectException(AiToolFailedException::class);
 
-        $this->assertArrayHasKey('error', $result);
-        $this->assertSame([], $gateway->lastCall);
+        $tool->execute([], $this->adminContext());
     }
 
     public function testListsReviewsWhenCommentModuleIsActive(): void
     {
-        $reviews = [['id' => 1, 'productTitle' => 'T-shirt', 'rating' => 5]];
+        $reviews = [['id' => 1, 'productRef' => 'REF-1', 'productTitle' => 'T-shirt', 'rating' => 5, 'title' => null, 'content' => null, 'author' => 'Jean', 'createdAt' => null, 'hasReply' => false]];
         $gateway = new FakeReviewsGateway($reviews);
         $tool = new GetProductReviewsTool($gateway, new FakeModuleAvailability(active: true));
 

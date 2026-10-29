@@ -9,13 +9,18 @@ use CommerceAgents\Model\AgentMemoryQuery;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * CRUD for agent_memory (plan MYO-280 §2): the "Memory" tab of the agent
+ * CRUD for agent_memory: the "Memory" tab of the agent
  * configuration panel reads and writes through this class, and
  * SystemPromptFactory::capMemory() is the single source of truth for how
  * many entries make it into a run's prompt.
  */
 final readonly class AgentMemoryManager
 {
+    public function __construct(
+        private ActingAdminRecorder $actingAdmin,
+    ) {
+    }
+
     public const SOURCE_MANUAL = 'manual';
     public const SOURCE_AGENT = 'agent';
 
@@ -84,6 +89,8 @@ final readonly class AgentMemoryManager
             ->setSource(\in_array($source, [self::SOURCE_MANUAL, self::SOURCE_AGENT], true) ? $source : self::SOURCE_MANUAL)
             ->setEnabled(1);
         $entry->save();
+        // What the agent remembers changes what it does: the administrator who writes it becomes the one it acts for.
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -93,6 +100,7 @@ final readonly class AgentMemoryManager
         $entry = $this->requireEntry($agentDefinitionId, $id);
         $entry->setContent(self::capContent($content));
         $entry->save();
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -102,6 +110,7 @@ final readonly class AgentMemoryManager
         $entry = $this->requireEntry($agentDefinitionId, $id);
         $entry->setEnabled($entry->getEnabled() ? 0 : 1);
         $entry->save();
+        $this->actingAdmin->recordOn($agentDefinitionId);
 
         return $entry;
     }
@@ -109,6 +118,7 @@ final readonly class AgentMemoryManager
     public function delete(int $agentDefinitionId, int $id): void
     {
         $this->requireEntry($agentDefinitionId, $id)->delete();
+        $this->actingAdmin->recordOn($agentDefinitionId);
     }
 
     private function requireEntry(int $agentDefinitionId, int $id): AgentMemory

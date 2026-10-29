@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tests\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\Tests\Support\ToolTestContext;
 use CommerceAgents\Tool\Admin\OpenAdminPageTool;
 use CommerceAgents\Tool\Shopping\Gateway\SiteUrlValidatorInterface;
 use PHPUnit\Framework\TestCase;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 class FakeAdminSiteUrlValidator implements SiteUrlValidatorInterface
 {
@@ -24,15 +26,9 @@ class OpenAdminPageToolTest extends TestCase
         return new OpenAdminPageTool(new FakeAdminSiteUrlValidator());
     }
 
-    private function admin(): ToolContext
+    private function admin(): AiToolContext
     {
-        return new ToolContext(isAdmin: true, adminId: 1);
-    }
-
-    public function testAdminOnly(): void
-    {
-        $this->assertTrue($this->tool()->isAllowed($this->admin()));
-        $this->assertFalse($this->tool()->isAllowed(new ToolContext(isAdmin: false)));
+        return ToolTestContext::legacy(isAdmin: true, adminId: 1);
     }
 
     public function testReturnsNavigationForAdminUrl(): void
@@ -52,23 +48,19 @@ class OpenAdminPageToolTest extends TestCase
 
     public function testFrontUrlOfTheSameSiteIsRefused(): void
     {
-        $result = $this->tool()->execute(['url' => 'https://shop.example/horatio.html'], $this->admin());
-
-        $this->assertArrayHasKey('error', $result);
-        $this->assertArrayNotHasKey('navigation', $result);
+        $this->expectException(AiToolFailedException::class);
+        $this->tool()->execute(['url' => 'https://shop.example/horatio.html'], $this->admin());
     }
 
     public function testExternalUrlIsRefused(): void
     {
-        $result = $this->tool()->execute(['url' => 'https://evil.example/admin/orders'], $this->admin());
-
-        $this->assertArrayHasKey('error', $result);
+        $this->expectException(AiToolFailedException::class);
+        $this->tool()->execute(['url' => 'https://evil.example/admin/orders'], $this->admin());
     }
 
     public function testAdminPrefixMustBeAWholeSegment(): void
     {
-        $result = $this->tool()->execute(['url' => '/administrator-tools'], $this->admin());
-
-        $this->assertArrayHasKey('error', $result);
+        $this->expectException(AiToolFailedException::class);
+        $this->tool()->execute(['url' => '/administrator-tools'], $this->admin());
     }
 }

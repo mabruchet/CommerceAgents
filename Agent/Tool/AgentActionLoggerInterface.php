@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Agent\Tool;
 
 /**
- * Dedicated audit trail of agent actions (MYO-286 item 4), the same mechanism
+ * Dedicated audit trail of agent actions, the same mechanism
  * as Thelia's AdminLog but scoped to tool calls made by CommerceAgents agents
  * over any channel (chat, MCP, autonomous run). Prerequisite to ever widening
  * agent write capabilities: what an agent can write must be traceable before

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace CommerceAgents\Controller\Admin;
 
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
-use CommerceAgents\Service\ModelCatalog;
 use CommerceAgents\Service\SkillCatalog;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -21,11 +20,11 @@ use Thelia\Model\CategoryQuery;
 
 /**
  * Activate/deactivate a skill from the "Bibliothèque de skills" tab of "Le
- * Brief" (MYO-506, AC6 of MYO-469; Twig side MYO-507). Same admin write
+ * Brief". Same admin write
  * access as the other `commerceagents` write routes; same CSRF token as the
- * page that posts here -- brief.html.twig's `skillTile` macro (MYO-507)
+ * page that posts here -- brief.html.twig's `skillTile` macro
  * submits the toggle form with the page's own `csrfToken`
- * ({@see StagedChangesController::CSRF_TOKEN_ID}), not a separate one.
+ * ({@see BriefController::CSRF_TOKEN_ID}), not a separate one.
  */
 final readonly class SkillsController
 {
@@ -50,8 +49,8 @@ final readonly class SkillsController
     }
 
     /**
-     * Guided settings card save (MYO-508 AC2/AC4) -- ton/détail, seuils,
-     * heure, plafond quotidien, budget mensuel, portée catégories/clients.
+     * Guided settings card save -- tone/detail, thresholds,
+     * time, daily cap, category/customer scope.
      * Same admin write access and CSRF token as {@see self::handle()}, and
      * the same idempotent-on-error JSON contract for the fetch()-driven form.
      */
@@ -80,14 +79,13 @@ final readonly class SkillsController
     }
 
     /**
-     * @return array{variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float, time: ?string, dailyCap: ?int, monthlyBudgetUsd: ?float, categoryTitles: list<string>, customerScope: ?string}
+     * @return array{variant: ?string, threshold: ?int, delayHours: ?int, minAmount: ?float, time: ?string, dailyCap: ?int, categoryTitles: list<string>, customerScope: ?string}
      */
     private function parseGuidedSettingsInput(Request $request): array
     {
         $variant = trim((string) $request->request->get('variant', ''));
         $time = trim((string) $request->request->get('time', ''));
         $customerScope = trim((string) $request->request->get('customer_scope', ''));
-        $eurBudget = trim((string) $request->request->get('monthly_budget_eur', ''));
 
         $categoryIds = array_values(array_filter(array_map('intval', (array) $request->request->all('category_ids'))));
 
@@ -98,7 +96,6 @@ final readonly class SkillsController
             'minAmount' => self::floatOrNull($request->request->get('min_amount')),
             'time' => $time !== '' ? $time : null,
             'dailyCap' => self::intOrNull($request->request->get('daily_cap')),
-            'monthlyBudgetUsd' => $eurBudget !== '' ? ModelCatalog::toUsd((float) str_replace(',', '.', $eurBudget), 'EUR') : null,
             'categoryTitles' => $this->categoryTitles($categoryIds, $request->getLocale()),
             'customerScope' => $customerScope !== '' ? $customerScope : null,
         ];
@@ -170,7 +167,7 @@ final readonly class SkillsController
             return $denied;
         }
 
-        $token = new CsrfToken(StagedChangesController::CSRF_TOKEN_ID, (string) $request->request->get('_token'));
+        $token = new CsrfToken(BriefController::CSRF_TOKEN_ID, (string) $request->request->get('_token'));
         if (!$this->csrfTokenManager->isTokenValid($token)) {
             if ($request->isXmlHttpRequest()) {
                 return new JsonResponse(['success' => false, 'reason' => 'invalid_csrf'], Response::HTTP_FORBIDDEN);

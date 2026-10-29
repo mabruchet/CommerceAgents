@@ -5,34 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Tool\Shopping\Gateway\CouponGatewayInterface;
+use CommerceAgents\Tests\Support\FakeCouponGateway;
 use CommerceAgents\Tool\Shopping\SuggestApplicableCouponsTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeCouponGateway implements CouponGatewayInterface
-{
-    public function __construct(
-        private readonly array $applicable = [],
-        private readonly array $ladder = [],
-        private readonly ?array $configured = null,
-    ) {
-    }
-
-    public function findApplicableCoupons(ToolContext $ctx): array
-    {
-        return $this->applicable;
-    }
-
-    public function findAmountTierLadder(ToolContext $ctx): array
-    {
-        return $this->ladder;
-    }
-
-    public function findConfiguredCoupons(ToolContext $ctx): array
-    {
-        return $this->configured ?? $this->applicable;
-    }
-}
 
 class SuggestApplicableCouponsToolTest extends TestCase
 {

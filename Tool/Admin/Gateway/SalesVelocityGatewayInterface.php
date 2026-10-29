@@ -10,11 +10,11 @@ interface SalesVelocityGatewayInterface
 {
     /**
      * Units sold per week for one product variant over a sliding window
-     * ending now (MYO-473).
+     * ending now.
      *
      * @return array{pseId: int, pseRef: string, productId: int, productRef: string,
      *               quantity: float, weeks: int, unitsSold: float, velocityPerWeek: float,
-     *               windowStart: string, windowEnd: string} or {error: string} when the variant is unknown
+     *               windowStart: string, windowEnd: string}|array{error: string} the error shape is returned when the variant is unknown
      */
     public function getSalesVelocity(int $pseId, int $weeks, ToolContext $ctx): array;
 }

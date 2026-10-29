@@ -4,83 +4,114 @@ declare(strict_types=1);
 
 namespace CommerceAgents\Tool\Admin;
 
-use CommerceAgents\Agent\Tool\Capability;
-use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Agent\Tool\ToolInterface;
+use CommerceAgents\Model\AgentReviewReply;
+use CommerceAgents\Model\AgentReviewReplyQuery;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\ModuleAvailabilityInterface;
-use CommerceAgents\Tool\Admin\Gateway\StagingGatewayInterface;
+use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
+use Thelia\Core\Security\AccessManager;
+use Thelia\Core\Security\Resource\AdminResources;
+use Thelia\Domain\Ai\Tool\AiApprovedChange;
+use Thelia\Domain\Ai\Tool\AiChangeProposal;
+use Thelia\Domain\Ai\Tool\AiToolContext;
+use Thelia\Domain\Ai\Tool\AiWriteToolInterface;
+use Thelia\Domain\Ai\Tool\AsAiTool;
+use Thelia\Domain\Ai\Tool\Exception\AiStaleChangeException;
+use Thelia\Domain\Ai\Tool\Exception\AiToolFailedException;
 
 /**
- * Drafts a reply to a product review (MYO-301): always a PENDING StagedChange
- * proposal, never published directly — the merchant reads the draft and
- * approves or rejects it in the "Proposed changes" console.
+ * Drafts a reply to a product review: always a proposal, never published directly. The administrator reads the
+ * draft and approves or rejects it; the approval stores the reply in the table of this module (the Comment module
+ * has no native reply), nothing on the review itself changes.
  */
-final readonly class DraftReviewReplyTool implements ToolInterface
+#[AsAiTool(
+    name: 'commerceagents_draft_review_reply',
+    description: 'Proposes a reply to a product review, in the shop\'s tone. '
+        .'Nothing is published until an administrator approves it.',
+    resource: AdminResources::PRODUCT,
+    access: AccessManager::UPDATE,
+)]
+final readonly class DraftReviewReplyTool implements AiWriteToolInterface
 {
+    private const TARGET_PREFIX = 'review:';
+
+    public const TOOL_NAME = 'commerceagents_draft_review_reply';
+
     public function __construct(
-        private StagingGatewayInterface $stagingGateway,
+        private ReviewsGatewayInterface $reviewsGateway,
         private ModuleAvailabilityInterface $moduleAvailability,
+        private ToolApprovals $approvals,
     ) {
     }
 
-    public function getName(): string
-    {
-        return 'draft_review_reply';
-    }
-
-    public function getDescription(): string
-    {
-        return 'Creates a PENDING proposal to reply to a product review, in the shop\'s tone. '
-            .'Nothing is published until a human administrator approves it in the approval console.';
-    }
-
-    public function getInputSchema(): array
+    public function inputSchema(): array
     {
         return [
             'type' => 'object',
+            'additionalProperties' => false,
             'properties' => [
-                'review_id' => ['type' => 'integer', 'description' => 'Review id, e.g. from get_product_reviews'],
-                'reply' => ['type' => 'string', 'description' => 'The drafted reply text'],
+                'review_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Review id, e.g. from commerceagents_get_product_reviews'],
+                'reply' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 5000, 'description' => 'The drafted reply text'],
             ],
             'required' => ['review_id', 'reply'],
         ];
     }
 
-    public function getRequiredCapability(): string
-    {
-        return Capability::REVIEWS_WRITE;
-    }
-
-    public function isAllowed(ToolContext $ctx): bool
-    {
-        return $ctx->isAdmin && $ctx->adminId !== null;
-    }
-
-    public function execute(array $args, ToolContext $ctx): array
+    public function propose(array $arguments, AiToolContext $context): AiChangeProposal
     {
         if (!$this->moduleAvailability->isActive('Comment')) {
-            return ['error' => 'The "Comment" module is not active on this shop; product reviews are unavailable.'];
+            throw new AiToolFailedException('The "Comment" module is not active on this shop; product reviews are unavailable.');
         }
 
-        $reviewId = (int) $args['review_id'];
-        if ($reviewId <= 0) {
-            return ['error' => 'review_id must be a positive integer'];
+        $reviewId = (int) $arguments['review_id'];
+        $reply = trim((string) $arguments['reply']);
+        if ('' === $reply) {
+            throw new AiToolFailedException('reply must not be empty.');
         }
 
-        $reply = trim((string) $args['reply']);
-        if ($reply === '') {
-            return ['error' => 'reply must not be empty'];
+        $review = $this->reviewsGateway->findReview($reviewId) ?? throw new AiToolFailedException('Review not found.');
+
+        if (AgentReviewReplyQuery::create()->filterByCommentId($reviewId)->exists()) {
+            throw new AiToolFailedException(\sprintf('Review %d already has an approved reply.', $reviewId));
         }
 
-        $staged = $this->stagingGateway->stageReviewReply($reviewId, $reply, $ctx);
-
-        if (isset($staged['error'])) {
-            return $staged;
+        $target = self::TARGET_PREFIX.$reviewId;
+        if ($this->approvals->hasPending(self::TOOL_NAME, $target)) {
+            throw new AiToolFailedException(\sprintf('Review %d already has a reply proposal waiting for approval.', $reviewId));
         }
 
-        return [
-            'staged_change' => $staged,
-            'message' => 'Review reply proposal recorded. It requires human approval in the approval console before it is published.',
-        ];
+        return new AiChangeProposal(
+            $target,
+            \sprintf('Reply to the review %d of %s', $reviewId, $review['productRef'] ?? 'a product'),
+            ['content' => $review['content'] ?? null, 'rating' => $review['rating'] ?? null],
+            ['reply' => $reply],
+        );
+    }
+
+    public function apply(AiApprovedChange $change): void
+    {
+        $reviewId = (int) substr($change->target, \strlen(self::TARGET_PREFIX));
+
+        if (null === $this->reviewsGateway->findReview($reviewId)) {
+            throw new AiStaleChangeException('The review no longer exists.');
+        }
+
+        // The unique index on the comment is the last guard: two approvals of two proposals cannot both store a reply.
+        if (AgentReviewReplyQuery::create()->filterByCommentId($reviewId)->exists()) {
+            throw new AiStaleChangeException('The review already has an approved reply.');
+        }
+
+        $reply = $change->after['reply'] ?? null;
+        if (!\is_string($reply) || '' === trim($reply)) {
+            throw new AiToolFailedException('The change has no reply text to store.');
+        }
+
+        (new AgentReviewReply())
+            ->setCommentId($reviewId)
+            ->setApprovalId($change->approvalId)
+            ->setAgentDefinitionId($this->approvals->entryOf($change->approvalId)?->agentDefinitionId)
+            ->setAdminId($change->approverAdminId)
+            ->setContent($reply)
+            ->save();
     }
 }

@@ -77,7 +77,7 @@ final class TheliaAgentOutboundMessageLoggerTest extends IntegrationTestCase
 
     public function testLogWritesTheBodyExcerptWhenGiven(): void
     {
-        // MYO-340: the "Messages envoyés" panes need a content excerpt per
+        // the "Messages envoyés" panes need a content excerpt per
         // message; existing callers (SendToChannelTool) keep compiling
         // unchanged since the parameter is optional and defaults to null.
         $logger = new TheliaAgentOutboundMessageLogger();

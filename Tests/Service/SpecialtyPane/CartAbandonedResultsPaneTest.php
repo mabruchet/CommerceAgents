@@ -13,7 +13,7 @@ use CommerceAgents\Service\SpecialtyPane\CartAbandonedResultsPane;
 use Thelia\Test\IntegrationTestCase;
 
 /**
- * MYO-340: the real "Messages envoyés" pane for cart_abandoned_relaunch --
+ * the real "Messages envoyés" pane for cart_abandoned_relaunch --
  * no longer _specialty_stub.html.twig, built from agent_outbound_message
  * rows like GenericResultsPane, but also exposing bodyExcerpt and error.
  */

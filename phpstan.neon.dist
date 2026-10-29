@@ -1,0 +1,12 @@
+# Run from the root of a Thelia project that has the module in local/modules:
+#   php vendor/bin/phpstan analyse -c local/modules/CommerceAgents/phpstan.neon.dist --memory-limit=-1
+parameters:
+    level: 6
+    tmpDir: %currentWorkingDirectory%/var/cache-ci/phpstan-commerce-agents
+    paths:
+        - .
+    excludePaths:
+        - Model/Base/*
+        - Model/Map/*
+    bootstrapFiles:
+        - %currentWorkingDirectory%/phpstan_autoload.php

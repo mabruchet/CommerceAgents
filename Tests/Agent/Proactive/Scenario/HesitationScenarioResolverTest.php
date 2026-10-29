@@ -8,17 +8,25 @@ use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Proactive\Scenario\HesitationScenarioResolver;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
-use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
+use CommerceAgents\Tests\Support\ModuleCatalogues;
+use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
 use PHPUnit\Framework\TestCase;
 
 final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
 {
+    /**
+     * @param array<string, mixed>|null $product
+     */
     public function __construct(private readonly ?array $product = null)
     {
     }
 
+    /**
+     * @return array{products: list<array<string, mixed>>, matchedCategory: array<string, mixed>|null}
+     */
     public function searchProducts(?string $query, ?int $categoryId, ?int $featureAvId, ?float $minPrice, ?float $maxPrice, bool $promoOnly, int $limit, ToolContext $ctx): array
     {
         return ['products' => [], 'matchedCategory' => null];
@@ -29,6 +37,9 @@ final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
         return [];
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function getProductDetails(int $productId, ToolContext $ctx): ?array
     {
         return $this->product;
@@ -42,21 +53,52 @@ final class FakeHesitationCatalogGateway implements CatalogGatewayInterface
 
 final class FakeHesitationPolicyGateway implements PolicyGatewayInterface
 {
+    /**
+     * @param list<array<string, mixed>> $policies
+     */
     public function __construct(private readonly array $policies = [])
     {
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getPolicies(string $locale): array
     {
         return $this->policies;
     }
 }
 
+final class FakeHesitationCartGateway implements CartGatewayInterface
+{
+    public function __construct(private readonly int $itemCount = 0)
+    {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function addToCart(int $productId, ?int $productSaleElementsId, int $quantity, ToolContext $ctx): array
+    {
+        return [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getCart(ToolContext $ctx): array
+    {
+        return ['items' => [], 'itemCount' => $this->itemCount];
+    }
+}
+
 final class HesitationScenarioResolverTest extends TestCase
 {
-    private function resolver(CatalogGatewayInterface $catalog, PolicyGatewayInterface $policy, string $siteDefaultLocale = 'fr_FR'): HesitationScenarioResolver
+    use ModuleCatalogues;
+
+    private function resolver(CatalogGatewayInterface $catalog, PolicyGatewayInterface $policy, string $siteDefaultLocale = 'fr_FR', int $cartItems = 1): HesitationScenarioResolver
     {
-        return new HesitationScenarioResolver($catalog, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)));
+        return new HesitationScenarioResolver($catalog, $policy, new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider($siteDefaultLocale)), new FakeHesitationCartGateway($cartItems), $this->moduleTranslator());
     }
 
     public function testIgnoresOtherSignalTypes(): void
@@ -163,5 +205,20 @@ final class HesitationScenarioResolverTest extends TestCase
         $message = $resolver->resolve(new ProactiveSignal('hesitation', ['product_id' => ['not' => 'a scalar']]), new ToolContext());
 
         $this->assertNotNull($message);
+    }
+
+    public function testNoMessageWhenNoProductIsNamedAndTheCartIsEmpty(): void
+    {
+        $resolver = $this->resolver(new FakeHesitationCatalogGateway(), new FakeHesitationPolicyGateway(), 'fr_FR', 0);
+
+        $this->assertNull($resolver->resolve(new ProactiveSignal('hesitation'), new ToolContext(locale: 'fr_FR')));
+        $this->assertNull($resolver->resolve(new ProactiveSignal('hesitation', ['product_id' => 0]), new ToolContext(locale: 'fr_FR')));
+    }
+
+    public function testAProductPageSignalDoesNotNeedACart(): void
+    {
+        $resolver = $this->resolver(new FakeHesitationCatalogGateway(['id' => 7, 'pses' => [['stock' => 4]]]), new FakeHesitationPolicyGateway(), 'fr_FR', 0);
+
+        $this->assertNotNull($resolver->resolve(new ProactiveSignal('hesitation', ['product_id' => 7]), new ToolContext(locale: 'fr_FR')));
     }
 }

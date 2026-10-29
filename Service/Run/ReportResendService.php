@@ -10,7 +10,7 @@ use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 
 /**
- * "Resend this report" (MYO-335, BO Results tab): re-delivers an existing
+ * "Resend this report": re-delivers an existing
  * agent_run's summary through the agent's configured channels via the same
  * ChannelBroadcaster path SendToChannelTool uses, instead of a second
  * drifting implementation of the send/log logic.
@@ -37,11 +37,9 @@ final readonly class ReportResendService
             return ['results' => [], 'error' => 'This run has no report to resend'];
         }
 
-        // MYO-345: without conversationId, TheliaChannelGateway::stageMessage()
-        // rejected every resend with "No conversation context" -- same bug
-        // family as MYO-343, one gateway over. AgentRunner always creates a
-        // conversation for a run (even admin-less automatic ones), so it's
-        // reused here rather than opened fresh.
+        // The audit trail of the outbound messages is tied to the conversation
+        // of the run: AgentRunner always creates one (even for admin-less
+        // automatic runs), so it is reused here rather than opened fresh.
         $ctx = new ToolContext(
             isAdmin: true,
             adminId: $adminId,

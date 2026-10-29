@@ -114,9 +114,6 @@
                                 {% for chip in agent.channelChips %}
                                     <span class="channel-chip"><i class="bi {{ chip.icon }}" aria-hidden="true"></i>{{ chip.label }}</span>
                                 {% endfor %}
-                                {% if agent.modelChip %}
-                                    <span class="channel-chip"><i class="bi {{ agent.modelChip.icon }}" aria-hidden="true"></i>{{ agent.modelChip.label }}</span>
-                                {% endif %}
                             </div>
                             <div class="d-flex justify-content-between align-items-center border-top pt-2">
                                 <div class="small text-muted">

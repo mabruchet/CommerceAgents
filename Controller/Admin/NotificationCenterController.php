@@ -16,20 +16,19 @@ use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\SecurityContext;
 
 /**
- * Data layer of the notification center topbar (MYO-481/483, this endpoint
- * pair MYO-484): the hook/template rendering the dropdown is a sister
+ * Data layer of the notification center topbar: the hook/template rendering the dropdown is a sister
  * ticket's responsibility, this controller only ever returns/consumes JSON.
  */
 final readonly class NotificationCenterController
 {
     private const VALID_SOURCE_TYPES = [
-        NotificationCenterService::TYPE_STAGED_CHANGE,
+        NotificationCenterService::TYPE_TOOL_APPROVAL,
         NotificationCenterService::TYPE_OUTBOUND_MESSAGE,
     ];
 
     /**
-     * Same mechanism as MerchantChatController::CSRF_TOKEN_ID/CSRF_HEADER
-     * (MYO-284 M4): ack() posts a JSON body from fetch(), not a classic form
+     * Same mechanism as MerchantChatController::CSRF_TOKEN_ID/CSRF_HEADER:
+     * ack() posts a JSON body from fetch(), not a classic form
      * submit, so the token travels as a header instead of a hidden `_token`
      * field. This controller has no GET-rendered template of its own to
      * embed the hidden field in (the hook/template is the sister ticket's),
@@ -78,7 +77,7 @@ final readonly class NotificationCenterController
         $sourceType = $body['sourceType'] ?? null;
         $sourceId = $body['sourceId'] ?? null;
 
-        if (!\in_array($sourceType, self::VALID_SOURCE_TYPES, true) || !\is_numeric($sourceId)) {
+        if (!\in_array($sourceType, self::VALID_SOURCE_TYPES, true) || !is_numeric($sourceId)) {
             return new JsonResponse(['success' => false, 'reason' => 'invalid_payload'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

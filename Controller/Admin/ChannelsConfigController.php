@@ -7,6 +7,7 @@ namespace CommerceAgents\Controller\Admin;
 use BackOfficeDefaultTwigBundle\Service\Admin\AdminAccessChecker;
 use CommerceAgents\Channel\ChannelConnectorRegistry;
 use CommerceAgents\Hook\Admin\AdminHookManager;
+use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Channel\ChannelSettingsValidator;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,7 +19,7 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Thelia\Core\Security\AccessManager;
 
 /**
- * "Canaux" tab of the module configuration screen (MYO-300): one endpoint to
+ * "Canaux" tab of the module configuration screen: one endpoint to
  * probe a connector's settings without saving them, one to persist them
  * (encrypted, via ChannelConnectorConfigService). Both are meant to be
  * called through fetch() from the "Canaux" tab, mirroring
@@ -32,6 +33,7 @@ final readonly class ChannelsConfigController
         private ChannelConnectorRegistry $registry,
         private ChannelConnectorConfigService $channelConfig,
         private ChannelSettingsValidator $validator,
+        private ActingAdminRecorder $actingAdmin,
     ) {
     }
 
@@ -81,6 +83,8 @@ final readonly class ChannelsConfigController
         }
 
         $this->channelConfig->persist($code, $effective);
+        // The settings decide where the output of every agent on this channel goes.
+        $this->actingAdmin->recordOnAgentsSendingTo($code);
 
         return new JsonResponse(['success' => true, 'message' => 'Réglages enregistrés.', 'configured' => true]);
     }

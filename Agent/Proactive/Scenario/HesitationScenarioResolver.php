@@ -8,61 +8,36 @@ use CommerceAgents\Agent\Proactive\ProactiveMessage;
 use CommerceAgents\Agent\Proactive\ProactiveScenarioResolverInterface;
 use CommerceAgents\Agent\Proactive\ProactiveSignal;
 use CommerceAgents\Agent\Tool\ToolContext;
+use CommerceAgents\CommerceAgents;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\ProactiveLocale;
+use CommerceAgents\Tool\Shopping\Gateway\CartGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\CatalogGatewayInterface;
 use CommerceAgents\Tool\Shopping\Gateway\PolicyGatewayInterface;
+use Thelia\Core\Translation\Translator;
 
 /**
- * Plan MYO-236 scenario 3: the visitor spent too long on a product page, or
+ * Scenario 3: the visitor spent too long on a product page, or
  * opened the cart repeatedly without checking out. Real stock comes from
  * CatalogGatewayInterface (the same gateway GetProductDetailsTool uses), and
  * the shipping/returns reassurance only appears when the store actually has
  * policy content configured — nothing here is invented.
+ *
+ * Only the signal (a product id the page itself declared) and the session's
+ * own cart are read: never the visitor's order history or profile. A signal
+ * that names no product comes from repeated cart visits, so it needs a
+ * non-empty cart: an empty cart is not hesitation about anything.
  */
 final readonly class HesitationScenarioResolver implements ProactiveScenarioResolverInterface
 {
     public const SIGNAL_TYPE = 'hesitation';
 
-    private const INTRO_WITH_STOCK = [
-        'fr' => 'Vous hésitez encore ?',
-        'en' => 'Still thinking it over?',
-        'es' => '¿Aún lo está pensando?',
-        'it' => 'Ci sta ancora pensando?',
-    ];
-
-    private const INTRO_GENERIC = [
-        'fr' => 'Une question sur ce produit ?',
-        'en' => 'Any question about this product?',
-        'es' => '¿Alguna pregunta sobre este producto?',
-        'it' => 'Una domanda su questo prodotto?',
-    ];
-
-    private const STOCK_FRAGMENT = [
-        'fr' => 'Il reste %d en stock.',
-        'en' => 'There are %d left in stock.',
-        'es' => 'Quedan %d en stock.',
-        'it' => 'Ne restano %d in stock.',
-    ];
-
-    private const SHIPPING_RETURNS_FRAGMENT = [
-        'fr' => 'La livraison est suivie et les retours sont simples si besoin.',
-        'en' => 'Shipping is tracked and returns are easy if needed.',
-        'es' => 'El envío es seguido y las devoluciones son sencillas si es necesario.',
-        'it' => 'La spedizione è tracciata e i resi sono semplici se necessario.',
-    ];
-
-    private const HELP_CLOSING = [
-        'fr' => "N'hésitez pas à me poser vos questions.",
-        'en' => 'Feel free to ask me your questions.',
-        'es' => 'No dude en hacerme sus preguntas.',
-        'it' => 'Non esiti a farmi le sue domande.',
-    ];
-
     public function __construct(
         private CatalogGatewayInterface $catalogGateway,
         private PolicyGatewayInterface $policyGateway,
         private AssistantLocaleResolver $localeResolver,
+        private CartGatewayInterface $cartGateway,
+        private Translator $translator,
     ) {
     }
 
@@ -72,11 +47,25 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
             return null;
         }
 
+        if (!$this->namesAProduct($signal->context['product_id'] ?? null) && !$this->cartHasItems($context)) {
+            return null;
+        }
+
         $stock = $this->realStock($signal->context['product_id'] ?? null, $context);
         $hasPolicies = $this->policyGateway->getPolicies($context->locale) !== [];
-        $group = ProactiveLocale::group($context->locale, $this->localeResolver->siteDefault());
+        $locale = ProactiveLocale::catalogueLocale($context->locale, $this->localeResolver->siteDefault());
 
-        return new ProactiveMessage($this->compose($stock, $hasPolicies, $group));
+        return new ProactiveMessage($this->compose($stock, $hasPolicies, $locale));
+    }
+
+    private function namesAProduct(mixed $rawProductId): bool
+    {
+        return (\is_int($rawProductId) || \is_string($rawProductId)) && (int) $rawProductId > 0;
+    }
+
+    private function cartHasItems(ToolContext $context): bool
+    {
+        return (int) $this->cartGateway->getCart($context)['itemCount'] > 0;
     }
 
     private function realStock(mixed $rawProductId, ToolContext $context): ?int
@@ -95,33 +84,41 @@ final readonly class HesitationScenarioResolver implements ProactiveScenarioReso
             return null;
         }
 
-        $pses = $product['pses'] ?? [];
+        $pses = $product['pses'];
         if ($pses === []) {
             return null;
         }
 
         $total = 0;
         foreach ($pses as $pse) {
-            $total += max(0, (int) ($pse['stock'] ?? 0));
+            $total += max(0, (int) $pse['stock']);
         }
 
         return $total;
     }
 
-    private function compose(?int $stock, bool $hasPolicies, string $group): string
+    private function compose(?int $stock, bool $hasPolicies, string $locale): string
     {
-        $parts = [$stock !== null ? self::INTRO_WITH_STOCK[$group] : self::INTRO_GENERIC[$group]];
+        $parts = [$this->say($stock !== null ? 'Still thinking it over?' : 'Any question about this product?', [], $locale)];
 
         if ($stock !== null) {
-            $parts[] = \sprintf(self::STOCK_FRAGMENT[$group], $stock);
+            $parts[] = $this->say('There are %count% left in stock.', ['%count%' => $stock], $locale);
         }
 
         if ($hasPolicies) {
-            $parts[] = self::SHIPPING_RETURNS_FRAGMENT[$group];
+            $parts[] = $this->say('Shipping is tracked and returns are easy if needed.', [], $locale);
         } elseif ($stock === null) {
-            $parts[] = self::HELP_CLOSING[$group];
+            $parts[] = $this->say('Feel free to ask me your questions.', [], $locale);
         }
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * @param array<string, int|string> $parameters
+     */
+    private function say(string $text, array $parameters, string $locale): string
+    {
+        return $this->translator->trans($text, $parameters, CommerceAgents::DOMAIN_NAME, $locale);
     }
 }

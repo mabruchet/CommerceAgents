@@ -5,25 +5,9 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Tool\Shopping;
 
 use CommerceAgents\Agent\Tool\ToolContext;
-use CommerceAgents\Tool\Shopping\Gateway\CustomerGatewayInterface;
+use CommerceAgents\Tests\Support\FakeCustomerGateway;
 use CommerceAgents\Tool\Shopping\GetMyProfileTool;
 use PHPUnit\Framework\TestCase;
-
-class FakeCustomerGateway implements CustomerGatewayInterface
-{
-    public array $lastCall = [];
-
-    public function __construct(private readonly ?array $profile = null)
-    {
-    }
-
-    public function getProfile(int $customerId, string $locale): ?array
-    {
-        $this->lastCall = ['customerId' => $customerId, 'locale' => $locale];
-
-        return $this->profile;
-    }
-}
 
 class GetMyProfileToolTest extends TestCase
 {
@@ -38,7 +22,7 @@ class GetMyProfileToolTest extends TestCase
 
     public function testCustomerIdComesFromContextNeverFromArguments(): void
     {
-        $gateway = new FakeCustomerGateway(['firstName' => 'Jean', 'email' => 'jean@example.com']);
+        $gateway = new FakeCustomerGateway(['firstName' => 'Jean', 'lastName' => 'Dupont', 'email' => 'jean@example.com', 'defaultAddress' => null, 'accountUrl' => 'https://shop/account']);
         $tool = new GetMyProfileTool($gateway);
 
         $result = $tool->execute(['customer_id' => 999], new ToolContext(customerId: 42, locale: 'fr_FR'));
