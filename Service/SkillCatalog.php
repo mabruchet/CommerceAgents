@@ -19,18 +19,18 @@ use Propel\Runtime\ActiveQuery\Criteria;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * "Bibliothèque de skills" (AC6 of MYO-469, delivered here by MYO-506): a
+ * "Bibliothèque de skills": a
  * presentation layer over the existing {@see AgentPresets} + {@see
  * AgentDefinitionSeeder} + `agent_staged_change` -- no new table, no new
  * concept of its own (plan guardrail: "pas d'état en base = migration
- * déguisée en badge", lesson of MYO-481).
+ * déguisée en badge").
  *
  * A skill is "activable" (state `active`/`inactive`) when a written tool
  * chain already backs it: either an {@see AgentPresets} entry the wizard can
  * turn into an `agent_definition`, or one of the two protected assistants
  * seeded by {@see AgentDefinitionSeeder}. A skill with no tool written yet
- * stays `soon` and is never activable (maquette `myo-469-le-brief.html`
- * l.497-499: A2, A4, B3, B4, C3, D1).
+ * stays `soon` and is never activable (the design mockup,
+ * lines 497-499: A2, A4, B3, B4, C3, D1).
  */
 final readonly class SkillCatalog
 {
@@ -139,7 +139,7 @@ final readonly class SkillCatalog
 
     /**
      * Disables the skill's `agent_definition` without deleting it or its
-     * history (staged changes, runs, memory) -- MYO-506 AC5.
+     * history (staged changes, runs, memory).
      */
     public function deactivate(string $code): void
     {
@@ -150,7 +150,7 @@ final readonly class SkillCatalog
     }
 
     /**
-     * Applies the guided-settings card's save (MYO-508 AC2/AC4): the chosen
+     * Applies the guided-settings card's save: the chosen
      * tone/detail variant (full-text replace, never a fragment) plus the
      * category/customer scope sentences {@see ScopeCatalog} appends, the
      * matching trigger's threshold/delay/schedule/min_amount/daily-cap, and
@@ -312,7 +312,7 @@ final readonly class SkillCatalog
     }
 
     /**
-     * Guided-edition card contract (MYO-508 AC2/AC3/AC4): built once per
+     * Guided-edition card contract: built once per
      * activated skill from the real `agent_definition`/`agent_trigger` rows,
      * never from the preset defaults -- those only seeded the row once at
      * {@see self::activate()} time. `null` for the protected conversational
@@ -500,7 +500,7 @@ final readonly class SkillCatalog
     }
 
     /**
-     * Real acceptance rate (MYO-506 AC3): applied vs rejected decisions across every
+     * Real acceptance rate: applied vs rejected decisions across every
      * `agent_definition` this skill has ever had: the approvals of the core, plus the
      * decided rows of the retired `agent_staged_change` history (the ones closed by
      * the migration to the approvals are not decisions and do not count). `null`

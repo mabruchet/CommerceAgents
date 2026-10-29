@@ -38,7 +38,7 @@ final readonly class AccountSummaryProvider
     public function forCustomer(int $customerId, string $locale): array
     {
         $ctx = new ToolContext(customerId: $customerId, locale: $locale);
-        // MYO-282 §5.2: firstName only, never a fallback to email or last name.
+        // firstName only, never a fallback to email or last name.
         $firstName = trim((string) ($this->customerGateway->getProfile($customerId, $locale)['firstName'] ?? ''));
 
         return array_filter([

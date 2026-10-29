@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Service;
 
 /**
- * Guided-edition "scope" setting (MYO-508 AC3), same family as TriggerCatalog
+ * Guided-edition "scope" setting, same family as TriggerCatalog
  * and CapabilityCatalog: a fixed catalog, zero schema of its own. Composes a
  * fixed sentence appended to `role_prompt` for the chosen category/customer
  * scope — always a full-text append, never a fragment inserted mid-text.
@@ -20,7 +20,7 @@ final class ScopeCatalog
     public const CUSTOMER_SCOPE_ALL = 'all';
     public const CUSTOMER_SCOPE_RETURNING = 'returning_customers';
 
-    /** Named after `customer.reseller` (MYO-518 decision 3) — Thelia has no "grand compte" field to honor that wording. */
+    /** Named after `customer.reseller` — Thelia has no "grand compte" field to honor that wording. */
     public const CUSTOMER_SCOPE_EXCLUDE_RESELLERS = 'exclude_resellers';
 
     /**
@@ -35,7 +35,7 @@ final class ScopeCatalog
         self::CUSTOMER_SCOPE_EXCLUDE_RESELLERS => 'N\'inclus jamais les comptes revendeurs dans ton périmètre.',
     ];
 
-    /** customer scope code => untranslated business label key (guided settings select, MYO-508 AC2). */
+    /** customer scope code => untranslated business label key (guided settings select). */
     private const CUSTOMER_SCOPE_LABELS = [
         self::CUSTOMER_SCOPE_ALL => 'All customers',
         self::CUSTOMER_SCOPE_RETURNING => 'Returning customers only',

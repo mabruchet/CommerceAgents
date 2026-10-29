@@ -15,8 +15,7 @@ use CommerceAgents\Service\Merchant\TheliaReviewsGateway;
 use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
 
 /**
- * Real "Results" tab for the customer-reviews-reply specialty (MYO-336 lot 2,
- * MYO-338): a read-only "Propositions à valider" feed built from
+ * Real "Results" tab for the customer-reviews-reply specialty: a read-only "Propositions à valider" feed built from
  * approvals of the core (reply tool) for the current
  * agent, newest first. The review itself (product/excerpt/author) is not in
  * the payload, so it's re-fetched live via ReviewsGatewayInterface::findReview() --
@@ -25,13 +24,12 @@ use CommerceAgents\Tool\Admin\Gateway\ReviewsGatewayInterface;
  * the administrator decides in the approval console of the core.
  *
  * The gateway defaults to the real Thelia implementation rather than being a
- * plain required argument: SpecialtyResultsPaneRegistryTest (MYO-327,
- * explicitly not to be touched by MYO-338) constructs every concrete pane
+ * plain required argument: SpecialtyResultsPaneRegistryTest constructs every concrete pane
  * with `new` and no arguments. Autowiring (CommerceAgents.php's
  * SpecificSpecialtyResultsPaneInterface instanceof() block) still injects
  * the aliased service in production regardless of this default.
  *
- * `hasEverRun` (MYO-338 scope amendment, CTO arbitration on MYO-336 triage):
+ * `hasEverRun`:
  * an agent that ran and found nothing to propose must not look identical to
  * one that never ran -- same `hasEverRun` pattern as DailySalesSummaryResultsPane.
  * The template links the "ran but nothing to propose" case to the run history

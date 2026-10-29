@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace CommerceAgents\Service\Run;
 
 /**
- * Reads and evaluates `agent_trigger.conditions` (plan MYO-226 §3.3 point 3:
- * "montant min, statut cible…"). The column is free-form JSON edited by the
- * trigger wizard (MYO-227), so a malformed or absent value is never fatal:
+ * Reads and evaluates `agent_trigger.conditions` ("montant min, statut cible…"). The column is free-form JSON edited by the
+ * trigger wizard, so a malformed or absent value is never fatal:
  * it is treated as "no condition", never as a reason to drop a run.
  */
 final class TriggerConditions
@@ -45,7 +44,7 @@ final class TriggerConditions
     /**
      * Raw value for a condition key, or null when absent/malformed -- unlike
      * {@see self::intOption()}, this never substitutes a default, for guided
-     * settings fields (MYO-508 AC2) where "unset" (illimité/désactivé) is
+     * settings fields where "unset" (illimité/désactivé) is
      * itself a meaningful, distinct value from any number.
      */
     public static function option(?string $json, string $key): mixed

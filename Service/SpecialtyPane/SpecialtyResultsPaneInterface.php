@@ -7,7 +7,7 @@ namespace CommerceAgents\Service\SpecialtyPane;
 use CommerceAgents\Model\AgentDefinition;
 
 /**
- * One "Results" tab renderer per agent specialty (MYO-327/MYO-328 lot 0).
+ * One "Results" tab renderer per agent specialty.
  * SpecialtyResultsPaneRegistry resolves the right implementation for an
  * agent by preset_code first, then by an unambiguous capability signature,
  * falling back to GenericResultsPane -- see the registry for the full

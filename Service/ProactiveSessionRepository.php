@@ -8,7 +8,7 @@ use CommerceAgents\Model\AgentConversation;
 
 /**
  * Persists proactive-solicitation state on the existing AgentConversation
- * row rather than a new table (plan MYO-236 / MYO-246 point 3).
+ * row rather than a new table.
  */
 final readonly class ProactiveSessionRepository
 {

@@ -12,7 +12,7 @@ use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
 
 /**
  * Dispatches an eligible signal to the registered scenario resolvers.
- * MYO-246 ships this registry empty; MYO-236 lots 2-4 register resolvers
+ * ships this registry empty; the next scenarios register resolvers
  * that are picked up automatically (see CommerceAgents::configureServices).
  */
 final class ProactiveScenarioRegistry

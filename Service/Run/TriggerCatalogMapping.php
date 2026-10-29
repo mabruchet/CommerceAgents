@@ -9,7 +9,7 @@ use CommerceAgents\Service\TriggerCatalog;
 use Thelia\Core\Event\TheliaEvents;
 
 /**
- * The single source of truth (MYO-344) between the wizard's business-facing
+ * The single source of truth between the wizard's business-facing
  * {@see TriggerCatalog} codes and the technical `agent_trigger` columns the
  * run pipeline actually matches against: {@see AgentTriggerType} for
  * `type`, the real {@see TheliaEvents} constant for `event_name` on event

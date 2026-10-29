@@ -17,7 +17,7 @@ use Thelia\Model\Cart;
 
 /**
  * Inserts and lists the pending agent_run rows. Execution never happens here:
- * runs are drained by the commerce-agents:run-due command (plan MYO-226 §3.3).
+ * runs are drained by the commerce-agents:run-due command.
  */
 final readonly class AgentRunQueue
 {
@@ -38,7 +38,7 @@ final readonly class AgentRunQueue
     /**
      * Queues one run. Returns null when an identical dedup_key is already
      * queued or executed for this agent (idempotent triggers), or when the
-     * trigger's daily proposal cap (MYO-508 AC3) is already reached today.
+     * trigger's daily proposal cap is already reached today.
      */
     public function enqueue(AgentDefinition $definition, array $context = [], ?AgentTrigger $trigger = null, ?string $dedupKey = null): ?AgentRun
     {
@@ -96,7 +96,7 @@ final readonly class AgentRunQueue
     /**
      * Turns a whitelisted Thelia event into queued runs for every enabled
      * agent with a matching, enabled `event` trigger whose conditions the
-     * event context satisfies (plan MYO-226 §3.3 point 3). Never touches the
+     * event context satisfies. Never touches the
      * LLM: this is the only path an event subscriber is allowed to call.
      *
      * @param array<string, mixed> $conditionContext keys {@see TriggerConditions} understands, e.g. 'amount', 'status_id'
@@ -162,21 +162,21 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * Business-cron trigger (plan MYO-226 §3.3 point 4): no native Thelia
+     * Business-cron trigger: no native Thelia
      * event fires for an abandoned cart, so the schedule itself runs the
      * detection query — one queued run per cart still found abandoned,
      * deduplicated per day so a cart that stays abandoned is not spammed at
      * every drain.
      *
      * The queued context carries the real `customer_id` and `cart_items`
-     * resolved from the cart right here (MYO-363): the catalogue has no tool
+     * resolved from the cart right here: the catalogue has no tool
      * that turns a bare `cart_id` into a customer, so leaving that to the LLM
      * meant it either guessed (the numeric cart id used as a customer id) or
      * invented cart contents outright. Handing over the already-known,
      * server-resolved facts removes the guess entirely instead of adding a
      * tool the model could still skip.
      *
-     * `min_amount` (MYO-508 AC3, "ne relancer que les paniers de plus de X €")
+     * `min_amount` ("ne relancer que les paniers de plus de X €")
      * is evaluated here against the cart's untaxed total through the same
      * `TriggerConditions::matches()` used for event triggers — carts under
      * the threshold are silently skipped, never queued.
@@ -212,7 +212,7 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * Business-cron trigger (plan MYO-226 §3.3 point 4): same shape as
+     * Business-cron trigger: same shape as
      * abandoned carts, one queued run per sale element still under its
      * trigger's threshold, deduplicated per day.
      *
@@ -256,7 +256,7 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * MYO-508 AC3 "plafond quotidien de propositions": `conditions.max_per_day`
+     * "plafond quotidien de propositions": `conditions.max_per_day`
      * caps how many runs a trigger may queue per calendar day, counted
      * against `agent_run` (already existing table, zero schema change). No
      * value or a value ≤ 0 means unlimited, the settings screen's default.
@@ -311,7 +311,7 @@ final readonly class AgentRunQueue
         return [
             'cart_id' => $cart->getId(),
             // AbandonedCartFinder::find() only ever returns carts with a
-            // customer attached (MYO-363): this is never null here.
+            // customer attached: this is never null here.
             'customer_id' => (int) $cart->getCustomerId(),
             'cart_items' => $items,
         ];

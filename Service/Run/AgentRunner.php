@@ -20,8 +20,7 @@ use Thelia\Domain\Ai\AiActor;
 
 /**
  * Executes one queued agent_run: budget gates, a dedicated conversation, the
- * capability-scoped tool loop, then the persisted outcome (plan MYO-226 §3.3
- * to §3.5). The model is reached through the AI gateway of the core, under the
+ * capability-scoped tool loop, then the persisted outcome. The model is reached through the AI gateway of the core, under the
  * `commerceagents.agent_run` usage: the gateway enforces the budget and the
  * rate, and a scripted gateway runs the whole path in tests.
  */
@@ -151,7 +150,7 @@ final readonly class AgentRunner
                         // A ToolException (unknown tool, denied capability, gateway failure) is
                         // recovered by AgentRuntime as an ordinary tool_result so the LLM can react
                         // to it, but that means it never reaches AgentEvent::ERROR below and the run
-                        // still finishes STATUS_DONE (MYO-373): collect it so it surfaces on the run
+                        // still finishes STATUS_DONE: collect it so it surfaces on the run
                         // itself instead of staying buried in agent_action_log.
                         if (isset($event->payload['result']['error'])) {
                             $toolWarnings[] = \sprintf('%s: %s', $event->payload['name'], (string) $event->payload['result']['error']);

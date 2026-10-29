@@ -10,7 +10,7 @@ use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Tool\Channel\ChannelBroadcaster;
 
 /**
- * "Resend this report" (MYO-335, BO Results tab): re-delivers an existing
+ * "Resend this report": re-delivers an existing
  * agent_run's summary through the agent's configured channels via the same
  * ChannelBroadcaster path SendToChannelTool uses, instead of a second
  * drifting implementation of the send/log logic.

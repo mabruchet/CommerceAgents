@@ -10,7 +10,7 @@ use CommerceAgents\Model\AgentOutboundMessageQuery;
 use Propel\Runtime\ActiveQuery\Criteria;
 
 /**
- * Guaranteed last-resort pane (MYO-327/MYO-328): always supports(), so the
+ * Guaranteed last-resort pane: always supports(), so the
  * registry never fails to resolve. Shows the agent's own
  * agent_outbound_message trail (sent_at/channel/recipient/status) when it
  * has one -- true for the 3 channel-sending specialties even without a

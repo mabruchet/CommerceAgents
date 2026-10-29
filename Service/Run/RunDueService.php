@@ -10,7 +10,7 @@ use CommerceAgents\Model\AgentRun;
  * Queues every due trigger (cron, abandoned cart, low stock), then drains up
  * to `$limit` queued runs. The single execution path shared by the
  * `commerce-agents:run-due` command and the BO pseudo-cron fallback (plan
- * MYO-226 §3.3 point 4), so both stay in lockstep by construction.
+ * point 4), so both stay in lockstep by construction.
  */
 final readonly class RunDueService
 {
