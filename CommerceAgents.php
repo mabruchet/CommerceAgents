@@ -20,10 +20,10 @@ class CommerceAgents extends BaseModule
 
     public function postActivation(?ConnectionInterface $con = null): void
     {
-        if (!self::getConfigValue('is_initialized', false)) {
+        if (!self::getConfigValue('is_initialized')) {
             $database = new Database($con);
             $database->insertSql(null, [__DIR__.'/Config/TheliaMain.sql']);
-            self::setConfigValue('is_initialized', true);
+            self::setConfigValue('is_initialized', '1');
         }
 
         $this->seedAgentDefinitions();

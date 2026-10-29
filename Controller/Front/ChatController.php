@@ -34,6 +34,7 @@ use Thelia\Controller\Front\BaseFrontController;
 use Thelia\Core\Event\Coupon\CouponConsumeEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Core\HttpFoundation\Request;
+use Thelia\Core\HttpFoundation\Session\Session;
 use Thelia\Domain\Ai\AiUsageRegistryInterface;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Promotion\Coupon\Exception\CouponExpiredException;
@@ -105,6 +106,7 @@ final class ChatController extends BaseFrontController
             return new JsonResponse(['error' => \sprintf('Message exceeds %d characters', self::MAX_MESSAGE_LENGTH)], Response::HTTP_BAD_REQUEST);
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -183,6 +185,7 @@ final class ChatController extends BaseFrontController
             return new JsonResponse(['error' => 'context is too large'], Response::HTTP_BAD_REQUEST);
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -315,6 +318,7 @@ final class ChatController extends BaseFrontController
             return new JsonResponse(['error' => 'email is required'], Response::HTTP_BAD_REQUEST);
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());
@@ -416,6 +420,7 @@ final class ChatController extends BaseFrontController
             return $denied;
         }
 
+        /** @var Session $session */
         $session = $request->getSession();
         $customerId = $session->getCustomerUser()?->getId();
         $locale = $this->localeResolver->forVisitor($session->getLang()->getLocale());

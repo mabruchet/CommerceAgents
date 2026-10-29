@@ -154,11 +154,7 @@ final readonly class AgentsController
             ->limit($limit)
             ->find();
 
-        try {
-            $showUrlFor = fn (AgentRun $run): ?string => $this->urlGenerator->generate('commerceagents_agents_runs_show', ['id' => $run->getId()]);
-        } catch (RouteNotFoundException) {
-            $showUrlFor = static fn (): ?string => null;
-        }
+        $showUrlFor = fn (AgentRun $run): string => $this->urlGenerator->generate('commerceagents_agents_runs_show', ['id' => $run->getId()]);
 
         return array_map(fn (AgentRun $run): array => [
             'startedAt' => $run->getStartedAt(),

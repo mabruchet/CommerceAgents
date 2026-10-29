@@ -15,6 +15,7 @@ use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Tests\Service\Locale\FakeSiteDefaultLocaleProvider;
 use Psr\Log\NullLogger;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Thelia\Core\Event\Customer\CustomerCreateOrUpdateEvent;
 use Thelia\Core\Event\Customer\CustomerCreateOrUpdateMinimalEvent;
 use Thelia\Core\Event\Order\OrderEvent;
@@ -46,10 +47,17 @@ class AgentTriggerSubscriberTest extends ActionIntegrationTestCase
         $this->subscriber = new AgentTriggerSubscriber($queue);
     }
 
+    private function kernelDispatcher(): EventDispatcherInterface
+    {
+        \assert($this->dispatcher instanceof EventDispatcherInterface);
+
+        return $this->dispatcher;
+    }
+
     public function testItIsWiredAsAKernelEventSubscriberForTheWhitelist(): void
     {
         foreach (AgentTriggerType::WHITELISTED_EVENTS as $eventName) {
-            $listeners = $this->dispatcher->getListeners($eventName);
+            $listeners = $this->kernelDispatcher()->getListeners($eventName);
             $found = array_filter($listeners, static fn ($listener) => \is_array($listener) && $listener[0] instanceof AgentTriggerSubscriber);
 
             self::assertNotEmpty($found, \sprintf('AgentTriggerSubscriber must listen to "%s"', $eventName));
@@ -61,7 +69,7 @@ class AgentTriggerSubscriberTest extends ActionIntegrationTestCase
         // Not part of WHITELISTED_EVENTS on purpose: it's the same "new
         // customer" business trigger as CUSTOMER_CREATEACCOUNT, observed via
         // its other technical path, not a new whitelist entry.
-        $listeners = $this->dispatcher->getListeners(TheliaEvents::CREATE_CUSTOMER_MINIMAL);
+        $listeners = $this->kernelDispatcher()->getListeners(TheliaEvents::CREATE_CUSTOMER_MINIMAL);
         $found = array_filter($listeners, static fn ($listener) => \is_array($listener) && $listener[0] instanceof AgentTriggerSubscriber);
 
         self::assertNotEmpty($found, 'AgentTriggerSubscriber must listen to CREATE_CUSTOMER_MINIMAL (real front-office signup)');

@@ -12,6 +12,7 @@ use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Tests\Support\ApprovalRows;
 use CommerceAgents\Tests\Support\ModuleViewer;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Routing\RouterInterface;
 use Thelia\Core\Security\AccessManager;
 use Thelia\Core\Security\Resource\AdminResources;
 use Thelia\Test\FixtureFactory;
@@ -98,7 +99,7 @@ final class BriefControllerTest extends WebIntegrationTestCase
 
     public function testTheOldDecisionRoutesAreGone(): void
     {
-        $router = $this->getService('router');
+        $router = $this->getService(RouterInterface::class);
 
         foreach (['commerceagents_change_approve', 'commerceagents_change_reject', 'commerceagents_change_suggestions'] as $name) {
             self::assertNull($router->getRouteCollection()->get($name), $name);

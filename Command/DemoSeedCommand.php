@@ -311,7 +311,7 @@ final class DemoSeedCommand extends Command
             return [null, null];
         }
 
-        $pse = ProductSaleElementsQuery::create()->filterByProductId($product->getId())->filterByIsDefault(1)->findOne()
+        $pse = ProductSaleElementsQuery::create()->filterByProductId($product->getId())->filterByIsDefault(true)->findOne()
             ?? ProductSaleElementsQuery::create()->filterByProductId($product->getId())->findOne();
         if ($pse === null) {
             return [$product, null];
@@ -425,7 +425,7 @@ final class DemoSeedCommand extends Command
     private function createVelocityOrder(Customer $customer, string $statusCode, Module $payment, Module $delivery, Currency $currency, Lang $lang, \DateTime $createdAt, int $index): Order
     {
         $status = OrderStatusQuery::create()->filterByCode($statusCode)->findOne();
-        $address = AddressQuery::create()->filterByCustomerId($customer->getId())->filterByIsDefault(1)->findOne()
+        $address = AddressQuery::create()->filterByCustomerId($customer->getId())->filterByIsDefault(true)->findOne()
             ?? AddressQuery::create()->filterByCustomerId($customer->getId())->findOne();
 
         $cart = new Cart();
@@ -539,41 +539,39 @@ final class DemoSeedCommand extends Command
             ]);
         }
 
-        if ($blockedOrdersAgent !== null) {
-            $run = $this->ensureSeedRun($blockedOrdersAgent, 'blocked_orders', 'Démo — alertes commandes bloquées (paiement en attente / expédition en retard)');
+        $run = $this->ensureSeedRun($blockedOrdersAgent, 'blocked_orders', 'Démo — alertes commandes bloquées (paiement en attente / expédition en retard)');
 
-            $notPaidOrder = OrderQuery::create()
-                ->useOrderStatusQuery()->filterByCode(OrderStatus::CODE_NOT_PAID)->endUse()
-                ->filterByCreatedAt(new \DateTime('-24 hours'), Criteria::LESS_THAN)
-                ->orderByCreatedAt(Criteria::DESC)
-                ->findOne();
-            if ($notPaidOrder !== null) {
-                $created += $this->propose($adminId, $run, 'commerceagents_apply_coupon_to_order', OrderCoupons::target($notPaidOrder->getId()), [
-                    'order_id' => $notPaidOrder->getId(),
-                    'coupon_code' => 'THANKYOU5',
-                ]);
-            }
+        $notPaidOrder = OrderQuery::create()
+            ->useOrderStatusQuery()->filterByCode(OrderStatus::CODE_NOT_PAID)->endUse()
+            ->filterByCreatedAt(new \DateTime('-24 hours'), Criteria::LESS_THAN)
+            ->orderByCreatedAt(Criteria::DESC)
+            ->findOne();
+        if ($notPaidOrder !== null) {
+            $created += $this->propose($adminId, $run, 'commerceagents_apply_coupon_to_order', OrderCoupons::target($notPaidOrder->getId()), [
+                'order_id' => $notPaidOrder->getId(),
+                'coupon_code' => 'THANKYOU5',
+            ]);
+        }
 
-            $processingOrder = OrderQuery::create()
-                ->useOrderStatusQuery()->filterByCode(OrderStatus::CODE_PROCESSING)->endUse()
-                ->filterByCreatedAt(new \DateTime('-48 hours'), Criteria::LESS_THAN)
-                ->orderByCreatedAt(Criteria::DESC)
-                ->findOne();
-            if ($processingOrder !== null) {
-                $customer = $processingOrder->getCustomer();
-                $body = \sprintf(
-                    "Bonjour %s,\n\nVotre commande %s n'a pas encore été expédiée alors qu'elle a été passée il y a plus de 48 heures. "
-                    .'Nous préparons votre colis en priorité et vous tiendrons informé(e) dès son départ. '
-                    ."Toutes nos excuses pour ce délai.\n\nL'équipe boutique",
-                    $customer->getFirstname(),
-                    $processingOrder->getRef(),
-                );
-                $created += $this->propose($adminId, $run, 'commerceagents_send_email_to_customer', 'customer:'.$customer->getId(), [
-                    'customer_id' => (int) $customer->getId(),
-                    'subject' => \sprintf('Votre commande %s est en cours de préparation', $processingOrder->getRef()),
-                    'body' => $body,
-                ]);
-            }
+        $processingOrder = OrderQuery::create()
+            ->useOrderStatusQuery()->filterByCode(OrderStatus::CODE_PROCESSING)->endUse()
+            ->filterByCreatedAt(new \DateTime('-48 hours'), Criteria::LESS_THAN)
+            ->orderByCreatedAt(Criteria::DESC)
+            ->findOne();
+        if ($processingOrder !== null) {
+            $customer = $processingOrder->getCustomer();
+            $body = \sprintf(
+                "Bonjour %s,\n\nVotre commande %s n'a pas encore été expédiée alors qu'elle a été passée il y a plus de 48 heures. "
+                .'Nous préparons votre colis en priorité et vous tiendrons informé(e) dès son départ. '
+                ."Toutes nos excuses pour ce délai.\n\nL'équipe boutique",
+                $customer->getFirstname(),
+                $processingOrder->getRef(),
+            );
+            $created += $this->propose($adminId, $run, 'commerceagents_send_email_to_customer', 'customer:'.$customer->getId(), [
+                'customer_id' => (int) $customer->getId(),
+                'subject' => \sprintf('Votre commande %s est en cours de préparation', $processingOrder->getRef()),
+                'body' => $body,
+            ]);
         }
 
         $output->writeln(\sprintf('Proposals: %d newly created.', $created));
@@ -684,7 +682,7 @@ final class DemoSeedCommand extends Command
      * directly, like AgentPresets::FROM_SCRATCH, idempotent on exact title
      * match since a freshly created definition has no presetCode to key on.
      */
-    private function ensureBlockedOrdersAgent(): ?\CommerceAgents\Model\AgentDefinition
+    private function ensureBlockedOrdersAgent(): \CommerceAgents\Model\AgentDefinition
     {
         $title = 'Suivi des commandes bloquées';
         $existing = \CommerceAgents\Model\AgentDefinitionQuery::create()->filterByTitle($title)->findOne();
