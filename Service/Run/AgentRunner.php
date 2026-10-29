@@ -108,6 +108,7 @@ final readonly class AgentRunner
         try {
             $assistantText = '';
             $toolWarnings = [];
+            $failedTools = [];
 
             $systemPrompt = $this->systemPromptFactory->agent(
                 $definition->getTitle(),
@@ -151,9 +152,12 @@ final readonly class AgentRunner
                         // recovered by AgentRuntime as an ordinary tool_result so the LLM can react
                         // to it, but that means it never reaches AgentEvent::ERROR below and the run
                         // still finishes STATUS_DONE: collect it so it surfaces on the run
-                        // itself instead of staying buried in agent_action_log.
+                        // itself instead of staying buried in agent_action_log. Only the tool name goes on
+                        // the run: the error text answers the arguments the model sent, and is shown from the
+                        // action log only to an administrator who holds the right of the tool.
                         if (isset($event->payload['result']['error'])) {
                             $toolWarnings[] = \sprintf('%s: %s', $event->payload['name'], (string) $event->payload['result']['error']);
+                            $failedTools[$event->payload['name']] = true;
                         }
                         break;
 
@@ -202,7 +206,7 @@ final readonly class AgentRunner
         }
 
         $warning = $toolWarnings !== []
-            ? \sprintf("Tool call(s) failed during this run; the agent recovered and still completed its mission:\n- %s", implode("\n- ", $toolWarnings))
+            ? \sprintf('Tool call(s) failed during this run; the agent recovered and still completed its mission: %s. The action log of the run holds the detail for the administrators who hold the right of the tool.', implode(', ', array_keys($failedTools)))
             : null;
 
         return $this->finish($run, AgentRunQueue::STATUS_DONE, summary: $summary, error: $warning);

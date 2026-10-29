@@ -147,4 +147,20 @@ final class AgentRunnerTest extends IntegrationTestCase
         $this->assertSame(AgentRunQueue::STATUS_FAILED, $finished->getStatus());
         $this->assertStringNotContainsString('db.internal', (string) $finished->getError());
     }
+
+    public function testARecoveredToolFailureNamesTheToolOnTheRunWithoutTheTextOfItsError(): void
+    {
+        $definition = new \Thelia\Domain\Ai\AiToolDefinition('commerceagents_send_email_to_customer', 'A tool', ['type' => 'object', 'additionalProperties' => false, 'properties' => new \stdClass()]);
+        $tools = new \CommerceAgents\Tests\Support\FakeAiToolRegistry([$definition], ['commerceagents_send_email_to_customer' => ['error' => 'Customer jean@example.com has no e-mail address on file.']]);
+        $this->gateway
+            ->streamed([], FakeAiGateway::response('', toolCalls: [new \Thelia\Domain\Ai\AiToolCall('tc_1', 'commerceagents_send_email_to_customer', [])]))
+            ->streamed(['done'], FakeAiGateway::response('done'));
+        $run = $this->queuedRun();
+
+        $finished = $this->runner($tools)->executeRun($run);
+
+        $this->assertSame(AgentRunQueue::STATUS_DONE, $finished->getStatus());
+        $this->assertStringContainsString('commerceagents_send_email_to_customer', (string) $finished->getError());
+        $this->assertStringNotContainsString('jean@example.com', (string) $finished->getError());
+    }
 }
