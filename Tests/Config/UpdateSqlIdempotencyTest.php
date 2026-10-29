@@ -59,12 +59,22 @@ class UpdateSqlIdempotencyTest extends TestCase
         foreach (self::updateFiles() as $file) {
             $sql = self::withoutLineComments((string) file_get_contents($file));
 
-            preg_match_all('/ADD COLUMN\s+(?!IF NOT EXISTS)/i', $sql, $matches);
+            preg_match_all('/ADD COLUMN\s+(?!IF NOT EXISTS)(\S+)/i', $sql, $matches);
+
+            // MySQL has no ADD COLUMN IF NOT EXISTS: a prepared statement run only when information_schema
+            // says the column is missing is guarded too (0.5.0.sql).
+            $unguarded = array_values(array_filter(
+                $matches[1],
+                static fn (string $column): bool => 1 !== preg_match(
+                    "/NOT EXISTS \\(SELECT 1 FROM `information_schema`\\.`COLUMNS` WHERE .*`COLUMN_NAME` = '".preg_quote(trim($column, '`'), '/')."'\\)/",
+                    $sql,
+                ),
+            ));
 
             self::assertSame(
                 [],
-                $matches[0],
-                basename($file).' has an ADD COLUMN without IF NOT EXISTS: replaying it against an already-migrated schema would fail with "duplicate column".',
+                $unguarded,
+                basename($file).' has an ADD COLUMN without IF NOT EXISTS nor an information_schema check: replaying it against an already-migrated schema would fail with "duplicate column".',
             );
         }
     }
