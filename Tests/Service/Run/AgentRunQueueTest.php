@@ -20,8 +20,8 @@ use Thelia\Test\IntegrationTestCase;
 /**
  * The two business-cron triggers and the event
  * dedup they share with the event trigger. Real fixtures, real Propel
- * queries — this is exactly the "détecté par les requêtes cron (tests avec
- * fixtures)" acceptance criterion.
+ * queries — this is exactly the that cron queries detect it (tests with
+ * fixtures) acceptance criterion.
  */
 class AgentRunQueueTest extends IntegrationTestCase
 {
@@ -186,7 +186,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * "ne relancer que les paniers de plus de X €" reuses
+     * "only chase carts above a given amount" reuses
      * `min_amount`, until now only ever read for event triggers.
      */
     public function testEnqueueDueAbandonedCartRunsSkipsCartBelowMinAmount(): void

@@ -123,7 +123,7 @@ class NewsletterOptinScenarioResolverTest extends TestCase
     }
 
     /**
-     * the démo repli decision requires this scenario to
+     * the demo fallback decision requires this scenario to
      * stay silent until explicitly turned on, even when every other
      * condition (coupon, subscription state) would otherwise offer it — it
      * must fall through cleanly so CartCouponScenarioResolver (F2/F3) gets

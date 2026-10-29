@@ -181,7 +181,7 @@ class QuickReplySuggestionResolverTest extends TestCase
 
     public function testCatalogIntentOmitsTheSuggestionWhenNoRealSiblingExists(): void
     {
-        // Zero suggestion fantôme: a product with no resolvable sibling
+        // No phantom suggestion: a product with no resolvable sibling
         // category yields no suggestion at all, never a guessed one.
         $resolver = $this->resolver(siblings: [], defaultCategoryId: null);
         $toolCalls = [
