@@ -23,6 +23,7 @@ Release notes of the `CommerceAgents` module. `README.md` describes how the modu
 ### Security
 
 - The merchant chat (page and two POST routes) requires the update right on the module.
+- The run detail shows the arguments and the error of an agent action only to an administrator who holds the right of its tool; the others see the action without its content.
 - A proposal (summary, before and after) is shown on "Le Brief", the run detail, the agent page and the notification center only to an administrator who holds the right of the tool that made it.
 - The Mistral moderation of the public chat is declared in annotate mode, so a shop without a Mistral connection keeps a working chat; the merchant can switch it to block in the usages of the AI settings.
 - A failure of the AI layer reaches a visitor as a generic sentence and a reason code; an administrator gets the sentence of the core. A tool that crashes or an iteration limit no longer returns internal detail to the model.

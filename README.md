@@ -363,6 +363,8 @@ If you ever need to *prove* the schema matches the code (not just trust the vers
 
 ```bash
 vendor/bin/phpunit                                   # module test suite
+node --test local/modules/CommerceAgents/Tests/js    # JavaScript tests
+vendor/bin/phpstan analyse -c local/modules/CommerceAgents/phpstan.neon.dist --memory-limit=-1   # level 6, 0 error expected
 php Thelia cache:clear                               # after adding a hook, tool or command
 ```
 
