@@ -7,6 +7,10 @@ namespace CommerceAgents\Hook\Admin;
 use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Channel\ChannelConnectorRegistry;
 use CommerceAgents\Service\AgentConfigService;
+use CommerceAgents\Service\AiReadiness;
+use CommerceAgents\Service\AiReadinessReason;
+use CommerceAgents\Service\AiSetupLinks;
+use CommerceAgents\Service\AiUsageReadiness;
 use CommerceAgents\Service\Channel\ChannelConnectorConfigService;
 use CommerceAgents\Service\Migration\LegacyAiSettingsMigrator;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -30,6 +34,13 @@ class AdminHookManager extends BaseHook
         AgentRuntime::SHOPPING_USAGE => 'Shopping assistant',
         AgentRuntime::MERCHANT_USAGE => 'Merchant assistant',
         AgentRuntime::RUN_USAGE => 'Scheduled and triggered agents',
+    ];
+
+    /** Usage => what the assistant does, in one sentence a merchant understands (key of the module catalogues). */
+    private const USAGE_DESCRIPTIONS = [
+        AgentRuntime::SHOPPING_USAGE => 'Answers the questions of your visitors about products, their cart and their orders, in a chat on the shop.',
+        AgentRuntime::MERCHANT_USAGE => 'Helps you read the data of your shop and prepare changes, in a chat of the back office.',
+        AgentRuntime::RUN_USAGE => 'Carries out the missions of your scheduled and triggered agents, without anyone in front of the screen.',
     ];
 
     public const MIGRATION_COMMAND = 'php bin/console commerceagents:migrate-ai-settings';
@@ -58,6 +69,8 @@ class AdminHookManager extends BaseHook
         private readonly ChannelConnectorRegistry $channelRegistry,
         private readonly ChannelConnectorConfigService $channelConfig,
         private readonly RequestStack $requestStack,
+        private readonly AiReadiness $aiReadiness,
+        private readonly AiSetupLinks $aiSetupLinks,
         ?EventDispatcherInterface $dispatcher = null,
         ?ParserResolver $parserResolver = null,
     ) {
@@ -230,8 +243,11 @@ class AdminHookManager extends BaseHook
             $usages[] = ['code' => $usageId, 'label' => $label, 'active' => $this->usageRegistry->isActive($usageId)];
         }
 
+        $readiness = $this->buildReadiness();
+
         $event->add($this->twig->render('@CommerceAgentsModule/backOffice/default-twig/hook/module-configuration.html.twig', [
             'usages' => $usages,
+            'readiness' => $readiness,
             'alerts' => $this->buildAlerts(),
             'assistantName' => $this->configService->getAssistantName(),
             'enableFrontChat' => $this->configService->isFrontChatEnabled(),
@@ -295,6 +311,39 @@ class AdminHookManager extends BaseHook
     }
 
     /**
+     * The checklist of the configuration page: for each assistant what it does, whether it can work and, when it
+     * cannot, the first thing that stops it with the link that leads to where the merchant fixes it. `blocked` counts
+     * the assistants that cannot work yet; one the merchant switched off is listed but counted apart (`switched_off`).
+     *
+     * @return array{total: int, blocked: int, switched_off: int, items: list<array{code: string, label: string, description: string, ready: bool, reason: string|null, message: string|null, range: string|null, url: string|null}>}
+     */
+    private function buildReadiness(): array
+    {
+        $readiness = $this->aiReadiness->forUsages(array_keys(self::USAGE_LABELS));
+
+        $items = array_map(
+            fn (AiUsageReadiness $usage): array => [
+                'code' => $usage->usageId,
+                'label' => self::USAGE_LABELS[$usage->usageId],
+                'description' => self::USAGE_DESCRIPTIONS[$usage->usageId],
+                'ready' => $usage->isReady(),
+                'reason' => $usage->reason?->value,
+                'message' => $usage->reason?->message(),
+                'range' => $usage->rangeLabel(),
+                'url' => null === $usage->reason ? null : $this->aiSetupLinks->forReason($usage->reason, $usage->usageId),
+            ],
+            $readiness,
+        );
+
+        return [
+            'total' => \count($items),
+            'blocked' => \count(array_filter($readiness, static fn (AiUsageReadiness $usage): bool => $usage->reason?->isBlocking() ?? false)),
+            'switched_off' => \count(array_filter($readiness, static fn (AiUsageReadiness $usage): bool => AiReadinessReason::SwitchedOff === $usage->reason)),
+            'items' => $items,
+        ];
+    }
+
+    /**
      * @return list<array{level: string, icon: string, message: string, tab: string, command?: string}>
      */
     private function buildAlerts(): array
@@ -309,12 +358,6 @@ class AdminHookManager extends BaseHook
                 'tab' => 'assistants',
                 'command' => self::MIGRATION_COMMAND,
             ];
-        }
-        if (!$this->usageRegistry->isActive(AgentRuntime::SHOPPING_USAGE)) {
-            $alerts[] = ['level' => 'warning', 'icon' => 'bi-key', 'message' => 'The shopping assistant is inactive: it needs a connection, a model for its range and a monthly budget in the AI settings of Thelia.', 'tab' => 'assistants'];
-        }
-        if (!$this->usageRegistry->isActive(AgentRuntime::MERCHANT_USAGE)) {
-            $alerts[] = ['level' => 'warning', 'icon' => 'bi-key', 'message' => 'The merchant assistant is inactive: it needs a connection and a model for its range in the AI settings of Thelia.', 'tab' => 'assistants'];
         }
         if (!$this->configService->isFrontChatEnabled()) {
             $alerts[] = ['level' => 'info', 'icon' => 'bi-chat-left', 'message' => 'The front shopping assistant is disabled.', 'tab' => 'assistants'];

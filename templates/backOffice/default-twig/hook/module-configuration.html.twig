@@ -24,30 +24,71 @@
     {# ---------------------------------------------------------------- AI: the connection and the budgets are the core's #}
     <div class="card shadow-sm ca-hero mx-auto mb-3" data-testid="ca-hero">
         <div class="card-body p-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-                <div>
-                    <h2 class="h5 mb-1">{{ 'AI connection'|trans({}, 'commerceagents') }}</h2>
-                    <div class="text-muted small">{{ 'The AI key, the models and the budgets are set in the AI settings of Thelia (Configuration, AI). This module only declares what it uses the AI for.'|trans({}, 'commerceagents') }}</div>
+            <div class="row g-2 align-items-start mb-3">
+                <div class="col-12 col-lg">
+                    <h2 class="h5 mb-1">{{ 'Your AI assistants'|trans({}, 'commerceagents') }}</h2>
+                    <div class="text-muted small">{{ 'To work, an assistant needs a connection to an AI service (with its key), a model chosen for its range and, for the one that talks to your visitors, a monthly budget. All of this is set in the AI settings of Thelia (Configuration, AI).'|trans({}, 'commerceagents') }}</div>
                 </div>
-                <button type="button" class="btn btn-outline-secondary" id="ca-gear-btn" aria-expanded="false" aria-controls="ca-settings-panel" data-testid="ca-gear-btn">
-                    <i class="bi bi-gear me-1" aria-hidden="true"></i>{{ 'General settings'|trans({}, 'commerceagents') }}
-                </button>
+                <div class="col-12 col-lg-auto">
+                    <button type="button" class="btn btn-outline-secondary" id="ca-gear-btn" aria-expanded="false" aria-controls="ca-settings-panel" data-testid="ca-gear-btn">
+                        <i class="bi bi-gear me-1" aria-hidden="true"></i>{{ 'General settings'|trans({}, 'commerceagents') }}
+                    </button>
+                </div>
             </div>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0" data-testid="ca-usages">
-                    <tbody>
-                        {% for usage in usages %}
-                            <tr>
-                                <td>{{ usage.label|trans({}, 'commerceagents') }}</td>
-                                <td class="text-end">
-                                    <span class="badge {{ usage.active ? 'text-bg-success' : 'text-bg-secondary' }}" data-testid="ca-usage-status-{{ usage.code }}">
-                                        {{ usage.active ? 'Active'|trans({}, 'commerceagents') : 'Inactive'|trans({}, 'commerceagents') }}
-                                    </span>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div id="ca-readiness" data-testid="ca-readiness">
+                {# The summary says what cannot work yet; an assistant the merchant switched off is not part of it. #}
+                {% if readiness.blocked > 0 %}
+                    <p class="small mb-3 text-warning-emphasis fw-semibold" data-testid="ca-readiness-summary" data-blocked="{{ readiness.blocked }}">
+                        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                        {% if readiness.blocked == 1 %}
+                            {{ 'One assistant out of %total% cannot work yet.'|trans({'%total%': readiness.total}, 'commerceagents') }}
+                        {% else %}
+                            {{ '%count% assistants out of %total% cannot work yet.'|trans({'%count%': readiness.blocked, '%total%': readiness.total}, 'commerceagents') }}
+                        {% endif %}
+                    </p>
+                {% elseif readiness.switched_off == 0 %}
+                    <p class="small mb-3 text-success" data-testid="ca-readiness-summary" data-blocked="0">
+                        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{{ 'All %total% assistants are ready.'|trans({'%total%': readiness.total}, 'commerceagents') }}
+                    </p>
+                {% endif %}
+                <ul class="list-group list-group-flush" data-testid="ca-usages">
+                    {% for item in readiness.items %}
+                        {% set assistantName = item.label|trans({}, 'commerceagents') %}
+                        <li class="list-group-item px-0" data-testid="ca-usage-{{ item.code }}">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-12 col-lg-5">
+                                    <div class="fw-semibold">{{ assistantName }}</div>
+                                    <div class="text-muted small">{{ item.description|trans({}, 'commerceagents') }}</div>
+                                </div>
+                                <div class="col-12 col-sm col-lg-5" data-testid="ca-usage-status-{{ item.code }}" data-state="{{ item.ready ? 'ready' : item.reason }}">
+                                    {% if item.ready %}
+                                        <span class="badge text-bg-success"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{{ 'Ready'|trans({}, 'commerceagents') }}</span>
+                                    {% else %}
+                                        <span class="small">
+                                            {% if item.reason == 'switched_off' %}
+                                                <i class="bi bi-pause-circle text-secondary me-1" aria-hidden="true"></i>
+                                            {% else %}
+                                                <i class="bi bi-exclamation-triangle text-warning me-1" aria-hidden="true"></i>
+                                            {% endif %}
+                                            {% if item.range %}
+                                                {% set rangeName = item.range|trans({}, 'commerceagents') %}
+                                                {{ item.message|trans({'%range%': rangeName}, 'commerceagents') }}
+                                            {% else %}
+                                                {{ item.message|trans({}, 'commerceagents') }}
+                                            {% endif %}
+                                        </span>
+                                    {% endif %}
+                                </div>
+                                {% if not item.ready and item.url %}
+                                    <div class="col-12 col-sm-auto col-lg-2 text-sm-end">
+                                        {% set fixLabel = 'Fix: %assistant%'|trans({'%assistant%': assistantName}, 'commerceagents') %}
+                                        <a class="btn btn-sm btn-primary" href="{{ item.url }}" aria-label="{{ fixLabel }}" data-testid="ca-usage-fix-{{ item.code }}">{{ 'Fix'|trans({}, 'commerceagents') }}</a>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
             </div>
         </div>
     </div>
