@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CommerceAgents\Tests\Service\Run;
 
 use CommerceAgents\Model\AgentDefinition;
+use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
 use CommerceAgents\Service\Approval\ToolApprovals;
@@ -158,6 +159,22 @@ class AgentRunQueueTest extends IntegrationTestCase
         $this->leaveAt($cart, $now->modify('+1 day'));
 
         self::assertContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+2 days'))));
+    }
+
+    /** Its mission names a delay: without the age of the cart, the agent cannot tell it has passed and writes nothing. */
+    public function testTheAgentIsToldHowLongTheCartHasBeenLeft(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-50 hours'));
+
+        $contexts = array_map(static fn (AgentRun $run): array => json_decode((string) $run->getContext(), true), $this->queue->enqueueDueAbandonedCartRuns($now));
+        $context = array_column($contexts, null, 'cart_id')[$cart->getId()];
+
+        self::assertSame($now->modify('-50 hours')->format(\DATE_ATOM), $context['cart_last_changed_at']);
+        self::assertSame(50, $context['hours_since_last_change']);
+        self::assertSame(2, $context['delay_hours_set_by_merchant']);
+        self::assertTrue($context['abandonment_delay_reached']);
     }
 
     public function testACartSavedAgainWithTheSameContentIsNotChasedAgain(): void
@@ -411,7 +428,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * @return \CommerceAgents\Model\AgentRun[]
+     * @return AgentRun[]
      */
     private function chaseAgain(AgentTrigger $trigger, \DateTimeImmutable $now): array
     {
@@ -421,7 +438,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * @param \CommerceAgents\Model\AgentRun[] $runs
+     * @param AgentRun[] $runs
      *
      * @return list<int>
      */
@@ -434,7 +451,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * @param \CommerceAgents\Model\AgentRun[] $runs
+     * @param AgentRun[] $runs
      *
      * @return array<string, mixed>
      */
@@ -451,7 +468,7 @@ class AgentRunQueueTest extends IntegrationTestCase
     }
 
     /**
-     * @param \CommerceAgents\Model\AgentRun[] $runs
+     * @param AgentRun[] $runs
      *
      * @return list<int>
      */

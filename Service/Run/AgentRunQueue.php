@@ -211,7 +211,7 @@ final readonly class AgentRunQueue
 
                 $run = $this->enqueue(
                     $trigger->getAgentDefinition(),
-                    ['trigger' => AgentTriggerType::ABANDONED_CART] + $this->abandonedCartContext($cart),
+                    ['trigger' => AgentTriggerType::ABANDONED_CART] + $this->abandonedCartContext($cart, $now, $delayHours),
                     $trigger,
                     $cartKey.':'.$now->format('Ymd'),
                 );
@@ -356,9 +356,9 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * @return array{cart_id: int, customer_id: int, cart_items: list<array{product_id: int, title: string, quantity: int}>}
+     * @return array{cart_id: int, customer_id: int, cart_items: list<array{product_id: int, title: string, quantity: int}>, cart_last_changed_at: string, hours_since_last_change: int, delay_hours_set_by_merchant: int, abandonment_delay_reached: true}
      */
-    private function abandonedCartContext(Cart $cart): array
+    private function abandonedCartContext(Cart $cart, \DateTimeImmutable $now, int $delayHours): array
     {
         $locale = $this->localeResolver->forAgentRun();
 
@@ -377,6 +377,13 @@ final readonly class AgentRunQueue
             // customer attached: this is never null here.
             'customer_id' => (int) $cart->getCustomerId(),
             'cart_items' => $items,
+            // The mission of the agent names a delay ("more than 24 hours") and no tool returns a cart: without
+            // its age, the model cannot tell that the delay has passed and proposes nothing.
+            'cart_last_changed_at' => $cart->getUpdatedAt()->format(\DATE_ATOM),
+            'hours_since_last_change' => intdiv($now->getTimestamp() - $cart->getUpdatedAt()->getTimestamp(), 3600),
+            // The merchant may set another delay than the one written in the mission.
+            'delay_hours_set_by_merchant' => $delayHours,
+            'abandonment_delay_reached' => true,
         ];
     }
 
