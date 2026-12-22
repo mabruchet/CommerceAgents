@@ -314,7 +314,7 @@ final readonly class SkillCatalog
      * activated skill from the real `agent_definition`/`agent_trigger` rows,
      * never from the preset defaults -- those only seeded the row once at
      * {@see self::activate()} time. `null` for the protected conversational
-     * copilot (no guided edit button, spec signalement n°3) and for a skill
+     * copilot (no guided edit button) and for a skill
      * that was never activated (no row to read settings from -- `editUrl`
      * stays null too in that case, so the template never renders the button).
      *
