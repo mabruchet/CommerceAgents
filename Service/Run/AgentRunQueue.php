@@ -9,6 +9,7 @@ use CommerceAgents\Model\AgentRun;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
 use CommerceAgents\Model\AgentTriggerQuery;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use Propel\Runtime\ActiveQuery\Criteria;
 use Propel\Runtime\Exception\PropelException;
@@ -27,11 +28,14 @@ final readonly class AgentRunQueue
     public const STATUS_FAILED = 'failed';
     public const STATUS_SKIPPED_BUDGET = 'skipped_budget';
 
+    private const ABANDONED_CART_KEY_PREFIX = 'cart-reminder:';
+
     public function __construct(
         private LoggerInterface $logger,
         private AbandonedCartFinder $abandonedCartFinder,
         private LowStockFinder $lowStockFinder,
         private AssistantLocaleResolver $localeResolver,
+        private ToolApprovals $approvals,
     ) {
     }
 
@@ -168,9 +172,9 @@ final readonly class AgentRunQueue
     /**
      * Business-cron trigger: no native Thelia
      * event fires for an abandoned cart, so the schedule itself runs the
-     * detection query — one queued run per cart still found abandoned,
-     * deduplicated per day so a cart that stays abandoned is not spammed at
-     * every drain.
+     * detection query — one queued run per cart found abandoned, and one
+     * only for as long as its content stays the same: a reminder sent every
+     * day would be a persistent solicitation.
      *
      * The queued context carries the real `customer_id` and `cart_items`
      * resolved from the cart right here: the catalogue has no tool
@@ -193,8 +197,15 @@ final readonly class AgentRunQueue
         foreach ($this->dueTriggers(AgentTriggerType::ABANDONED_CART, $now) as $trigger) {
             $delayHours = TriggerConditions::intOption($trigger->getConditions(), 'delay_hours', AbandonedCartFinder::DEFAULT_DELAY_HOURS);
 
+            $chasedCartKeys = $this->chasedCartKeys($trigger->getAgentDefinitionId());
+
             foreach ($this->abandonedCartFinder->find($delayHours, $now) as $cart) {
                 if (!TriggerConditions::matches($trigger->getConditions(), ['amount' => $cart->getTotalAmount()])) {
+                    continue;
+                }
+
+                $cartKey = self::abandonedCartKey($cart);
+                if (isset($chasedCartKeys[$cartKey])) {
                     continue;
                 }
 
@@ -202,10 +213,11 @@ final readonly class AgentRunQueue
                     $trigger->getAgentDefinition(),
                     ['trigger' => AgentTriggerType::ABANDONED_CART] + $this->abandonedCartContext($cart),
                     $trigger,
-                    \sprintf('abandoned_cart:%d:%d:%s', $trigger->getId(), $cart->getId(), $now->format('Ymd')),
+                    $cartKey.':'.$now->format('Ymd'),
                 );
                 if ($run !== null) {
                     $runs[] = $run;
+                    $chasedCartKeys[$cartKey] = true;
                 }
             }
 
@@ -294,6 +306,53 @@ final readonly class AgentRunQueue
             ->endUse()
             ->find()
             ->getData();
+    }
+
+    /**
+     * The customer and what the cart holds, neither the cart id nor its date: the core copies the cart when the
+     * customer signs in and saves it again on a new discount or currency, and none of that is the customer
+     * changing the cart. The lines a promotion offers are left out for the same reason.
+     */
+    private static function abandonedCartKey(Cart $cart): string
+    {
+        $lines = [];
+        foreach ($cart->getCartItems() as $cartItem) {
+            if (1 !== (int) $cartItem->getIsOffered()) {
+                $lines[] = $cartItem->getProductSaleElementsId().':'.(float) $cartItem->getQuantity();
+            }
+        }
+        sort($lines);
+
+        return self::ABANDONED_CART_KEY_PREFIX.$cart->getCustomerId().':'.sha1(implode('|', $lines));
+    }
+
+    /**
+     * The keys of the carts this agent already chased. A run that ended before proposing anything (failure, spent
+     * budget) does not count: the cart is tried again the next day.
+     *
+     * @return array<string, true>
+     */
+    private function chasedCartKeys(int $agentDefinitionId): array
+    {
+        $runs = AgentRunQuery::create()
+            ->filterByAgentDefinitionId($agentDefinitionId)
+            ->filterByDedupKey(self::ABANDONED_CART_KEY_PREFIX.'%', Criteria::LIKE)
+            ->select(['Id', 'DedupKey', 'Status'])
+            ->find()
+            ->toArray();
+
+        $unfinished = array_filter($runs, static fn (array $run): bool => \in_array($run['Status'], [self::STATUS_FAILED, self::STATUS_SKIPPED_BUDGET], true));
+        $withProposal = array_flip($this->approvals->runsWithProposal(array_map(\intval(...), array_column($unfinished, 'Id'))));
+
+        $keys = [];
+        foreach ($runs as $index => $run) {
+            if (!isset($unfinished[$index]) || isset($withProposal[(int) $run['Id']])) {
+                // The key ends with the day of the run.
+                $keys[substr($run['DedupKey'], 0, (int) strrpos($run['DedupKey'], ':'))] = true;
+            }
+        }
+
+        return $keys;
     }
 
     /**

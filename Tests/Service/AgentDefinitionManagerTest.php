@@ -7,6 +7,7 @@ namespace CommerceAgents\Tests\Service;
 use CommerceAgents\Model\AgentTriggerQuery;
 use CommerceAgents\Service\ActingAdminRecorder;
 use CommerceAgents\Service\AgentDefinitionManager;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
@@ -41,6 +42,7 @@ class AgentDefinitionManagerTest extends IntegrationTestCase
                 new AbandonedCartFinder(),
                 new LowStockFinder(),
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
+                new ToolApprovals(),
             ),
             new NullLogger(),
             new ActingAdminRecorder($this->getService(SecurityContext::class)),

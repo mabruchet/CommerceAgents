@@ -8,6 +8,7 @@ use CommerceAgents\EventListener\AgentTriggerSubscriber;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
@@ -43,6 +44,7 @@ class AgentTriggerSubscriberTest extends ActionIntegrationTestCase
             new AbandonedCartFinder(),
             new LowStockFinder(),
             new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
+            new ToolApprovals(),
         );
         $this->subscriber = new AgentTriggerSubscriber($queue);
     }

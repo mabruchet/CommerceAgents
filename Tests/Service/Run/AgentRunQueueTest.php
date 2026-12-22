@@ -7,13 +7,17 @@ namespace CommerceAgents\Tests\Service\Run;
 use CommerceAgents\Model\AgentDefinition;
 use CommerceAgents\Model\AgentRunQuery;
 use CommerceAgents\Model\AgentTrigger;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Locale\AssistantLocaleResolver;
 use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\AgentTriggerType;
 use CommerceAgents\Service\Run\LowStockFinder;
+use CommerceAgents\Tests\Support\ApprovalRows;
 use CommerceAgents\Tests\Support\FakeSiteDefaultLocaleProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
+use Thelia\Model\CartItemQuery;
 use Thelia\Test\FixtureFactory;
 use Thelia\Test\IntegrationTestCase;
 
@@ -38,6 +42,7 @@ class AgentRunQueueTest extends IntegrationTestCase
             new AbandonedCartFinder(),
             new LowStockFinder(),
             new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
+            new ToolApprovals(),
         );
         $this->factory = $this->createFixtureFactory();
     }
@@ -112,6 +117,111 @@ class AgentRunQueueTest extends IntegrationTestCase
         $runs = $this->queue->enqueueDueAbandonedCartRuns($now);
 
         self::assertContains($cart->getId(), $this->cartIdsFrom($runs));
+    }
+
+    public function testACartIsChasedOnceAndNotAgainOnTheFollowingDays(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+
+        self::assertContains($cart->getId(), $this->cartIdsFrom($this->queue->enqueueDueAbandonedCartRuns($now)));
+
+        foreach (['+1 day', '+2 days', '+30 days'] as $later) {
+            self::assertNotContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify($later))), $later);
+        }
+    }
+
+    public function testSavingTheTriggersOfTheAgentAgainDoesNotChaseTheSameCartTwice(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        $this->queue->enqueueDueAbandonedCartRuns($now);
+
+        $agent = $trigger->getAgentDefinition();
+        $trigger->delete($this->getPropelConnection());
+        $tomorrow = $now->modify('+1 day');
+        $this->createTrigger($agent, AgentTriggerType::ABANDONED_CART, conditions: '{"delay_hours": 2}', nextRunAt: $tomorrow);
+
+        self::assertNotContains($cart->getId(), $this->cartIdsFrom($this->queue->enqueueDueAbandonedCartRuns($tomorrow)));
+    }
+
+    public function testACartTheCustomerChangedIsChasedAgain(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        $this->queue->enqueueDueAbandonedCartRuns($now);
+
+        CartItemQuery::create()->filterByCartId($cart->getId())->findOne()->setQuantity(2)->save($this->getPropelConnection());
+        $this->leaveAt($cart, $now->modify('+1 day'));
+
+        self::assertContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+2 days'))));
+    }
+
+    public function testACartSavedAgainWithTheSameContentIsNotChasedAgain(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        $this->queue->enqueueDueAbandonedCartRuns($now);
+
+        $this->leaveAt($cart, $now->modify('+1 day'));
+
+        self::assertNotContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+2 days'))));
+    }
+
+    public function testTheCopyOfTheCartMadeWhenTheCustomerSignsInIsNotChasedAgain(): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        $this->queue->enqueueDueAbandonedCartRuns($now);
+
+        $line = CartItemQuery::create()->filterByCartId($cart->getId())->findOne();
+        $copy = $this->factory->cart($cart->getCustomer());
+        $this->factory->cartItem($copy, $line->getProduct(), $line->getProductSaleElements());
+        $cart->delete($this->getPropelConnection());
+        $this->leaveAt($copy, $now->modify('+1 day'));
+
+        self::assertNotContains($copy->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+2 days'))));
+    }
+
+    #[DataProvider('runsThatWroteToNobody')]
+    public function testARunThatStoppedAfterProposingItsEmailIsNotTriedAgain(string $status): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        foreach ($this->queue->enqueueDueAbandonedCartRuns($now) as $run) {
+            $run->setStatus($status)->save($this->getPropelConnection());
+            ApprovalRows::create('commerceagents_send_email_to_customer', 'customer:'.$cart->getCustomerId(), correlationId: ToolApprovals::runCorrelation($run->getId()));
+        }
+
+        self::assertNotContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+1 day'))));
+    }
+
+    #[DataProvider('runsThatWroteToNobody')]
+    public function testARunThatDidNotHappenIsTriedAgainTheNextDay(string $status): void
+    {
+        $now = new \DateTimeImmutable('2026-09-15 10:00:00');
+        $trigger = $this->abandonedCartTrigger($now);
+        $cart = $this->abandonedCart($now->modify('-3 hours'));
+        foreach ($this->queue->enqueueDueAbandonedCartRuns($now) as $run) {
+            $run->setStatus($status)->save($this->getPropelConnection());
+        }
+
+        self::assertNotContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+1 hour'))), 'not on the same day');
+        self::assertContains($cart->getId(), $this->cartIdsFrom($this->chaseAgain($trigger, $now->modify('+1 day'))));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function runsThatWroteToNobody(): array
+    {
+        return ['failed' => [AgentRunQueue::STATUS_FAILED], 'no budget' => [AgentRunQueue::STATUS_SKIPPED_BUDGET]];
     }
 
     /**
@@ -277,6 +387,37 @@ class AgentRunQueueTest extends IntegrationTestCase
         $trigger->reload();
         self::assertEquals($now, $trigger->getLastRunAt());
         self::assertGreaterThan($now, $trigger->getNextRunAt());
+    }
+
+    private function abandonedCartTrigger(\DateTimeImmutable $now): AgentTrigger
+    {
+        return $this->createTrigger($this->createAgentDefinition(), AgentTriggerType::ABANDONED_CART, conditions: '{"delay_hours": 2}', nextRunAt: $now);
+    }
+
+    private function abandonedCart(\DateTimeImmutable $leftAt): \Thelia\Model\Cart
+    {
+        $cart = $this->factory->cart($this->factory->customer($this->factory->customerTitle()));
+        $product = $this->factory->product($this->factory->category(), $this->factory->taxRule(), $this->factory->currency());
+        $this->factory->cartItem($cart, $product);
+        $this->leaveAt($cart, $leftAt);
+
+        return $cart;
+    }
+
+    private function leaveAt(\Thelia\Model\Cart $cart, \DateTimeImmutable $leftAt): void
+    {
+        $cart->clearCartItems();
+        $cart->setUpdatedAt(\DateTime::createFromImmutable($leftAt))->save($this->getPropelConnection());
+    }
+
+    /**
+     * @return \CommerceAgents\Model\AgentRun[]
+     */
+    private function chaseAgain(AgentTrigger $trigger, \DateTimeImmutable $now): array
+    {
+        $trigger->setNextRunAt(\DateTime::createFromImmutable($now))->save($this->getPropelConnection());
+
+        return $this->queue->enqueueDueAbandonedCartRuns($now);
     }
 
     /**

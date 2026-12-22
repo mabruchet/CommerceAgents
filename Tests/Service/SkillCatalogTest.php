@@ -51,6 +51,7 @@ class SkillCatalogTest extends IntegrationTestCase
                 new AbandonedCartFinder(),
                 new LowStockFinder(),
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
+                new ToolApprovals(),
             ),
             new NullLogger(),
             new ActingAdminRecorder($this->getService(SecurityContext::class)),

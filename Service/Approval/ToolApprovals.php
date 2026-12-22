@@ -67,6 +67,27 @@ final readonly class ToolApprovals
     }
 
     /**
+     * @param list<int> $runIds
+     *
+     * @return list<int> those of these runs that proposed something, whatever was decided since
+     */
+    public function runsWithProposal(array $runIds): array
+    {
+        if ([] === $runIds) {
+            return [];
+        }
+
+        $correlations = $this->ofModule()
+            ->filterByCorrelationId(array_map(self::runCorrelation(...), $runIds), Criteria::IN)
+            ->select('CorrelationId')
+            ->distinct()
+            ->find()
+            ->getData();
+
+        return array_values(array_filter(array_map(self::runIdOf(...), $correlations), static fn (?int $id): bool => null !== $id));
+    }
+
+    /**
      * @param list<string> $toolNames
      *
      * @return list<ToolApprovalEntry> newest first

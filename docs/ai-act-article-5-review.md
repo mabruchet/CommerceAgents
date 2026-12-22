@@ -1,7 +1,7 @@
 # Review of the proactive messages against AI Act article 5 and directive 2005/29/EC
 
-Scope: every proactive message of the shopping assistant and every tone instruction shipped with the agent presets.
-Reviewed on the code of this branch. No browser run, no model call: the texts below are fixed texts of the module.
+Scope: every proactive message of the shopping assistant, the e-mails the agents propose to customers on their own, and every tone instruction shipped with the agent presets.
+Reviewed on the code. No browser run, no model call: the messages of the storefront are fixed texts of the module; for the e-mails, which the model writes, the instruction is reviewed.
 
 Reference read: Commission Guidelines on prohibited artificial intelligence practices, section 3 (article 5(1)(a) and (b)), in the version
 C(2025) 5052 final of 29 July 2025 (the version found online; C(2025) 884 of 4 February 2025 was not consulted).
@@ -15,9 +15,9 @@ Paragraphs used:
 - (127) to (129): lawful persuasion is transparent, gives accurate information and respects autonomy; manipulation is covert and exploits biases.
 - (133), (136): common commercial practices such as advertising are not harmful "in themselves"; the prohibitions line up with the directive 2005/29/EC.
 
-Directive 2005/29/EC, annex I, points cited below: 7 ("falsely stating that a product will only be available for a very limited time ... in order to elicit an immediate decision"), 18 ("passing on materially inaccurate information on market conditions ... with the aim of inducing the consumer to acquire the product at conditions less favourable").
+Directive 2005/29/EC, annex I, points cited below: 7 ("falsely stating that a product will only be available for a very limited time ... in order to elicit an immediate decision"), 18 ("passing on materially inaccurate information on market conditions ... with the aim of inducing the consumer to acquire the product at conditions less favourable"), 26 (persistent and unwanted solicitations by telephone, fax, e-mail or other remote media).
 
-## Safeguards that apply to every message
+## Safeguards that apply to every message of the storefront
 
 - Each text is fixed and written in the module translations (`I18n/`); the model never writes a proactive message.
 - Figures come from live data (stock, coupon rows, cart). No text states a number that was not read at that moment.
@@ -40,6 +40,20 @@ Article 5(1)(a) = harmful manipulation, 5(1)(b) = exploitation of vulnerabilitie
 | Hesitation (cart) | Second visit of the cart page without ordering (`chat-widget.js:19,1037`); same resolver | "Any question about this product? Feel free to ask me your questions." / "Une question sur ce produit ? N'hésitez pas à me poser vos questions." | The session cart (item count) only | Defect found: with an empty cart the message still appeared, because the resolver did not check the cart and the cart-visit counter does not look at its content. A message that refers to a product that is not there is misleading. | The resolver now returns nothing when no product is named and the cart is empty (`HesitationScenarioResolver.php:50`), with a test. |
 | Abandoned cart (session) | Cart idle after the last addition, in the same session (`chat-widget.js:1128`); `Agent/Proactive/Scenario/AbandonedCartScenarioResolver.php:51` | "Your cart is still waiting for you (2 item(s)). You can complete your order whenever you're ready." / "Votre panier vous attend toujours (2 article(s)). Vous pouvez finaliser votre commande quand vous voulez." | Cart item count, whether policy pages exist | 5(1)(a): no. The invitation says "whenever you're ready", the opposite of pressure. Directive: no annex I point. | Text moved to translations. |
 
+## E-mails an agent proposes on its own
+
+These two agents are created by the merchant from a preset. The model writes the e-mail; an administrator reads and approves each one before it leaves (`SendCustomerEmailTool`), and the notice of article 50 is added to it.
+
+| Agent | Trigger | Instruction given to the model | Data used | Verdict | Correction made |
+|---|---|---|---|---|---|
+| Abandoned cart relaunch | A cart with a known customer, untouched for 24 hours by default, without an order (`Service/Run/AbandonedCartFinder.php`) | "... un e-mail chaleureux et bref qui lui rappelle son panier, sans le presser" (three tones, see below) | Cart lines, customer profile | Directive: was a risk, annex I point 26. The same cart queued a new e-mail proposal every day, for as long as it stayed abandoned; each message was acceptable alone, the series was not. | A cart is chased once per agent, and again only when its products or quantities have changed (`AgentRunQueue::abandonedCartKey()`). |
+| Welcome new customers | Creation of an account, once per customer (`EventListener/AgentTriggerSubscriber.php`) | "... un e-mail de bienvenue chaleureux et court, présente la boutique en deux mots, et donne-lui envie de découvrir le catalogue" | Customer profile | 5(1)(a): no. An open invitation, no deadline and no offer. 5(1)(b): no, no vulnerability targeted. Directive: no annex I point. | None. |
+
+## Messages that follow each other
+
+- On the storefront: two messages at most per session by default, 90 seconds apart, never the same scenario twice, and none after a dismissal (`Service/ProactiveGuard.php`). The merchant can raise the number of messages (`max_proactive_prompts`); no upper bound is enforced.
+- Between the storefront and the e-mails: nothing links the two. A customer reminded of the cart during the visit can receive an e-mail about the same cart later, one per "abandoned cart" agent the merchant has created.
+
 ## Tone instructions and prompts
 
 | Item | Where | Wording | Verdict | Correction made |
@@ -54,3 +68,4 @@ Article 5(1)(a) = harmful manipulation, 5(1)(b) = exploitation of vulnerabilitie
 - The wording the model produces in a conversation (the shopping assistant answers freely); only the prompt can be reviewed here.
 - Merchant-written coupon titles and descriptions: they are shown as written.
 - The currency symbol of the tier bar is fixed to the euro sign in `Service/CartCouponScenarioResolver.php` (existing behaviour, unrelated to article 5).
+- The consent of the recipient to commercial e-mails (directive 2002/58/EC, article 13): the two agents above do not check it and their e-mails carry no unsubscribe link. The administrator who approves an e-mail has to make sure of it.
