@@ -9,6 +9,7 @@ use CommerceAgents\Agent\AgentRuntime;
 use CommerceAgents\Agent\Ai\AiFailure;
 use CommerceAgents\Agent\Tool\ToolContext;
 use CommerceAgents\Model\AgentConversation;
+use CommerceAgents\Service\Approval\ToolApprovals;
 use CommerceAgents\Service\Suggestion\QuickReplySuggestionResolver;
 use CommerceAgents\Service\Suggestion\Suggestion;
 use Psr\Log\LoggerInterface;
@@ -65,7 +66,7 @@ final readonly class ChatStreamer
             $toolCalls = [];
 
             try {
-                foreach ($this->runtime->runTurn($history, $system, $toolContext, $usageId, 'commerceagents.conversation.'.$conversation->getId(), $actor) as $event) {
+                foreach ($this->runtime->runTurn($history, $system, $toolContext, $usageId, ToolApprovals::conversationCorrelation($conversation->getId()), $actor) as $event) {
                     if ($event->type === AgentEvent::TEXT_DELTA) {
                         $assistantText .= $event->payload['text'];
                     } elseif ($event->type === AgentEvent::USAGE) {
