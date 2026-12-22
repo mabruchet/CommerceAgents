@@ -35,7 +35,7 @@ php Thelia cache:clear
 
 Activation creates the module's tables (see **Database** below). Upgrades run the SQL files in `Config/update/`.
 
-Then set up an AI connection in the AI settings of Thelia (key, model for the "fast" and "standard" ranges) and give the shopping assistant a monthly budget: a public usage without a budget stays inactive. The front widget and both assistants stay silent until they can work; **Modules › CommerceAgents › Configure** lists each one with what it still needs (see [Setting up the AI](#setting-up-the-ai)).
+Then set up an AI connection in the AI settings of Thelia (key, model for the "fast" and "standard" ranges) and give the shopping assistant a monthly budget: a public usage without a budget stays inactive. The front widget is not on the page and both assistants stay silent until they can work; **Modules › CommerceAgents › Configure** lists each one with what it still needs (see [Setting up the AI](#setting-up-the-ai)).
 
 > **⚠️ `module:refresh` is not just an install step: run it on every release too.** `php Thelia module:refresh` is what makes Thelia re-read `Config/module.xml` and update the `module.version` row in the database. A deploy that updates the module's code **without** also running `module:refresh` leaves the back office reporting the *old* version indefinitely, and the files of `Config/update/` are not applied. Treat it as a mandatory step of **every** deploy that updates this module's code:
 >
