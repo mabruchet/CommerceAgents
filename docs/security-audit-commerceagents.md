@@ -88,7 +88,7 @@ Mesurées sur le module seul, contre le cœur 3.3 (couche IA comprise).
 | Tests du module `Comment` absent | 12 sautés avec la raison « The Comment module is not installed. », 0 échec |
 | PHP-CS-Fixer (règles du dépôt Thelia, sans la règle d'en-tête de licence que le module n'a jamais portée) | 0 écart sur 370 fichiers |
 | PHPStan niveau 0 | 0 erreur |
-| PHPStan niveau 6 (`phpstan.neon.dist` du module, sans baseline ni `ignoreErrors`) | 0 erreur |
+| PHPStan niveau 6 (`phpstan.neon.dist` du module ; la baseline ne couvre que le module `Comment`, optionnel) | 0 erreur |
 
 ## Limites et prérequis d'exploitation
 

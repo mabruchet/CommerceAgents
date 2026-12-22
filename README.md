@@ -12,7 +12,7 @@ Inspired by the [anthropics/commerce-agents](https://github.com/anthropics/comme
 
 ## Requirements
 
-- Thelia 3.0 with the `default-twig` back-office theme (the merchant pages extend its layout and use its repositories)
+- Thelia 3.3 or later with the `default-twig` back-office theme (the merchant pages extend its layout and use its repositories)
 - PHP 8.3 or later
 - A connection to an AI provider in the AI settings of Thelia, with a model assigned to the "fast" and "standard" ranges
 - The core **Comment** module, **activated before CommerceAgents** (see [Installation](#installation) below) — it is not part of the module set `bin/install` activates by default on a fresh Thelia install, so this is a manual step
@@ -379,7 +379,8 @@ If you ever need to *prove* the schema matches the code (not just trust the vers
 ```bash
 vendor/bin/phpunit                                   # module test suite
 node --test local/modules/CommerceAgents/Tests/js    # JavaScript tests
-vendor/bin/phpstan analyse -c local/modules/CommerceAgents/phpstan.neon.dist --memory-limit=-1   # level 6, 0 error expected
+APP_ENV=test vendor/bin/phpstan analyse -c local/modules/CommerceAgents/phpstan.neon.dist --memory-limit=-1   # level 6, 0 error expected
+vendor/bin/php-cs-fixer check --config=local/modules/CommerceAgents/.php-cs-fixer.dist.php      # coding style, 0 file expected
 php Thelia cache:clear                               # after adding a hook, tool or command
 ```
 

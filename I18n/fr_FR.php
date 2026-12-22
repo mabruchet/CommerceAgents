@@ -451,7 +451,7 @@ return [
     'AI is turned off for the whole shop.' => 'L\'IA est désactivée pour toute la boutique.',
     'You switched this assistant off.' => 'Vous avez coupé cet assistant.',
     'No connection to an AI service is set up yet.' => 'Aucune connexion à un service d\'IA n\'est encore configurée.',
-    'No model is chosen yet for the "%range%" range.' => 'Aucun modèle n\'est encore choisi pour la gamme « %range% ».',
+    'No model is chosen yet for the "%range%" range.' => "Aucun modèle n'est encore choisi pour la gamme «\u{a0}%range%\u{a0}».",
     'The connection to the AI service failed its last test.' => 'La connexion au service d\'IA a échoué à son dernier test.',
     'No monthly budget is set: visitors cannot use this assistant until it has one.' => 'Aucun budget mensuel n\'est défini : les visiteurs ne peuvent pas utiliser cet assistant tant qu\'il n\'en a pas.',
     'Ready' => 'Prêt',
