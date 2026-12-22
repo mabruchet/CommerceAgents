@@ -456,7 +456,8 @@ class AgentRunQueueTest extends IntegrationTestCase
 
     public function testAPassClosesARunItsProcessLeftRunningThenTriesTheCartAgain(): void
     {
-        $now = new \DateTimeImmutable();
+        // Whole seconds: MySQL rounds a fraction up, which would set the trigger due after the pass that stored it.
+        $now = new \DateTimeImmutable(date('Y-m-d H:i:s'));
         $yesterday = $now->modify('-1 day');
         $trigger = $this->abandonedCartTrigger($yesterday);
         $this->abandonedCart($yesterday->modify('-3 hours'));
