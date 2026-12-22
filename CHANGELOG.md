@@ -9,7 +9,11 @@ Release notes of the `CommerceAgents` module. `README.md` describes how the modu
 - The "Abandoned cart relaunch" agent proposes one e-mail per abandoned cart. It proposed a new one every day for as long as the cart stayed abandoned. The customer is reminded again only when the content of the cart has changed; a run that failed or was stopped by the budget before proposing anything is tried again the next day. After the update, a cart already chased by an earlier version can be proposed one last time.
 - The same agent is told when the cart was last changed. Its mission names a delay of 24 hours that it had no way to check, so it could end its run without proposing any e-mail.
 - The chat of the storefront is on the page only when the configuration page of the module says the assistant is ready: it was shown without a connection, a model or a monthly budget, and could only reply that it was not available. A budget spent during the month still lets it show. With the shared page cache, the change shows once the cached pages expire.
-- The answers of the chat when the AI refuses or fails, and the errors of the coupon and newsletter cards, are written in the language of the reader. The "Stuck orders" and "Product sheet audit" presets are translated.
+- The answers of the chat when the AI refuses or fails, and the errors of the coupon and newsletter cards, are written in the language of the reader.
+
+### Removed
+
+- The "Stuck orders" and "Product sheet audit" presets, from the agent wizard and from the skills library. The agents have no tool that lists the orders, nor one that reads the descriptions of the products, so neither could do what it announced. An agent already created from one of them stays in place and can be edited, disabled or deleted.
 
 ### Changed
 

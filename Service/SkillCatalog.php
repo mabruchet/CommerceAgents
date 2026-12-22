@@ -40,8 +40,6 @@ final readonly class SkillCatalog
         AgentPresets::STOCK_WATCH_RESTOCK => ['labelKey' => 'Skill: Low stock and restock', 'icon' => 'bi-box-seam', 'color' => 'danger'],
         AgentDefinitionSeeder::MERCHANT_CODE => ['labelKey' => 'Skill: Conversational copilot', 'icon' => 'bi-chat-dots', 'color' => 'primary'],
         AgentPresets::CART_ABANDONED => ['labelKey' => 'Skill: Abandoned cart relaunch', 'icon' => 'bi-cart-x', 'color' => 'success'],
-        AgentPresets::STUCK_ORDERS_WATCH => ['labelKey' => 'Skill: Stuck orders', 'icon' => 'bi-hourglass-split', 'color' => 'warning'],
-        AgentPresets::PRODUCT_SHEET_AUDIT => ['labelKey' => 'Skill: Product sheet audit', 'icon' => 'bi-card-checklist', 'color' => 'info'],
     ];
 
     /**
