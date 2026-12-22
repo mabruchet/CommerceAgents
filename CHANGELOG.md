@@ -2,6 +2,18 @@
 
 Release notes of the `CommerceAgents` module. `README.md` describes how the module works; this file records what changed and when.
 
+## 0.5.2 — one reminder per abandoned cart, quality gates
+
+### Fixed
+
+- The "Abandoned cart relaunch" agent proposes one e-mail per abandoned cart. It proposed a new one every day for as long as the cart stayed abandoned. The customer is reminded again only when the content of the cart has changed; a run that failed or was stopped by the budget before proposing anything is tried again the next day. After the update, a cart already chased by an earlier version can be proposed one last time.
+
+### Changed
+
+- `composer.json` requires `thelia/core` `^3.3`, the version `Config/module.xml` already asked for: Composer refuses the module on an older Thelia instead of letting the activation fail.
+- The review of the proactive messages (`docs/ai-act-article-5-review.md`) covers the e-mails proposed by the agents and the messages that follow each other.
+- The CI of the module checks the coding style (`.php-cs-fixer.dist.php`) and runs PHPStan at level 6 (`phpstan.neon.dist`), in addition to the shared module CI.
+
 ## 0.5.1 — the configuration page says what each assistant is missing
 
 ### Changed
