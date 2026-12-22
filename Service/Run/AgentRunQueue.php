@@ -15,6 +15,7 @@ use Propel\Runtime\ActiveQuery\Criteria;
 use Propel\Runtime\Exception\PropelException;
 use Psr\Log\LoggerInterface;
 use Thelia\Model\Cart;
+use Thelia\Model\OrderQuery;
 
 /**
  * Inserts and lists the pending agent_run rows. Execution never happens here:
@@ -27,6 +28,14 @@ final readonly class AgentRunQueue
     public const STATUS_DONE = 'done';
     public const STATUS_FAILED = 'failed';
     public const STATUS_SKIPPED_BUDGET = 'skipped_budget';
+    public const STATUS_SKIPPED_CONSENT = 'skipped_consent';
+    public const STATUS_SKIPPED_CAP = 'skipped_cap';
+
+    /** Key of the run context: the run is left in the queue until that date. */
+    public const CONTEXT_NOT_BEFORE = 'not_before';
+
+    /** Key of the run context: the daily cap applied when the run starts, for a run that needs the consent. */
+    public const CONTEXT_DAILY_CAP = 'max_per_day';
 
     private const ABANDONED_CART_KEY_PREFIX = 'cart-reminder:';
 
@@ -42,13 +51,15 @@ final readonly class AgentRunQueue
     /**
      * Queues one run. Returns null when an identical dedup_key is already
      * queued or executed for this agent (idempotent triggers), or when the
-     * trigger's daily proposal cap is already reached today.
+     * trigger's daily proposal cap is already reached today. A trigger that
+     * requires the newsletter consent is capped when its runs start instead:
+     * nobody knows yet who will have subscribed.
      *
      * @param array<string, mixed> $context trigger context persisted as JSON on the run
      */
     public function enqueue(AgentDefinition $definition, array $context = [], ?AgentTrigger $trigger = null, ?string $dedupKey = null): ?AgentRun
     {
-        if ($trigger !== null && $this->dailyCapReached($trigger)) {
+        if ($trigger !== null && !self::requiresNewsletter($trigger->getConditions()) && $this->dailyCapReached($trigger)) {
             $this->logger->info('[commerce-agents] run skipped: daily proposal cap reached', [
                 'agent' => $definition->getCode(),
                 'trigger_id' => $trigger->getId(),
@@ -112,7 +123,7 @@ final readonly class AgentRunQueue
      *
      * @return AgentRun[] the newly queued runs
      */
-    public function enqueueForEvent(string $eventName, string $dedupKey, array $conditionContext = [], array $runContext = []): array
+    public function enqueueForEvent(string $eventName, string $dedupKey, array $conditionContext = [], array $runContext = [], \DateTimeImmutable $now = new \DateTimeImmutable()): array
     {
         $triggers = AgentTriggerQuery::create()
             ->filterByType(AgentTriggerType::EVENT)
@@ -131,7 +142,7 @@ final readonly class AgentRunQueue
 
             $run = $this->enqueue(
                 $trigger->getAgentDefinition(),
-                ['trigger' => AgentTriggerType::EVENT, 'event_name' => $eventName] + $runContext,
+                ['trigger' => AgentTriggerType::EVENT, 'event_name' => $eventName] + $runContext + self::startConditions($trigger->getConditions(), $now),
                 $trigger,
                 $dedupKey,
             );
@@ -172,9 +183,10 @@ final readonly class AgentRunQueue
     /**
      * Business-cron trigger: no native Thelia
      * event fires for an abandoned cart, so the schedule itself runs the
-     * detection query — one queued run per cart found abandoned, and one
-     * only for as long as its content stays the same: a reminder sent every
-     * day would be a persistent solicitation.
+     * detection query — one queued run per cart found abandoned, and no
+     * other while the last reminder of the customer is about that same
+     * content and no order followed it: a reminder sent every day would be a
+     * persistent solicitation.
      *
      * The queued context carries the real `customer_id` and `cart_items`
      * resolved from the cart right here: the catalogue has no tool
@@ -205,6 +217,7 @@ final readonly class AgentRunQueue
                 }
 
                 $cartKey = self::abandonedCartKey($cart);
+                // The key holds the customer, who has one cart in the list: no other can be added during this pass.
                 if (isset($chasedCartKeys[$cartKey])) {
                     continue;
                 }
@@ -217,7 +230,6 @@ final readonly class AgentRunQueue
                 );
                 if ($run !== null) {
                     $runs[] = $run;
-                    $chasedCartKeys[$cartKey] = true;
                 }
             }
 
@@ -259,16 +271,59 @@ final readonly class AgentRunQueue
     }
 
     /**
+     * The runs that may start at that date: one still waiting for its delay stays in the queue and takes no place
+     * among them.
+     *
      * @return AgentRun[] oldest first
      */
-    public function queuedRuns(int $limit): array
+    public function queuedRuns(int $limit, \DateTimeImmutable $now = new \DateTimeImmutable()): array
     {
-        return AgentRunQuery::create()
+        $queued = AgentRunQuery::create()
             ->filterByStatus(self::STATUS_QUEUED)
             ->orderById(Criteria::ASC)
-            ->limit($limit)
             ->find()
             ->getData();
+
+        return \array_slice(array_values(array_filter($queued, static fn (AgentRun $run): bool => self::isDue($run, $now))), 0, $limit);
+    }
+
+    private static function isDue(AgentRun $run, \DateTimeImmutable $now): bool
+    {
+        $context = json_decode((string) $run->getContext(), true);
+        $notBefore = \is_array($context) ? ($context[self::CONTEXT_NOT_BEFORE] ?? null) : null;
+
+        return !\is_string($notBefore) || new \DateTimeImmutable($notBefore) <= $now;
+    }
+
+    /**
+     * What a run keeps of the conditions of its trigger to apply them when it starts. Kept on the run: saving the
+     * agent may change or remove its triggers.
+     *
+     * @return array<string, bool|int|string>
+     */
+    private static function startConditions(?string $conditions, \DateTimeImmutable $now): array
+    {
+        $context = [];
+        if (self::requiresNewsletter($conditions)) {
+            $context[TriggerConditions::REQUIRES_NEWSLETTER] = true;
+
+            $maxPerDay = TriggerConditions::intOption($conditions, 'max_per_day', 0);
+            if ($maxPerDay > 0) {
+                $context[self::CONTEXT_DAILY_CAP] = $maxPerDay;
+            }
+        }
+
+        $delayMinutes = TriggerConditions::intOption($conditions, TriggerConditions::DELAY_MINUTES, 0);
+        if ($delayMinutes > 0) {
+            $context[self::CONTEXT_NOT_BEFORE] = $now->modify(\sprintf('+%d minutes', $delayMinutes))->format(\DATE_ATOM);
+        }
+
+        return $context;
+    }
+
+    private static function requiresNewsletter(?string $conditions): bool
+    {
+        return true === TriggerConditions::option($conditions, TriggerConditions::REQUIRES_NEWSLETTER);
     }
 
     /**
@@ -318,7 +373,11 @@ final readonly class AgentRunQueue
         $lines = [];
         foreach ($cart->getCartItems() as $cartItem) {
             if (1 !== (int) $cartItem->getIsOffered()) {
-                $lines[] = $cartItem->getProductSaleElementsId().':'.(float) $cartItem->getQuantity();
+                $line = $cartItem->getProductSaleElementsId().':'.(float) $cartItem->getQuantity();
+                // The components chosen for a bundle, stored by the core as canonical JSON from thelia/core 3.4 on:
+                // an older core has no such column. A line without them keeps the key it always had.
+                $composition = (string) ($cartItem->toArray()['BundleComposition'] ?? '');
+                $lines[] = '' === $composition ? $line : $line.':'.$composition;
             }
         }
         sort($lines);
@@ -327,8 +386,9 @@ final readonly class AgentRunQueue
     }
 
     /**
-     * The keys of the carts this agent already chased. A run that ended before proposing anything (failure, spent
-     * budget) does not count: the cart is tried again the next day.
+     * The key of the last cart this agent reminded each customer of, as long as that customer has ordered nothing
+     * since: an older reminder says nothing about the cart of today. A run that ended before proposing anything
+     * (failure, spent budget) does not count: the cart is tried again the next day.
      *
      * @return array<string, true>
      */
@@ -337,22 +397,59 @@ final readonly class AgentRunQueue
         $runs = AgentRunQuery::create()
             ->filterByAgentDefinitionId($agentDefinitionId)
             ->filterByDedupKey(self::ABANDONED_CART_KEY_PREFIX.'%', Criteria::LIKE)
-            ->select(['Id', 'DedupKey', 'Status'])
+            ->orderById(Criteria::ASC)
+            ->select(['Id', 'DedupKey', 'Status', 'CreatedAt'])
             ->find()
             ->toArray();
 
         $unfinished = array_filter($runs, static fn (array $run): bool => \in_array($run['Status'], [self::STATUS_FAILED, self::STATUS_SKIPPED_BUDGET], true));
         $withProposal = array_flip($this->approvals->runsWithProposal(array_map(\intval(...), array_column($unfinished, 'Id'))));
 
-        $keys = [];
+        $lastReminders = [];
         foreach ($runs as $index => $run) {
             if (!isset($unfinished[$index]) || isset($withProposal[(int) $run['Id']])) {
-                // The key ends with the day of the run.
+                // The key is the prefix, the customer, the content of the cart, then the day of the run.
+                $customerId = (int) substr($run['DedupKey'], \strlen(self::ABANDONED_CART_KEY_PREFIX));
+                $lastReminders[$customerId] = $run;
+            }
+        }
+
+        $lastOrders = $this->lastOrderDates(array_keys($lastReminders));
+
+        $keys = [];
+        foreach ($lastReminders as $customerId => $run) {
+            if (!isset($lastOrders[$customerId]) || $lastOrders[$customerId] <= $run['CreatedAt']) {
                 $keys[substr($run['DedupKey'], 0, (int) strrpos($run['DedupKey'], ':'))] = true;
             }
         }
 
         return $keys;
+    }
+
+    /**
+     * One query whatever the number of customers.
+     *
+     * @param list<int> $customerIds
+     *
+     * @return array<int, string> date of the last order, by customer id, for those who have one
+     */
+    private function lastOrderDates(array $customerIds): array
+    {
+        if ([] === $customerIds) {
+            return [];
+        }
+
+        return array_column(
+            OrderQuery::create()
+                ->filterByCustomerId($customerIds, Criteria::IN)
+                ->withColumn('MAX(Order.CreatedAt)', 'LastOrderedAt')
+                ->groupByCustomerId()
+                ->select(['CustomerId', 'LastOrderedAt'])
+                ->find()
+                ->toArray(),
+            'LastOrderedAt',
+            'CustomerId',
+        );
     }
 
     /**

@@ -19,6 +19,7 @@ use CommerceAgents\Service\Run\AbandonedCartFinder;
 use CommerceAgents\Service\Run\AgentRunQueue;
 use CommerceAgents\Service\Run\LowStockFinder;
 use CommerceAgents\Service\ScopeCatalog;
+use CommerceAgents\Service\Shopping\TheliaNewsletterGateway;
 use CommerceAgents\Service\SkillCatalog;
 use CommerceAgents\Service\TriggerCatalog;
 use CommerceAgents\Tests\Support\ApprovalRows;
@@ -48,7 +49,7 @@ class SkillCatalogTest extends IntegrationTestCase
             new TriggerCatalog(new Translator(new RequestStack())),
             new AgentRunQueue(
                 new NullLogger(),
-                new AbandonedCartFinder(),
+                new AbandonedCartFinder(new TheliaNewsletterGateway()),
                 new LowStockFinder(),
                 new AssistantLocaleResolver(new FakeSiteDefaultLocaleProvider('en_US')),
                 new ToolApprovals(),
